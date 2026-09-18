@@ -104,6 +104,7 @@ func (c *compiler) matchStmt(m *ast.MatchStmt) {
 	for _, arm := range m.Arms {
 		p := arm.Pattern
 		next := -1
+		var e *types.Named // the enum a variant pattern names
 		switch {
 		case p.IsWildcard:
 			exhaustiveByWildcard = true
@@ -113,7 +114,7 @@ func (c *compiler) matchStmt(m *ast.MatchStmt) {
 			c.emit(OpEq, 0, p.Pos())
 			next = c.emit(OpJumpIfFalse, -1, p.Pos())
 		default:
-			e := patternEnum(p, members)
+			e = patternEnum(p, members)
 			if e == nil {
 				c.errs.Addf(p.Pos(), "internal: the checker resolved this pattern but the compiler cannot")
 				c.endScope(m.Rbrace)
@@ -132,6 +133,10 @@ func (c *compiler) matchStmt(m *ast.MatchStmt) {
 			}
 			c.emit(OpGetLocal, subj, b.Pos())
 			c.emit(OpPayload, int32(i), b.Pos())
+			// A binding owns its struct; the enum's payload stays untouched.
+			if v := e.LookupVariant(p.Variant.Name); v != nil && i < len(v.Payload) {
+				c.copyIfStruct(v.Payload[i], b.Pos())
+			}
 			c.declareLocal(b)
 		}
 		c.stmt(arm.Body)
@@ -207,6 +212,10 @@ func (c *compiler) tryExpr(x *ast.TryExpr) int {
 // The checker has already refused a type with none. The composite zeros arrive
 // with their types; until then they are reported rather than faked as nil.
 func (c *compiler) zero(t types.Type, pos token.Position) {
+	if n := structOf(t); n != nil {
+		c.zeroStruct(n, pos)
+		return
+	}
 	switch x := t.(type) {
 	case *types.Nullable:
 		c.emit(OpNil, 0, pos)

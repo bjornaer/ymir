@@ -39,6 +39,11 @@ func (c *compiler) expr(e ast.Expr) {
 
 	case *ast.Ident:
 		c.ident(x)
+		// A struct read out of a binding is a copy (chapter 02 §Structs).
+		c.copyIfStruct(c.typeOf(x), x.Pos())
+
+	case *ast.StructLit:
+		c.structLit(x)
 
 	case *ast.UnaryExpr:
 		c.unary(x)
@@ -58,11 +63,7 @@ func (c *compiler) expr(e ast.Expr) {
 		c.tryExpr(x)
 
 	case *ast.SelectorExpr:
-		if e := c.qualifiedVariant(x); e != nil {
-			c.makeEnum(e, x.Sel.Name, nil, x.Sel.Pos())
-			return
-		}
-		c.unsupported(e.Pos(), describeExpr(e))
+		c.selector(x)
 
 	default:
 		c.unsupported(e.Pos(), describeExpr(e))
@@ -283,6 +284,9 @@ func (c *compiler) call(x *ast.CallExpr) int {
 			c.makeEnum(e, sel.Sel.Name, x.Args, sel.Sel.Pos())
 			return 1
 		}
+		if n, ok := c.methodCall(x, sel); ok {
+			return n
+		}
 	}
 
 	if id, ok := x.Fun.(*ast.Ident); ok {
@@ -304,11 +308,17 @@ func (c *compiler) call(x *ast.CallExpr) int {
 			return 1
 
 		case "str":
+			if c.refuseStructRendering(x.Args) {
+				return 1
+			}
 			c.expr(x.Args[0])
 			c.emit(OpStr, 0, id.Pos())
 			return 1
 
 		case "print":
+			if c.refuseStructRendering(x.Args) {
+				return 0
+			}
 			for _, a := range x.Args {
 				c.expr(a)
 			}
@@ -324,9 +334,7 @@ func (c *compiler) call(x *ast.CallExpr) int {
 		}
 
 		if idx, ok := c.funcIdx[id.Name]; ok {
-			for _, a := range x.Args {
-				c.expr(a)
-			}
+			c.args(idx, x.Args)
 			c.emit(OpCall, int32(idx), x.Fun.Pos())
 			return c.program.Funcs[idx].Results
 		}

@@ -5,7 +5,7 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-09-18
-- **Current phase:** Phase 4 — full classical language, **in progress** (M0, M1 done).
+- **Current phase:** Phase 4 — full classical language, **in progress** (M0, M1, M2 done; M5 mostly done).
 - **Blocking:** nothing. R1–R10 are resolved. Q6 blocks Phase 5; Q14 blocks the
   `quantum/` cases and Phase 7.
 
@@ -309,13 +309,17 @@ so CI ratchets and a green case cannot silently go red.
       compile error; PLAN corrections (2026-09-18)
 - [x] **M1** — enum values and error values → `decl/main_returns_error`, `errors/*`,
       `types/enum_str` (2026-09-18). Also turned M5's two cases green: see the log.
-- [ ] **M2** — structs and methods → `expr/method_call`
+- [x] **M2** — structs and methods → `expr/method_call` (2026-09-18)
 - [ ] **M3** — arrays, indexing with bounds panics, `for`-in → `control/for_in_runtime_array`,
       `expr/array_bounds_panic`, `types/nullable_narrowing`
 - [ ] **M4** — maps, including the two-value form → `expr/map_two_value_form`
-- [ ] **M5** — `match` at runtime → `match/wildcard_satisfies_exhaustiveness`,
-      `control/terminating_statements` *(both already green from M1, whose error cases
-      needed `match` on enums; M5 is what is left: nothing in the suite today)*
+- [~] **M5** — `match` at runtime → `match/wildcard_satisfies_exhaustiveness`,
+      `control/terminating_statements` *(both green since M1, which implemented every
+      pattern chapter 05 §Patterns has: `nil`, `_`, bare, payload-binding, and qualified
+      variants. The spec has no `match` expression, no literal or nested patterns, and
+      no guards (all v2 candidates), and the checker rejects a non-enum scrutinee. What
+      remains is `match` on `bit` (Phase 7), plus suite-growth cases for the chapter 05
+      MUSTs no case covers yet: duplicate arms, arm-scoped bindings, the nil arm.)*
 - [ ] **M6** — tuples and closures
 - [ ] **M7** — `str()`, numeric conversions, complex arithmetic → `types/complex_literal`
       *(`types/enum_str` went green in M1; `str()` of every Phase 3 kind works)*
@@ -426,6 +430,8 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | Q12 | Are `as` and `default` reserved words or contextual identifiers? | Phase 6 | open, found in Phase 1 |
 | Q14 | Where do the built-in quantum gates live? Not universe scope | Phase 7 | open, found in Phase 2 |
 | Q15 | Order of module-level `var` initializers | — | open, found in Phase 3 |
+| Q16 | What does `str()` / `print` of a struct produce? | M7 | open, found in Phase 4 M2; the compiler refuses it |
+| Q17 | In what order are a struct literal's field values evaluated? | — | open, found in Phase 4 M2; implemented as source order |
 | R11 | What does `str()` of an enum produce? | — | **resolved: bare variant name** |
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
@@ -1192,3 +1198,40 @@ error value is one.
   `types/enum_str`, `match/wildcard_satisfies_exhaustiveness`,
   `control/terminating_statements`. All seven are on CI's run-case list, and that step
   is renamed from "Phase 3 run-cases" to "Run-cases that must pass".
+
+### 2026-09-18 — Phase 4 M2: structs and methods
+
+- **Structs run, with value semantics** (chapter 02 §Structs). A struct value is a
+  pointer to an object, so the copy semantics rest on one invariant: **every struct
+  object has exactly one owning place**, whether a binding or a field. Reading a struct
+  out of a place copies it deeply (`Copy`). Assigning one into a struct place
+  overwrites the object already there (`Overwrite`), so a place's object never changes
+  identity. A field read or write goes through the place without copying the base.
+- **`mut` falls out of that.** A `mut` struct parameter or receiver is handed the
+  caller's object uncopied, which makes it a reference to the caller's binding.
+  Because assignment overwrites in place, `p = Point{...}` inside the callee also
+  updates the caller. A `mut` parameter of any **other** type would need a reference to
+  a binding, which does not exist yet, so it reports "not implemented" rather than
+  silently copying.
+- **Methods** are functions whose slot 0 is the receiver, resolved statically by
+  receiver type (no dispatch, per chapter 02). The checker now records each method's
+  signature in `Info.Defs`, a side table only, so `try` inside a method knows its
+  results.
+- **Zero values are real.** `var p: Point` is field-wise zero, and so is a module-level
+  `var` with no initializer. Before this, every uninitialized `var` held the VM's empty
+  Value, so `var n: int` printed `nil`. That was the same class of bug as the
+  `scope/module_var_mutation` false green.
+- Struct `==` is same type with equal fields. A struct bound out of an enum payload by
+  `match` is copied, so mutating it leaves the enum alone.
+- **Found, filed, not guessed:** **Q16**: `str()`/`print` of a struct is unspecified
+  (R11 covers enums only), so the compiler refuses it with a position. **Q17**: the
+  evaluation order of a struct literal's field values is unspecified. Chapter 04
+  §Evaluation order covers operands, arguments, and index/selector bases but not
+  composite literals. It is implemented as source order, left to right like
+  everything else, and nothing pins it yet.
+- Also noticed: `in` and `reset` are keywords, so they cannot be field names; a
+  parse error there cascades into ~40 diagnostics.
+- M5 re-scoped: M1 had already implemented every pattern the spec has. See the
+  milestone note.
+- Suite: **80 passed, 6 failed, 3 skipped** (from 79 / 7 / 3). Turned green:
+  `expr/method_call`, now on CI's run-case list.

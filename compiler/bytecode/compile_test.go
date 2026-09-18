@@ -159,3 +159,18 @@ func TestLineTableTracksTheSource(t *testing.T) {
 		t.Errorf("first instruction is on line %d, want 4; a stack trace would point at the wrong place", got)
 	}
 }
+
+func TestUnspecifiedOrUnsupportedStructUsesReport(t *testing.T) {
+	// Rendering a struct is unspecified (R11 covers enums only), and a mut
+	// parameter that is not a struct needs a reference to a binding, which
+	// does not exist yet. Both must say so rather than compile to a guess.
+	for src, want := range map[string]string{
+		"module t\n\nstruct P { x: int, }\n\nfunc main() {\n    p := P{x: 1}\n    print(p)\n}\n":             "rendering a struct",
+		"module t\n\nfunc inc(n: mut int) {\n    n = n + 1\n}\n\nfunc main() {\n    k := 1\n    inc(k)\n}\n": "`mut` parameter",
+	} {
+		_, errs := compileSrc(t, src)
+		if !strings.Contains(errs, want) {
+			t.Errorf("diagnostics do not mention %q:\n%s\nsource:\n%s", want, errs, src)
+		}
+	}
+}

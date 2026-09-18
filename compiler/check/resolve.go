@@ -199,6 +199,9 @@ func (c *checker) collectValues(fileScope, module *Scope, file *ast.File) {
 				if x.Recv.Type != nil {
 					c.recvs[x] = c.resolveType(fileScope, x.Recv.Type)
 				}
+				// Recorded but not declared: the bytecode compiler reads a
+				// method's signature from here, as it does a function's.
+				c.info.Defs[x.Name] = &Object{Kind: Func, Name: x.Name.Name, Type: sig, Pos: x.Name.Pos()}
 				continue
 			}
 			o := &Object{

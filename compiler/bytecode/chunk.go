@@ -132,6 +132,9 @@ type Program struct {
 	// variant name stay distinct, which a union's match depends on.
 	Variants []*Variant
 
+	// Literals is every struct construction shape, indexed by OpMakeStruct.
+	Literals []*Literal
+
 	// Main indexes Funcs, or is -1 when the module declares no main.
 	Main int
 
@@ -155,6 +158,21 @@ type Variant struct {
 	// IsError marks the predeclared error's Msg, whose str() is its message
 	// alone (R11) rather than Msg(message).
 	IsError bool
+}
+
+// A Struct is a struct type as the runtime sees it: its name and its field
+// names in declaration order, which is the order a struct value stores them.
+type Struct struct {
+	Name   string
+	Fields []string
+}
+
+// A Literal is one shape of struct construction. Order[i] is the declaration
+// index of the i-th value pushed, so a literal's fields are evaluated in the
+// order the source wrote them and stored in the order the type declares them.
+type Literal struct {
+	Struct *Struct
+	Order  []int
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }

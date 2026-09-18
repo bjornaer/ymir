@@ -29,6 +29,7 @@ const (
 	KindComplex
 	KindString
 	KindEnum
+	KindStruct
 )
 
 // A Value is any Ymir value at runtime.
@@ -46,7 +47,18 @@ type Value struct {
 	N    int64   // KindInt, and 0/1 for KindBool
 	F    float64 // KindFloat, and the real part of KindComplex
 	G    float64 // the imaginary part of KindComplex
-	Ref  any     // KindString holds a string, KindEnum an *Enum
+	Ref  any     // KindString holds a string, KindEnum an *Enum, KindStruct a *Struct
+}
+
+// A Struct is the object a KindStruct value points at.
+//
+// Structs have value semantics (chapter 02 §Structs) but live behind a
+// pointer, so the compiler keeps each object owned by exactly one place: reads
+// copy (Copy), and assignment overwrites in place (Overwrite). See
+// bytecode.OpMakeStruct.
+type Struct struct {
+	Type   *bytecode.Struct
+	Fields []Value
 }
 
 // An Enum is the payload of a KindEnum value: which variant, and its payload.
@@ -72,6 +84,33 @@ func Str(s string) Value    { return Value{Kind: KindString, Ref: s} }
 
 func MakeEnum(v *bytecode.Variant, payload []Value) Value {
 	return Value{Kind: KindEnum, Ref: &Enum{Variant: v, Payload: payload}}
+}
+
+func MakeStruct(t *bytecode.Struct, fields []Value) Value {
+	return Value{Kind: KindStruct, Ref: &Struct{Type: t, Fields: fields}}
+}
+
+// AsStruct returns the struct a KindStruct value holds, or nil for any other
+// kind.
+func (v Value) AsStruct() *Struct {
+	s, _ := v.Ref.(*Struct)
+	return s
+}
+
+// Copy returns a value with no struct object in common with v: structs are
+// copied field by field, recursively. Every other kind is either immutable
+// (string, enum) or has reference semantics by specification (array, map), so
+// it is shared.
+func (v Value) Copy() Value {
+	s := v.AsStruct()
+	if s == nil {
+		return v
+	}
+	fields := make([]Value, len(s.Fields))
+	for i, f := range s.Fields {
+		fields[i] = f.Copy()
+	}
+	return MakeStruct(s.Type, fields)
 }
 
 // AsEnum returns the enum a KindEnum value holds, or nil for any other kind.
@@ -157,6 +196,18 @@ func (e *Enum) display() string {
 	return e.Variant.Name + "(" + strings.Join(parts, ", ") + ")"
 }
 
+func allEqual(a, b []Value) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if !Equal(a[i], b[i]) {
+			return false
+		}
+	}
+	return true
+}
+
 // formatFloat renders a float so that a whole number keeps a decimal point.
 //
 // `3.5` prints as "3.5" and `4.0` as "4.0", not "4" — otherwise a float and an
@@ -187,8 +238,9 @@ func abs(f float64) float64 {
 // Equal implements `==`, which chapter 04 defines on any unrestricted type.
 //
 // Float and complex equality is IEEE, so nan != nan. Deep structural equality
-// for array, map and struct arrives with those types in Phase 4; an enum is
-// equal when it is the same variant with equal payloads.
+// for array and map arrives with those types in Phase 4. An enum is equal when
+// it is the same variant with equal payloads, a struct when it is the same type
+// with equal fields.
 func Equal(a, b Value) bool {
 	if a.Kind != b.Kind {
 		// Only nil compares across kinds, and the checker has already required
@@ -208,15 +260,10 @@ func Equal(a, b Value) bool {
 		return a.String() == b.String()
 	case KindEnum:
 		x, y := a.AsEnum(), b.AsEnum()
-		if x.Variant != y.Variant {
-			return false
-		}
-		for i := range x.Payload {
-			if !Equal(x.Payload[i], y.Payload[i]) {
-				return false
-			}
-		}
-		return true
+		return x.Variant == y.Variant && allEqual(x.Payload, y.Payload)
+	case KindStruct:
+		x, y := a.AsStruct(), b.AsStruct()
+		return x.Type == y.Type && allEqual(x.Fields, y.Fields)
 	}
 	return false
 }

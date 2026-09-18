@@ -201,6 +201,42 @@ func (v *VM) run() error {
 			copy(v.stack[i:], v.stack[i+1:])
 			v.stack[len(v.stack)-1] = x
 
+		case bytecode.OpMakeStruct:
+			lit := v.prog.Literals[in.A]
+			n := len(lit.Order)
+			fields := make([]Value, len(lit.Struct.Fields))
+			for i, at := range lit.Order {
+				fields[at] = v.stack[len(v.stack)-n+i]
+			}
+			v.stack = v.stack[:len(v.stack)-n]
+			v.push(MakeStruct(lit.Struct, fields))
+
+		case bytecode.OpGetField:
+			s := v.pop().AsStruct()
+			if s == nil {
+				return v.panicf("internal: field %d of a value that is not a struct", in.A)
+			}
+			v.push(s.Fields[in.A])
+
+		case bytecode.OpSetField:
+			x := v.pop()
+			s := v.pop().AsStruct()
+			if s == nil {
+				return v.panicf("internal: storing field %d of a value that is not a struct", in.A)
+			}
+			s.Fields[in.A] = x
+
+		case bytecode.OpCopy:
+			v.push(v.pop().Copy())
+
+		case bytecode.OpOverwrite:
+			dst := v.pop().AsStruct()
+			src := v.pop().AsStruct()
+			if dst == nil || src == nil {
+				return v.panicf("internal: overwriting a value that is not a struct")
+			}
+			copy(dst.Fields, src.Fields)
+
 		case bytecode.OpCall:
 			callee := v.prog.Funcs[in.A]
 			// Arguments are already on the stack, in order, and become the

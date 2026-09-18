@@ -125,6 +125,26 @@ const (
 	OpTryNil
 	OpRotate
 
+	// --- structs. Value semantics (chapter 02 §Structs) rest on one
+	// invariant: every struct object is owned by exactly one place — a binding
+	// or a field. Reading a struct out of a place in value position copies it
+	// (OpCopy), and assigning a struct into a place overwrites the object
+	// already there (OpOverwrite) rather than replacing it, so a place's object
+	// never changes identity. A `mut` struct parameter is then a reference to
+	// the caller's binding simply by being handed that object uncopied.
+	//
+	// OpMakeStruct: A indexes Program.Literals; pops the fields in the order
+	// the literal wrote them. OpGetField pops a struct and pushes field A.
+	// OpSetField pops a value and then a struct, and stores field A.
+	// OpCopy pops a value and pushes a deep copy of it if it is a struct.
+	// OpOverwrite pops a target struct and then a value, and copies the
+	// value's fields into the target.
+	OpMakeStruct
+	OpGetField
+	OpSetField
+	OpCopy
+	OpOverwrite
+
 	// OpHalt ends execution. Emitted at the end of the entry sequence.
 	OpHalt
 )
@@ -184,6 +204,11 @@ var opNames = [...]string{
 	OpPayload:     "Payload",
 	OpTryNil:      "TryNil",
 	OpRotate:      "Rotate",
+	OpMakeStruct:  "MakeStruct",
+	OpGetField:    "GetField",
+	OpSetField:    "SetField",
+	OpCopy:        "Copy",
+	OpOverwrite:   "Overwrite",
 	OpHalt:        "Halt",
 }
 
@@ -200,7 +225,8 @@ func (o Op) HasOperand() bool {
 	switch o {
 	case OpConst, OpGetLocal, OpSetLocal, OpGetGlobal, OpSetGlobal,
 		OpJump, OpJumpIfFalse, OpJumpIfTrue, OpCall, OpPrint,
-		OpMakeEnum, OpIsVariant, OpPayload, OpTryNil, OpRotate:
+		OpMakeEnum, OpIsVariant, OpPayload, OpTryNil, OpRotate,
+		OpMakeStruct, OpGetField, OpSetField:
 		return true
 	}
 	return false

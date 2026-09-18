@@ -102,15 +102,23 @@ func (c *compiler) values(e ast.Expr) int {
 // every statement the stack holds exactly the frame's live locals, which
 // endScope maintains by popping.
 func (c *compiler) varDecl(x *ast.VarDecl) {
+	c.initialValue(x)
+	c.declareLocal(x.Name)
+}
+
+// initialValue pushes a `var`'s initializer, or the zero value of its type
+// (chapter 02 §Zero values; the checker has refused a type with none).
+func (c *compiler) initialValue(x *ast.VarDecl) {
 	if x.Value != nil {
 		c.expr(x.Value)
-	} else {
-		// The checker has already refused a type with no zero value
-		// (chapter 02 §Zero values), so nil is the zero of whatever this is
-		// until Phase 4 gives the other types theirs.
-		c.emit(OpNil, 0, x.Name.Pos())
+		return
 	}
-	c.declareLocal(x.Name)
+	o := c.info.ObjectOf(x.Name)
+	if o == nil {
+		c.errs.Addf(x.Name.Pos(), "internal: %s declared without a type", x.Name.Name)
+		return
+	}
+	c.zero(o.Type, x.Name.Pos())
 }
 
 // assign compiles `=`, `op=`, and `:=`.
@@ -142,12 +150,24 @@ func (c *compiler) assign(x *ast.AssignStmt) {
 		return
 	}
 
+	if sel, ok := x.Lhs[0].(*ast.SelectorExpr); ok {
+		c.assignField(sel, x.Rhs[0], x.TokPos)
+		return
+	}
 	id, ok := x.Lhs[0].(*ast.Ident)
 	if !ok {
 		c.unsupported(x.Lhs[0].Pos(), "assigning to this target")
 		return
 	}
 	c.expr(x.Rhs[0])
+
+	if id.Name != "_" && structOf(c.typeOf(id)) != nil {
+		// Overwrite the binding's object in place, so a `mut` parameter
+		// updates the caller's binding (see OpMakeStruct).
+		c.ident(id)
+		c.emit(OpOverwrite, 0, x.TokPos)
+		return
+	}
 
 	if id.Name == "_" {
 		// A deliberate discard (chapter 06). Evaluate for the effect, drop it.

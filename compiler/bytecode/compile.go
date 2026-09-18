@@ -23,12 +23,17 @@ import (
 // legacy failure mode all over again.
 func Compile(file *ast.File, info *check.Info, name, src string) (*Program, *diag.List) {
 	c := &compiler{
-		info:     info,
-		errs:     diag.NewList(name, src),
-		program:  &Program{File: name, Main: -1, Init: -1},
-		funcIdx:  map[string]int{},
-		globals:  map[string]int32{},
-		variants: map[variantKey]int32{},
+		info:      info,
+		errs:      diag.NewList(name, src),
+		program:   &Program{File: name, Main: -1, Init: -1},
+		funcIdx:   map[string]int{},
+		globals:   map[string]int32{},
+		variants:  map[variantKey]int32{},
+		structs:   map[*types.Named]*Struct{},
+		literals:  map[string]int32{},
+		methodIdx: map[methodKey]int{},
+		muts:      map[int][]bool{},
+		fnOf:      map[*ast.FuncDecl]int{},
 	}
 	c.run(file)
 	c.errs.Sort()
@@ -43,7 +48,12 @@ type compiler struct {
 	funcIdx map[string]int   // function name -> index into Program.Funcs
 	globals map[string]int32 // module-level var name -> global slot
 
-	variants map[variantKey]int32 // interned into Program.Variants
+	variants  map[variantKey]int32     // interned into Program.Variants
+	structs   map[*types.Named]*Struct // runtime descriptions of struct types
+	literals  map[string]int32         // interned into Program.Literals
+	methodIdx map[methodKey]int        // method -> index into Program.Funcs
+	muts      map[int][]bool           // function index -> which params are `mut`, receiver first
+	fnOf      map[*ast.FuncDecl]int    // every declared function or method -> its index
 
 	fn     *Function // the function being compiled
 	locals []local   // its locals, innermost last
@@ -75,13 +85,33 @@ func (c *compiler) run(file *ast.File) {
 	for _, d := range file.Decls {
 		switch x := d.(type) {
 		case *ast.FuncDecl:
+			idx := len(c.program.Funcs)
+			name := x.Name.Name
+			params := x.Params
 			if x.Recv != nil {
-				continue // methods arrive with structs in Phase 4
+				// A method is a function whose first parameter is the
+				// receiver, reached through its receiver's type rather than
+				// through module scope.
+				recv := c.recvType(x)
+				if recv == nil {
+					c.errs.Addf(x.Recv.Pos(), "internal: a receiver the checker did not resolve")
+					continue
+				}
+				c.methodIdx[methodKey{recv, name}] = idx
+				name = recv.Name + "." + name
+				params = append([]*ast.Param{x.Recv}, params...)
+			} else {
+				c.funcIdx[name] = idx
 			}
-			c.funcIdx[x.Name.Name] = len(c.program.Funcs)
+			muts := make([]bool, len(params))
+			for i, p := range params {
+				muts[i] = p.Mut
+			}
+			c.muts[idx] = muts
+			c.fnOf[x] = idx
 			c.program.Funcs = append(c.program.Funcs, &Function{
-				Name:    x.Name.Name,
-				Arity:   len(x.Params),
+				Name:    name,
+				Arity:   len(params),
 				Results: len(x.Results),
 			})
 		case *ast.VarDecl:
@@ -95,10 +125,12 @@ func (c *compiler) run(file *ast.File) {
 
 	for _, d := range file.Decls {
 		x, isFunc := d.(*ast.FuncDecl)
-		if !isFunc || x.Recv != nil {
+		if !isFunc {
 			continue
 		}
-		c.function(x)
+		if idx, ok := c.fnOf[x]; ok {
+			c.function(x, idx)
+		}
 	}
 
 	if idx, ok := c.funcIdx["main"]; ok {
@@ -119,9 +151,12 @@ func (c *compiler) run(file *ast.File) {
 // Initializers run in declaration order. Whether a global may depend on one
 // declared later is open question Q15; today it reads the zero value.
 func (c *compiler) initFunction(file *ast.File) {
+	// Every global, including one with no initializer: it holds its type's
+	// zero value, which for an int is 0 and for a struct is an object a field
+	// write can land in — not the VM's empty Value.
 	var inits []*ast.VarDecl
 	for _, d := range file.Decls {
-		if x, ok := d.(*ast.VarDecl); ok && x.Value != nil {
+		if x, ok := d.(*ast.VarDecl); ok {
 			inits = append(inits, x)
 		}
 	}
@@ -140,7 +175,7 @@ func (c *compiler) initFunction(file *ast.File) {
 	c.obj = map[*check.Object]int32{}
 
 	for _, x := range inits {
-		c.expr(x.Value)
+		c.initialValue(x)
 		c.emit(OpSetGlobal, c.globals[x.Name.Name], x.Name.Pos())
 	}
 	c.emit(OpReturn, 0, file.Pos())
@@ -148,8 +183,8 @@ func (c *compiler) initFunction(file *ast.File) {
 }
 
 // function compiles one function body into its already-allocated Function.
-func (c *compiler) function(d *ast.FuncDecl) {
-	c.fn = c.program.Funcs[c.funcIdx[d.Name.Name]]
+func (c *compiler) function(d *ast.FuncDecl, idx int) {
+	c.fn = c.program.Funcs[idx]
 	c.locals = c.locals[:0]
 	c.scopes = c.scopes[:0]
 	c.slots = 0
@@ -162,7 +197,11 @@ func (c *compiler) function(d *ast.FuncDecl) {
 		}
 	}
 
-	// Parameters occupy the first slots, in order.
+	// Parameters occupy the first slots, in order, after the receiver.
+	c.checkMutParams(d)
+	if d.Recv != nil {
+		c.declareLocal(d.Recv.Name)
+	}
 	for _, p := range d.Params {
 		c.declareLocal(p.Name)
 	}
@@ -251,6 +290,16 @@ func (c *compiler) unsupported(pos token.Position, what string) {
 	c.errs.AddHint(pos,
 		what+" is not implemented yet",
 		"the type checker accepts it; the bytecode compiler has not caught up. See PLAN.md")
+}
+
+// recvType returns the struct or enum a method is declared on.
+func (c *compiler) recvType(d *ast.FuncDecl) *types.Named {
+	o := c.info.ObjectOf(d.Recv.Name)
+	if o == nil {
+		return nil
+	}
+	n, _ := o.Type.(*types.Named)
+	return n
 }
 
 // typeOf reads an expression's type out of the checker's side table.

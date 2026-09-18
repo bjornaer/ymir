@@ -106,6 +106,12 @@ func (c *Chunk) annotate(in Instr, p *Program) string {
 		}
 		return "  ; <no such variant>"
 
+	case OpMakeStruct:
+		if p != nil && int(in.A) < len(p.Literals) {
+			return "  ; " + p.Literals[in.A].Struct.Name
+		}
+		return "  ; <no such literal>"
+
 	case OpPrint:
 		return "  ; args"
 	}
