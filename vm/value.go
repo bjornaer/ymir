@@ -32,6 +32,9 @@ const (
 	KindStruct
 	KindArray
 	KindMap
+	KindFunc
+	KindTuple
+	KindCell // a captured binding's box; never a user-visible value
 )
 
 // A Value is any Ymir value at runtime.
@@ -50,8 +53,24 @@ type Value struct {
 	F    float64 // KindFloat, and the real part of KindComplex
 	G    float64 // the imaginary part of KindComplex
 	Ref  any     // KindString holds a string, KindEnum an *Enum, KindStruct a *Struct,
-	// KindArray an *Array, KindMap a *Map
+	// KindArray an *Array, KindMap a *Map, KindFunc a *Closure, KindTuple a
+	// *Tuple, KindCell a *Cell
 }
+
+// A Cell holds a binding some closure captures, so the binding outlives its
+// frame and every closure over it shares it (see bytecode/funcs.go).
+type Cell struct{ V Value }
+
+// A Closure is a function value: the function, and the cells it captured. A
+// declared function is a Closure with no cells.
+type Closure struct {
+	Fn     *bytecode.Function
+	Upvals []*Cell
+}
+
+// A Tuple is immutable (chapter 02 §tuple), so copies of the Value may share
+// it; a struct element is copied when it is read out.
+type Tuple struct{ Elems []Value }
 
 // An Array is the storage a KindArray value points at. Arrays have reference
 // semantics (chapter 02 §array[T]): every copy of the Value shares it, and
@@ -259,6 +278,30 @@ func (v Value) AsMap() *Map {
 	return m
 }
 
+func MakeCell(v Value) Value { return Value{Kind: KindCell, Ref: &Cell{V: v}} }
+
+// AsCell returns the cell a KindCell value holds, or nil.
+func (v Value) AsCell() *Cell {
+	c, _ := v.Ref.(*Cell)
+	return c
+}
+
+func MakeFunc(c *Closure) Value { return Value{Kind: KindFunc, Ref: c} }
+
+// AsFunc returns the closure a KindFunc value holds, or nil.
+func (v Value) AsFunc() *Closure {
+	c, _ := v.Ref.(*Closure)
+	return c
+}
+
+func MakeTuple(elems []Value) Value { return Value{Kind: KindTuple, Ref: &Tuple{Elems: elems}} }
+
+// AsTuple returns the tuple a KindTuple value holds, or nil.
+func (v Value) AsTuple() *Tuple {
+	t, _ := v.Ref.(*Tuple)
+	return t
+}
+
 // AsEnum returns the enum a KindEnum value holds, or nil for any other kind.
 func (v Value) AsEnum() *Enum {
 	e, _ := v.Ref.(*Enum)
@@ -413,6 +456,12 @@ func Equal(a, b Value) bool {
 		return x.Type == y.Type && allEqual(x.Fields, y.Fields)
 	case KindArray:
 		return allEqual(a.AsArray().Elems, b.AsArray().Elems)
+	case KindTuple:
+		return allEqual(a.AsTuple().Elems, b.AsTuple().Elems)
+	case KindFunc:
+		// Reference identity (chapter 04). A declared function is one
+		// Closure per program (VM.funcRef), so `f == f` holds.
+		return a.AsFunc() == b.AsFunc()
 	case KindMap:
 		x, y := a.AsMap(), b.AsMap()
 		if x.Len() != y.Len() {

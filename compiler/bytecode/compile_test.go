@@ -126,13 +126,13 @@ func TestUnimplementedConstructsReportRatherThanVanish(t *testing.T) {
 	// to nothing and the program silently did nothing. A construct the checker
 	// accepts but the compiler cannot yet handle must say so, with a position.
 	//
-	// A function literal is the probe because closures are Phase 4 M6. As each
+	// A matrix literal is the probe because matrices are not compiled yet. As each
 	// milestone lands, this test needs a construct that is still pending —
 	// which is the point: when nothing is left to probe, the compiler has caught
 	// up with the checker.
-	_, errs := compileSrc(t, "module t\n\nfunc main() {\n    f := func() -> int { return 1 }\n    print(f())\n}\n")
+	_, errs := compileSrc(t, "module t\n\nfunc main() {\n    m := [[1.0, 2.0], [3.0, 4.0]]\n    print(1)\n}\n")
 	if errs == "" {
-		t.Fatal("a function literal compiled silently; closures are not implemented yet")
+		t.Fatal("a matrix literal compiled silently; matrices are not implemented yet")
 	}
 	for _, want := range []string{"not implemented yet", "t.ymr:4"} {
 		if !strings.Contains(errs, want) {

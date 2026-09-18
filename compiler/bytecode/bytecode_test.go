@@ -28,6 +28,8 @@ func TestOperandClassification(t *testing.T) {
 		OpJump, OpJumpIfFalse, OpJumpIfTrue, OpCall, OpPrint,
 		OpMakeEnum, OpIsVariant, OpPayload, OpTryNil, OpRotate,
 		OpMakeStruct, OpGetField, OpSetField, OpMakeArray, OpRange, OpMakeMap,
+		OpSetBoxed, OpGetUpval, OpSetUpval, OpGetUpvalBox, OpClosure, OpFuncRef,
+		OpCallValue, OpMakeTuple, OpTupleGet, OpDup,
 	}
 	want := map[Op]bool{}
 	for _, op := range withOperand {

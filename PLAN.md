@@ -9,7 +9,7 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-09-18
-- **Current phase:** Phase 4 — full classical language, **in progress** (M0–M4 done; M5 mostly done).
+- **Current phase:** Phase 4 — full classical language, **in progress** (M0–M6 done).
 - **Blocking:** nothing. R1–R10 are resolved. Q6 blocks Phase 5; Q14 blocks the
   `quantum/` cases and Phase 7.
 
@@ -317,14 +317,14 @@ so CI ratchets and a green case cannot silently go red.
 - [x] **M3** — arrays, indexing with bounds panics, `for`-in → `control/for_in_runtime_array`,
       `expr/array_bounds_panic`, `types/nullable_narrowing` (2026-09-18)
 - [x] **M4** — maps, including the two-value form → `expr/map_two_value_form` (2026-09-18)
-- [~] **M5** — `match` at runtime → `match/wildcard_satisfies_exhaustiveness`,
-      `control/terminating_statements` *(both green since M1, which implemented every
-      pattern chapter 05 §Patterns has: `nil`, `_`, bare, payload-binding, and qualified
-      variants. The spec has no `match` expression, no literal or nested patterns, and
-      no guards (all v2 candidates), and the checker rejects a non-enum scrutinee. What
-      remains is `match` on `bit` (Phase 7), plus suite-growth cases for the chapter 05
-      MUSTs no case covers yet: duplicate arms, arm-scoped bindings, the nil arm.)*
-- [ ] **M6** — tuples and closures
+- [x] **M5** — `match` at runtime → `match/wildcard_satisfies_exhaustiveness`,
+      `control/terminating_statements` (2026-09-18, closed with M6). *Done in M1*, which
+      implemented every pattern chapter 05 §Patterns has. The spec has no `match`
+      expression, no literal or nested patterns, and no guards (v2 candidates). The
+      suite-growth track has since covered duplicate arms, arm-scoped bindings, and the
+      nil arm. `match/payload_binding` and `match/pattern_discards_position` still fail,
+      but only on `int(float)`, which is M7. Left for Phase 7: `match` on `bit`.
+- [x] **M6** — tuples, closures, function values, and every assignment form (2026-09-18)
 - [ ] **M7** — `str()`, numeric conversions, complex arithmetic → `types/complex_literal`
       *(`types/enum_str` went green in M1; `str()` of every Phase 3 kind works)*
 - [ ] **M8** — phase close: full run, verification, PLAN update
@@ -434,13 +434,15 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | Q12 | Are `as` and `default` reserved words or contextual identifiers? | Phase 6 | open, found in Phase 1 |
 | Q14 | Where do the built-in quantum gates live? Not universe scope | Phase 7 | open, found in Phase 2 |
 | Q15 | Order of module-level `var` initializers | — | open, found in Phase 3 |
-| Q16 | What does `str()` / `print` of a struct, array or map produce? | M7 | open, found in Phase 4 M2 (arrays and maps added in M4); the compiler refuses all three |
+| Q16 | What does `str()` / `print` of a struct, array, map, tuple, function, channel or matrix produce? | M7 | open, found in Phase 4 M2 (widened in M4 and M6); the compiler refuses them all |
 | Q17 | In what order are a struct literal's field values evaluated? | — | open, found in Phase 4 M2; implemented as source order |
 | Q18 | What does `range(a, b, 0)` do? | — | open, found in Phase 4 M3; implemented as a panic |
 | Q19 | Is `range(n)` (one argument) legal? | — | open, found in Phase 4 M3; the checker accepts it, chapter 05 shows only 2 and 3 args; implemented as `range(0, n)` |
 | Q20 | Is `copy()` of a nested array deep? Element type of `for c in s` over a string? One-name `for` over a map? | — | open, found in Phase 4 M3; copy is one level (struct elements copied, inner arrays shared); the other two report "not implemented" |
 | Q21 | What does mutating a map during `for k, v in m` do? | — | open, found in Phase 4 M4; implemented as iterating a snapshot taken when the loop starts |
 | Q22 | What does `v` hold in `v, ok := m[k]` when `k` is absent and `V` has no zero value (an enum)? | — | open, found in Phase 4 M4; the compiler refuses it |
+| Q23 | Does a closure capture a loop variable per iteration or once per loop? | — | open, found in Phase 4 M6; per iteration for `for x in xs` (each iteration declares a fresh binding), once for a C-style `for i := ...` init |
+| Q24 | In `a[i], i = x, y`, when are the targets' own operands evaluated? | — | open, found in Phase 4 M6; implemented as Go does: target operands left to right, then every right-hand value, then stores left to right |
 | R11 | What does `str()` of an enum produce? | — | **resolved: bare variant name** |
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
@@ -1345,3 +1347,52 @@ error value is one.
     `types/map_reference_semantics`, `types/primitive_zero_values`.
 - Still failing and *not* M5's: `match/payload_binding` and
   `match/pattern_discards_position` fail only on `int(float)`, which is M7.
+
+### 2026-09-18 — Phase 4 M6: closures, function values, tuples, every assignment form
+
+- **Closures capture by reference, with boxing decided at compile time.** Before a
+  function is compiled, every function literal in it is scanned for the bindings it
+  uses but does not declare. Only those are boxed: the slot holds a cell, and every
+  read and write in the declaring function goes through it. A closure value carries
+  its cells in a fixed order and reads them with `GetUpval`/`SetUpval`; a closure
+  inside a closure captures through its parent's cell. A cell outlives its frame
+  (`counter()`) and is shared (an assignment after creation is visible). A binding no
+  closure captures costs nothing.
+- **Closures and the M2 struct model.** A captured struct is a place: the cell holds
+  the object, `p.x += 1` inside the closure writes it, and a copy taken outside is
+  unaffected. **Capturing a `mut` parameter is refused** with a position. The closure
+  could outlive the call, and with it the reference `mut` lends only for the call's
+  duration (L3); copying instead would silently drop writes. L5, capturing a linear
+  binding, is the checker's as before.
+- **Function values.** A declared function used as a value is one closure per program,
+  so `f == f` holds (identity, chapter 04). Calls through any func-typed expression
+  work: parameters, locals, fields, `get()()`. `mut` parameters of a func type get
+  the uncopied argument, as for direct calls.
+- **Tuples.** Construction, `t.0`, deep `==`, and `for i, x in enumerate(xs)`, which
+  spreads each `(index, element)` across the names. Tuples are immutable, so copies
+  share them, and a struct element is copied when read out.
+- **Every assignment form.**
+  - `a, b = b, a` and `_, _ = f()`: target operands first, then every right-hand
+    value, then the stores, left to right. Each piece is held in a hidden local.
+  - `op=` on variables, fields, array elements and map entries, with the target
+    evaluated once (a duplicated base and index).
+  - `++`/`--` on the same targets.
+  - A single `=` is the one-target case of the same code.
+- **Range variables are fresh per iteration**, so closures created in a `for x in xs`
+  loop each see their own `x`, while a C-style `for i := ...` shares one `i`. This fell
+  out of the design rather than being chosen, and the spec does not say: filed as Q23.
+  The evaluation order of a tuple assignment's target operands is Q24.
+- **Q16 widened:** `print` of a tuple, function, channel or matrix is refused, like
+  structs, arrays and maps.
+- **New cases:** `control/compound_assignment_evaluates_target_once` (chapter 05: "x
+  evaluated once"; a double evaluation prints `index` twice and panics) and
+  `expr/closure_nested_shares_binding` (by-reference capture through nesting,
+  outliving the frame).
+- Suite: **218 passed, 14 failed, 3 skipped** (from 207 / 23 / 3, with two cases
+  added). Turned green and removed from `expected_failures.txt`:
+  - `control/{compound_assignment,for_enumerate,tuple_assignment_swaps}`;
+  - `errors/discard_all_results_with_blank`;
+  - `expr/{closure_captures_by_reference,closure_sees_later_assignment,function_literal}`;
+  - `types/{function_values,tuple_positional_access}`.
+
+  What remains is M7 (conversions, complex, matrix literals), plus concurrency.

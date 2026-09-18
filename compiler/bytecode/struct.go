@@ -118,7 +118,7 @@ func (c *compiler) place(e ast.Expr) {
 		c.place(x.X)
 		return
 	case *ast.Ident:
-		c.ident(x)
+		c.loadVar(x)
 		return
 	case *ast.SelectorExpr:
 		if _, i := c.field(x); i >= 0 {
@@ -218,18 +218,14 @@ func (c *compiler) args(fn int, args []ast.Expr) {
 	}
 }
 
-// checkMutParams reports a `mut` parameter the VM cannot yet honour.
+// checkMutList reports a `mut` parameter the VM cannot yet honour.
 //
 // A mut struct is a reference by sharing its object. A mut array or map shares
 // its storage, which covers element writes, append and delete; rebinding it is
 // refused where it is written (assign). A mut int or enum would need a reference
 // to the caller's *binding*, which does not exist yet; compiling it as a copy
 // would silently drop the caller's update.
-func (c *compiler) checkMutParams(d *ast.FuncDecl) {
-	ps := d.Params
-	if d.Recv != nil {
-		ps = append([]*ast.Param{d.Recv}, ps...)
-	}
+func (c *compiler) checkMutList(ps []*ast.Param) {
 	for _, p := range ps {
 		if !p.Mut {
 			continue
@@ -245,12 +241,12 @@ func (c *compiler) checkMutParams(d *ast.FuncDecl) {
 }
 
 // unrenderable reports whether rendering a value of type t could reach a
-// struct, array or map. str() and print of those are not specified (R11 covers
+// struct, array, map, tuple, function, channel or matrix. str() and print of those are not specified (R11 covers
 // enums only; open question Q16), so the compiler refuses rather than
 // inventing an output format.
 func unrenderable(t types.Type, seen map[*types.Named]bool) bool {
 	switch x := types.Underlying(t).(type) {
-	case *types.Array, *types.Map:
+	case *types.Array, *types.Map, *types.Tuple, *types.Func, *types.Chan, *types.Matrix:
 		return true
 	case *types.Named:
 		if x.Kind == types.Struct {

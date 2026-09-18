@@ -46,9 +46,10 @@ func (p *Panic) Report(w io.Writer, file string) {
 
 // A frame is one active call.
 type frame struct {
-	fn   *bytecode.Function
-	pc   int
-	base int // index in the value stack of this frame's slot 0
+	fn      *bytecode.Function
+	pc      int
+	base    int      // index in the value stack of this frame's slot 0
+	closure *Closure // the running closure, for its cells; nil for a direct call
 }
 
 // VM executes one program.
@@ -58,15 +59,20 @@ type VM struct {
 	frames  []frame
 	globals []Value
 	out     io.Writer
+
+	// funcRefs holds one Closure per declared function, so a function used
+	// as a value twice is the same value (func == is identity, chapter 04).
+	funcRefs map[int32]*Closure
 }
 
 // New returns a VM that writes program output to out.
 func New(prog *bytecode.Program, out io.Writer) *VM {
 	return &VM{
-		prog:    prog,
-		stack:   make([]Value, 0, 256),
-		globals: make([]Value, len(prog.Globals)),
-		out:     out,
+		prog:     prog,
+		stack:    make([]Value, 0, 256),
+		globals:  make([]Value, len(prog.Globals)),
+		out:      out,
+		funcRefs: map[int32]*Closure{},
 	}
 }
 
@@ -354,6 +360,76 @@ func (v *VM) run() error {
 				elems[j] = Int(int64(r))
 			}
 			v.push(MakeArray(elems))
+
+		case bytecode.OpBox:
+			v.push(MakeCell(v.pop()))
+
+		case bytecode.OpUnbox:
+			v.push(v.pop().AsCell().V)
+
+		case bytecode.OpSetBoxed:
+			v.stack[f.base+int(in.A)].AsCell().V = v.pop()
+
+		case bytecode.OpGetUpval:
+			v.push(f.closure.Upvals[in.A].V)
+
+		case bytecode.OpSetUpval:
+			f.closure.Upvals[in.A].V = v.pop()
+
+		case bytecode.OpGetUpvalBox:
+			v.push(Value{Kind: KindCell, Ref: f.closure.Upvals[in.A]})
+
+		case bytecode.OpClosure:
+			fn := v.prog.Funcs[in.A]
+			cells := make([]*Cell, fn.Upvals)
+			for j, c := range v.stack[len(v.stack)-fn.Upvals:] {
+				cells[j] = c.AsCell()
+			}
+			v.stack = v.stack[:len(v.stack)-fn.Upvals]
+			v.push(MakeFunc(&Closure{Fn: fn, Upvals: cells}))
+
+		case bytecode.OpFuncRef:
+			c, ok := v.funcRefs[in.A]
+			if !ok {
+				c = &Closure{Fn: v.prog.Funcs[in.A]}
+				v.funcRefs[in.A] = c
+			}
+			v.push(MakeFunc(c))
+
+		case bytecode.OpCallValue:
+			argc := int(in.A)
+			at := len(v.stack) - argc - 1
+			c := v.stack[at].AsFunc()
+			if c == nil {
+				return v.panicf("internal: calling a value that is not a function")
+			}
+			// Slide the arguments down over the callee, so they are the
+			// frame's first slots exactly as for a direct call.
+			copy(v.stack[at:], v.stack[at+1:])
+			v.stack = v.stack[:len(v.stack)-1]
+			v.frames = append(v.frames, frame{fn: c.Fn, base: at, closure: c})
+
+		case bytecode.OpMakeTuple:
+			n := int(in.A)
+			elems := make([]Value, n)
+			copy(elems, v.stack[len(v.stack)-n:])
+			v.stack = v.stack[:len(v.stack)-n]
+			v.push(MakeTuple(elems))
+
+		case bytecode.OpTupleGet:
+			v.push(v.pop().AsTuple().Elems[in.A])
+
+		case bytecode.OpEnumerate:
+			a := v.pop().AsArray()
+			pairs := make([]Value, len(a.Elems))
+			for j, e := range a.Elems {
+				pairs[j] = MakeTuple([]Value{Int(int64(j)), e})
+			}
+			v.push(MakeArray(pairs))
+
+		case bytecode.OpDup:
+			n := int(in.A)
+			v.stack = append(v.stack, v.stack[len(v.stack)-n:]...)
 
 		case bytecode.OpCall:
 			callee := v.prog.Funcs[in.A]

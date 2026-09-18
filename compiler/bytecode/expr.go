@@ -38,7 +38,7 @@ func (c *compiler) expr(e ast.Expr) {
 		c.emit(OpNil, 0, x.Pos())
 
 	case *ast.Ident:
-		c.ident(x)
+		c.loadVar(x)
 		// A struct read out of a binding is a copy (chapter 02 §Structs).
 		c.copyIfStruct(c.typeOf(x), x.Pos())
 
@@ -50,6 +50,22 @@ func (c *compiler) expr(e ast.Expr) {
 
 	case *ast.MapLit:
 		c.mapLit(x)
+
+	case *ast.FuncLit:
+		c.funcLit(x)
+
+	case *ast.TupleLit:
+		for _, e := range x.Elements {
+			c.expr(e)
+		}
+		c.emit(OpMakeTuple, int32(len(x.Elements)), x.Pos())
+
+	case *ast.TupleIndexExpr:
+		// A tuple is immutable, so it is never a place: read it, take the
+		// element, and copy that if it is a struct.
+		c.expr(x.X)
+		c.emit(OpTupleGet, int32(x.Index), x.IdxPos)
+		c.copyIfStruct(c.typeOf(x), x.IdxPos)
 
 	case *ast.IndexExpr:
 		c.index(x)
@@ -114,26 +130,6 @@ func (c *compiler) basicLit(x *ast.BasicLit) {
 	default:
 		c.unsupported(x.Pos(), "this literal")
 	}
-}
-
-// ident loads a variable, or builds a payload-free variant named without its
-// enum (`Closed`).
-func (c *compiler) ident(x *ast.Ident) {
-	if e := c.enumOf(x, check.EnumVariant); e != nil {
-		c.makeEnum(e, x.Name, nil, x.Pos())
-		return
-	}
-	if slot, ok := c.resolveLocal(x); ok {
-		c.emit(OpGetLocal, slot, x.Pos())
-		return
-	}
-	if slot, ok := c.globals[x.Name]; ok {
-		c.emit(OpGetGlobal, slot, x.Pos())
-		return
-	}
-	// The checker resolved every name, so an unresolved one here means the
-	// compiler and the checker disagree about scope.
-	c.errs.Addf(x.Pos(), "internal: %s resolved by the checker but not by the compiler", x.Name)
 }
 
 func (c *compiler) unary(x *ast.UnaryExpr) {
@@ -299,6 +295,13 @@ func (c *compiler) call(x *ast.CallExpr) int {
 	}
 
 	if id, ok := x.Fun.(*ast.Ident); ok {
+		if o := c.info.ObjectOf(id); o != nil && o.Kind == check.Func {
+			if idx, ok := c.funcIdx[id.Name]; ok {
+				c.args(idx, x.Args)
+				c.emit(OpCall, int32(idx), x.Fun.Pos())
+				return c.program.Funcs[idx].Results
+			}
+		}
 		if e := c.enumOf(id, check.EnumVariant); e != nil {
 			c.makeEnum(e, id.Name, x.Args, id.Pos())
 			return 1
@@ -345,15 +348,11 @@ func (c *compiler) call(x *ast.CallExpr) int {
 			return 0
 		}
 
-		if idx, ok := c.funcIdx[id.Name]; ok {
-			c.args(idx, x.Args)
-			c.emit(OpCall, int32(idx), x.Fun.Pos())
-			return c.program.Funcs[idx].Results
-		}
 	}
 
-	c.unsupported(x.Fun.Pos(), "this call")
-	return 0
+	// Anything else of func type is a value: a parameter, a local holding a
+	// literal, a field, `get()()`.
+	return c.callValue(x)
 }
 
 // parseComplex reads the text of a complex literal, which the parser folded

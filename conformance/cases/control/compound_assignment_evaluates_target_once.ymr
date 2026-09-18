@@ -1,0 +1,27 @@
+#@ case control/compound_assignment_evaluates_target_once
+#@ spec 05-statements.md#assignment
+#@ exit 0
+#@ stdout
+#@ | index
+#@ | 1 12 3
+
+module compound_assignment_evaluates_target_once
+
+# "x op= e is defined as x = x op e, with x evaluated once": the index
+# expression runs once, not once for the read and again for the write.
+var calls := 0
+
+func second() -> int {
+    calls += 1
+    print("index")
+    return 1
+}
+
+func main() {
+    xs := [1, 2, 3]
+    xs[second()] += 10
+    print(xs[0], xs[1], xs[2])
+    if calls != 1 {
+        panic("the target was evaluated more than once")
+    }
+}

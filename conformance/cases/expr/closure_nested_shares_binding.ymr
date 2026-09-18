@@ -1,0 +1,38 @@
+#@ case expr/closure_nested_shares_binding
+#@ spec 03-declarations.md#functions-as-values-and-closures
+#@ exit 0
+#@ stdout
+#@ | 1
+#@ | 11
+#@ | 11
+
+module closure_nested_shares_binding
+
+# Capture is by reference through every level of nesting: the inner closure,
+# the outer closure and the declaring function all see one binding, and it
+# outlives the frame that declared it.
+func make() -> func() -> func() -> int {
+    n := 0
+    return func() -> func() -> int {
+        n += 1
+        return func() -> int {
+            n += 10
+            return n
+        }
+    }
+}
+
+func main() {
+    x := 0
+    outer := func() -> int {
+        inner := func() { x += 1 }
+        inner()
+        return x
+    }
+    print(outer())
+
+    get := make()
+    step := get()
+    print(step())
+    print(x * 11)
+}

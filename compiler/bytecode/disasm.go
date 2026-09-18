@@ -89,7 +89,7 @@ func (c *Chunk) annotate(in Instr, p *Program) string {
 		}
 		return "  ; <no such global>"
 
-	case OpCall:
+	case OpCall, OpClosure, OpFuncRef:
 		if p != nil && int(in.A) < len(p.Funcs) {
 			f := p.Funcs[in.A]
 			return fmt.Sprintf("  ; %s/%d", f.Name, f.Arity)

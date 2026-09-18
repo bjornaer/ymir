@@ -185,6 +185,40 @@ const (
 	// scalar values as ints (chapter 02 §string).
 	OpChars
 
+	// --- closures (see funcs.go). A cell is a box a captured binding lives
+	// in, so it outlives its frame and is shared with every closure that
+	// captures it.
+	//
+	// OpBox pops a value and pushes a new cell holding it. OpUnbox pops a cell
+	// and pushes its value. OpSetBoxed pops a value into the cell in local
+	// slot A. OpGetUpval / OpSetUpval read and write the value in the running
+	// closure's cell A; OpGetUpvalBox pushes cell A itself, to hand it to a
+	// nested closure. OpClosure pops Program.Funcs[A].Upvals cells and pushes
+	// a closure over function A. OpFuncRef pushes function A as a value.
+	// OpCallValue calls the func value beneath A arguments.
+	OpBox
+	OpUnbox
+	OpSetBoxed
+	OpGetUpval
+	OpSetUpval
+	OpGetUpvalBox
+	OpClosure
+	OpFuncRef
+	OpCallValue
+
+	// --- tuples. Immutable, value semantics (chapter 02 §tuple). OpMakeTuple
+	// pops A elements, first deepest. OpTupleGet pops a tuple and pushes
+	// element A. OpEnumerate pops an array and pushes enumerate(xs), an array
+	// of (index, element) tuples.
+	OpMakeTuple
+	OpTupleGet
+	OpEnumerate
+
+	// OpDup pushes a copy of the top A values, in order. Compound assignment
+	// uses it to evaluate a target's base and index once (chapter 05
+	// §Assignment: "x evaluated once").
+	OpDup
+
 	// OpHalt ends execution. Emitted at the end of the entry sequence.
 	OpHalt
 )
@@ -263,6 +297,19 @@ var opNames = [...]string{
 	OpMapDelete:   "MapDelete",
 	OpMapEntries:  "MapEntries",
 	OpChars:       "Chars",
+	OpBox:         "Box",
+	OpUnbox:       "Unbox",
+	OpSetBoxed:    "SetBoxed",
+	OpGetUpval:    "GetUpval",
+	OpSetUpval:    "SetUpval",
+	OpGetUpvalBox: "GetUpvalBox",
+	OpClosure:     "Closure",
+	OpFuncRef:     "FuncRef",
+	OpCallValue:   "CallValue",
+	OpMakeTuple:   "MakeTuple",
+	OpTupleGet:    "TupleGet",
+	OpEnumerate:   "Enumerate",
+	OpDup:         "Dup",
 	OpHalt:        "Halt",
 }
 
@@ -280,7 +327,9 @@ func (o Op) HasOperand() bool {
 	case OpConst, OpGetLocal, OpSetLocal, OpGetGlobal, OpSetGlobal,
 		OpJump, OpJumpIfFalse, OpJumpIfTrue, OpCall, OpPrint,
 		OpMakeEnum, OpIsVariant, OpPayload, OpTryNil, OpRotate,
-		OpMakeStruct, OpGetField, OpSetField, OpMakeArray, OpRange, OpMakeMap:
+		OpMakeStruct, OpGetField, OpSetField, OpMakeArray, OpRange, OpMakeMap,
+		OpSetBoxed, OpGetUpval, OpSetUpval, OpGetUpvalBox, OpClosure, OpFuncRef,
+		OpCallValue, OpMakeTuple, OpTupleGet, OpDup:
 		return true
 	}
 	return false

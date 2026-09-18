@@ -162,6 +162,11 @@ func (c *compiler) arrayBuiltin(name string, x *ast.CallExpr) (results int, ok b
 		c.emit(OpChars, 0, x.Fun.Pos())
 		return 1, true
 
+	case "enumerate":
+		c.expr(x.Args[0])
+		c.emit(OpEnumerate, 0, x.Fun.Pos())
+		return 1, true
+
 	case "range":
 		for _, a := range x.Args {
 			c.expr(a)
@@ -174,8 +179,9 @@ func (c *compiler) arrayBuiltin(name string, x *ast.CallExpr) (results int, ok b
 
 // rangeStmt compiles the range form of `for` (chapter 05 §for):
 //
-//	for x in xs          over array[T]
-//	for k, v in m        over map[K, V]
+//	for x in xs                  over array[T]
+//	for i, x in enumerate(xs)    over array[tuple[int, T]], spread across the names
+//	for k, v in m                over map[K, V]
 //
 // Each is lowered to a loop over one or more hidden arrays of equal length, the
 // i-th name bound to the i-th array's element:
@@ -192,15 +198,19 @@ func (c *compiler) arrayBuiltin(name string, x *ast.CallExpr) (results int, ok b
 func (c *compiler) rangeStmt(x *ast.RangeStmt) {
 	over := types.Underlying(c.typeOf(x.X))
 	sources := 0
-	switch over.(type) {
+	unpack := false // each element is a tuple spread across the names
+	switch t := over.(type) {
 	case *types.Array:
 		sources = 1
+		if tup, ok := t.Elem.(*types.Tuple); ok && len(x.Names) > 1 && len(tup.Elems) == len(x.Names) {
+			// `for i, x in enumerate(xs)`: enumerate is an array of pairs.
+			unpack = true
+		}
 	case *types.Map:
 		sources = 2
 	}
-	if sources == 0 || len(x.Names) != sources {
-		// Two names over enumerate(...) need tuples (M6); a string and one
-		// name over a map are unpinned (Q20).
+	if sources == 0 || (len(x.Names) != sources && !unpack) {
+		// A string, and one name over a map, are unpinned (Q20).
 		c.unsupported(x.Pos(), "this form of `for`-in")
 		return
 	}
@@ -227,9 +237,16 @@ func (c *compiler) rangeStmt(x *ast.RangeStmt) {
 	c.loops = append(c.loops, &loop{start: top, locals: len(c.locals)})
 	c.beginScope()
 	for j, name := range x.Names {
-		c.emit(OpGetLocal, src[j], x.Keyword)
-		c.emit(OpGetLocal, i, x.Keyword)
-		c.emit(OpIndex, 0, x.Keyword)
+		if unpack {
+			c.emit(OpGetLocal, src[0], x.Keyword)
+			c.emit(OpGetLocal, i, x.Keyword)
+			c.emit(OpIndex, 0, x.Keyword)
+			c.emit(OpTupleGet, int32(j), x.Keyword)
+		} else {
+			c.emit(OpGetLocal, src[j], x.Keyword)
+			c.emit(OpGetLocal, i, x.Keyword)
+			c.emit(OpIndex, 0, x.Keyword)
+		}
 		if o := c.info.ObjectOf(name); o != nil {
 			c.copyIfStruct(o.Type, x.Keyword)
 		}

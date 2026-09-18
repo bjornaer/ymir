@@ -118,6 +118,10 @@ type Function struct {
 	// Results is how many values the function returns, so the VM knows what to
 	// leave on the stack. The error position, when there is one, is the last.
 	Results int
+
+	// Upvals is how many captured cells a closure over this function
+	// carries; 0 for a declared function.
+	Upvals int
 }
 
 // A Program is everything the VM needs to run.

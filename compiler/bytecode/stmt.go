@@ -3,6 +3,7 @@ package bytecode
 import (
 	"github.com/bjornaer/ymir/compiler/ast"
 	"github.com/bjornaer/ymir/compiler/token"
+	"github.com/bjornaer/ymir/compiler/types"
 )
 
 // Statements.
@@ -149,60 +150,221 @@ func (c *compiler) assign(x *ast.AssignStmt) {
 	}
 
 	if x.Tok != token.ASSIGN {
-		c.unsupported(x.TokPos, "compound assignment")
+		c.compound(x.Lhs[0], compoundOp[x.Tok], x.Rhs[0], x.TokPos)
 		return
 	}
-	if len(x.Lhs) != 1 || len(x.Rhs) != 1 {
-		c.unsupported(x.TokPos, "multiple assignment")
-		return
+	c.multiAssign(x)
+}
+
+// multiAssign compiles `=` with one target or several: `x = e`, `a, b = b, a`,
+// `_, _ = f()`, `xs[i], m[k] = f()`.
+//
+// Chapter 05 §Assignment: "RHS fully evaluated before any store". The order is
+// Go's, which the spec does not otherwise pin (Q24): the targets' own operands
+// — a field's base, an index — left to right, then every right-hand value,
+// then the stores left to right. Each piece goes into a hidden local, so the
+// statement's scope pops all of it.
+func (c *compiler) multiAssign(x *ast.AssignStmt) {
+	type target struct {
+		lhs      ast.Expr
+		operands []int32 // hidden slots holding the target's base and index
+		store    func(val int32)
 	}
 
-	if sel, ok := x.Lhs[0].(*ast.SelectorExpr); ok {
-		c.assignField(sel, x.Rhs[0], x.TokPos)
-		return
-	}
-	if ix, ok := x.Lhs[0].(*ast.IndexExpr); ok {
-		c.assignIndex(ix, x.Rhs[0], x.TokPos)
-		return
-	}
-	id, ok := x.Lhs[0].(*ast.Ident)
-	if !ok {
-		c.unsupported(x.Lhs[0].Pos(), "assigning to this target")
-		return
-	}
-	if o := c.info.ObjectOf(id); o != nil && o.Borrowed {
-		if isStorage(o.Type) {
-			// The caller's storage is shared, so element writes, append and
-			// delete reach it; rebinding the caller's variable needs a
-			// reference to the binding itself, which does not exist yet.
-			c.unsupported(x.TokPos, "reassigning a `mut` "+o.Type.String()+" parameter")
+	c.beginScope()
+	hide := func() int32 { return c.addLocal("", nil) }
+
+	var targets []target
+	for _, l := range x.Lhs {
+		t := target{lhs: l}
+		pos := x.TokPos
+		switch lhs := l.(type) {
+		case *ast.Ident:
+			if lhs.Name == "_" {
+				t.store = func(int32) {} // a deliberate discard (chapter 06)
+				break
+			}
+			if o := c.info.ObjectOf(lhs); o != nil && o.Borrowed && isStorage(o.Type) {
+				// The caller's storage is shared, so element writes, append
+				// and delete reach it; rebinding the caller's variable needs
+				// a reference to the binding itself, which does not exist yet.
+				c.unsupported(pos, "reassigning a `mut` "+o.Type.String()+" parameter")
+				c.endScope(pos)
+				return
+			}
+			if structOf(c.typeOf(lhs)) != nil {
+				// Overwrite the binding's object in place, so a `mut`
+				// parameter updates the caller's binding (see OpMakeStruct).
+				c.loadVar(lhs)
+				t.operands = []int32{hide()}
+				t.store = c.overwriteFrom(&t.operands, pos)
+				break
+			}
+			t.store = func(val int32) {
+				c.emit(OpGetLocal, val, pos)
+				c.storeVar(lhs, pos)
+			}
+
+		case *ast.SelectorExpr:
+			n, i := c.field(lhs)
+			if n == nil {
+				c.unsupported(lhs.Pos(), "assigning to this target")
+				c.endScope(pos)
+				return
+			}
+			if structOf(n.Fields[i].Type) != nil {
+				c.place(lhs)
+				t.operands = []int32{hide()}
+				t.store = c.overwriteFrom(&t.operands, pos)
+				break
+			}
+			c.place(lhs.X)
+			t.operands = []int32{hide()}
+			ops := &t.operands
+			t.store = func(val int32) {
+				c.emit(OpGetLocal, (*ops)[0], pos)
+				c.emit(OpGetLocal, val, pos)
+				c.emit(OpSetField, int32(i), pos)
+			}
+
+		case *ast.IndexExpr:
+			var setOp Op
+			switch c.container(lhs).(type) {
+			case *types.Map:
+				setOp = OpMapSet
+			case *types.Array:
+				setOp = OpSetIndex
+				if structOf(c.typeOf(lhs)) != nil {
+					c.place(lhs)
+					t.operands = []int32{hide()}
+					t.store = c.overwriteFrom(&t.operands, pos)
+					break
+				}
+			default:
+				c.unsupported(lhs.Pos(), "assigning to an element of a "+c.typeOf(lhs.X).String())
+				c.endScope(pos)
+				return
+			}
+			if t.store != nil {
+				break
+			}
+			c.place(lhs.X)
+			base := hide()
+			c.expr(lhs.Index)
+			idx := hide()
+			t.store = func(val int32) {
+				c.emit(OpGetLocal, base, pos)
+				c.emit(OpGetLocal, idx, pos)
+				c.emit(OpGetLocal, val, pos)
+				c.emit(setOp, 0, pos)
+			}
+
+		default:
+			c.unsupported(l.Pos(), "assigning to this target")
+			c.endScope(pos)
 			return
 		}
+		targets = append(targets, t)
 	}
-	if id.Name != "_" && structOf(c.typeOf(id)) != nil {
-		// Overwrite the binding's object in place, so a `mut` parameter
-		// updates the caller's binding (see OpMakeStruct).
-		c.ident(id)
-		c.expr(x.Rhs[0])
-		c.emit(OpOverwrite, 0, x.TokPos)
-		return
-	}
-	c.expr(x.Rhs[0])
 
-	if id.Name == "_" {
-		// A deliberate discard (chapter 06). Evaluate for the effect, drop it.
-		c.emit(OpPop, 0, x.TokPos)
+	var vals []int32
+	for _, r := range x.Rhs {
+		n := c.values(r)
+		for j := 0; j < n; j++ {
+			vals = append(vals, hide())
+		}
+	}
+	if len(vals) != len(targets) {
+		c.errs.Addf(x.TokPos, "internal: %d values for %d targets", len(vals), len(targets))
+		c.endScope(x.TokPos)
 		return
 	}
-	if slot, ok := c.resolveLocal(id); ok {
-		c.emit(OpSetLocal, slot, x.TokPos)
+	for i, t := range targets {
+		t.store(vals[i])
+	}
+	c.endScope(x.TokPos)
+}
+
+// overwriteFrom returns a store that overwrites the struct object held in the
+// target's first hidden operand.
+func (c *compiler) overwriteFrom(ops *[]int32, pos token.Position) func(int32) {
+	return func(val int32) {
+		c.emit(OpGetLocal, (*ops)[0], pos)
+		c.emit(OpGetLocal, val, pos)
+		c.emit(OpOverwrite, 0, pos)
+	}
+}
+
+// compoundOp maps `op=` to its operator.
+var compoundOp = map[token.Kind]token.Kind{
+	token.ADD_ASSIGN: token.ADD,
+	token.SUB_ASSIGN: token.SUB,
+	token.MUL_ASSIGN: token.MUL,
+	token.QUO_ASSIGN: token.QUO,
+	token.REM_ASSIGN: token.REM,
+	token.POW_ASSIGN: token.POW,
+}
+
+// compound compiles `x op= e`, "defined as x = x op e, with x evaluated once"
+// (chapter 05 §Assignment). A field's base and an element's base and index are
+// evaluated once and duplicated for the read and the write. rhs nil means the
+// constant 1, for `++` and `--`.
+func (c *compiler) compound(target ast.Expr, op token.Kind, rhs ast.Expr, pos token.Position) {
+	t := c.typeOf(target)
+	arith, ok := c.opFor(op, t)
+	if !ok {
+		c.unsupported(pos, "`"+op.String()+"=` on "+t.String())
 		return
 	}
-	if slot, ok := c.globals[id.Name]; ok {
-		c.emit(OpSetGlobal, slot, x.TokPos)
-		return
+	operand := func() {
+		if rhs == nil {
+			c.constant(Const{Kind: ConstInt, I: 1}, pos)
+		} else {
+			c.expr(rhs)
+		}
+		c.emit(arith, 0, pos)
 	}
-	c.errs.Addf(id.Pos(), "internal: %s resolved by the checker but not by the compiler", id.Name)
+
+	switch x := target.(type) {
+	case *ast.Ident:
+		c.loadVar(x)
+		operand()
+		c.storeVar(x, pos)
+
+	case *ast.SelectorExpr:
+		_, i := c.field(x)
+		if i < 0 {
+			c.unsupported(x.Pos(), "`"+op.String()+"=` on this target")
+			return
+		}
+		c.place(x.X)
+		c.emit(OpDup, 1, pos)
+		c.emit(OpGetField, int32(i), pos)
+		operand()
+		c.emit(OpSetField, int32(i), pos)
+
+	case *ast.IndexExpr:
+		get, set := OpIndex, OpSetIndex
+		switch c.container(x).(type) {
+		case *types.Map:
+			// m[k] op= e reads m[k] with the single-value form, which panics
+			// on an absent key — the definition says it is m[k] = m[k] op e.
+			get, set = OpMapGet, OpMapSet
+		case *types.Array:
+		default:
+			c.unsupported(x.Pos(), "`"+op.String()+"=` on this target")
+			return
+		}
+		c.place(x.X)
+		c.expr(x.Index)
+		c.emit(OpDup, 2, pos)
+		c.emit(get, 0, pos)
+		operand()
+		c.emit(set, 0, pos)
+
+	default:
+		c.unsupported(target.Pos(), "`"+op.String()+"=` on this target")
+	}
 }
 
 func (c *compiler) returnStmt(x *ast.ReturnStmt) {
@@ -336,29 +498,11 @@ func (c *compiler) branchStmt(x *ast.BranchStmt) {
 
 // incDec compiles `x++` and `x--`, which chapter 05 defines as `x += 1`.
 func (c *compiler) incDec(x *ast.IncDecStmt) {
-	id, ok := x.X.(*ast.Ident)
-	if !ok {
-		c.unsupported(x.X.Pos(), "`++` on this target")
-		return
+	op := token.ADD
+	if x.Tok == token.DEC {
+		op = token.SUB
 	}
-
-	c.expr(x.X)
-	c.constant(Const{Kind: ConstInt, I: 1}, x.TokPos)
-	if x.Tok == token.INC {
-		c.emit(OpAddInt, 0, x.TokPos)
-	} else {
-		c.emit(OpSubInt, 0, x.TokPos)
-	}
-
-	if slot, ok := c.resolveLocal(id); ok {
-		c.emit(OpSetLocal, slot, x.TokPos)
-		return
-	}
-	if slot, ok := c.globals[id.Name]; ok {
-		c.emit(OpSetGlobal, slot, x.TokPos)
-		return
-	}
-	c.errs.Addf(id.Pos(), "internal: %s resolved by the checker but not by the compiler", id.Name)
+	c.compound(x.X, op, nil, x.TokPos)
 }
 
 // describeStmt names a statement for the unimplemented diagnostic, so the

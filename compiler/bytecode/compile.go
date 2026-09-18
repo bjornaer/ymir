@@ -23,17 +23,18 @@ import (
 // legacy failure mode all over again.
 func Compile(file *ast.File, info *check.Info, name, src string) (*Program, *diag.List) {
 	c := &compiler{
-		info:      info,
-		errs:      diag.NewList(name, src),
-		program:   &Program{File: name, Main: -1, Init: -1},
-		funcIdx:   map[string]int{},
-		globals:   map[string]int32{},
-		variants:  map[variantKey]int32{},
-		structs:   map[*types.Named]*Struct{},
-		literals:  map[string]int32{},
-		methodIdx: map[methodKey]int{},
-		muts:      map[int][]bool{},
-		fnOf:      map[*ast.FuncDecl]int{},
+		info:       info,
+		errs:       diag.NewList(name, src),
+		program:    &Program{File: name, Main: -1, Init: -1},
+		funcIdx:    map[string]int{},
+		globals:    map[string]int32{},
+		variants:   map[variantKey]int32{},
+		structs:    map[*types.Named]*Struct{},
+		literals:   map[string]int32{},
+		methodIdx:  map[methodKey]int{},
+		muts:       map[int][]bool{},
+		fnOf:       map[*ast.FuncDecl]int{},
+		globalObjs: map[*check.Object]bool{},
 	}
 	c.run(file)
 	c.errs.Sort()
@@ -65,6 +66,15 @@ type compiler struct {
 	// results is the current function's result types, which `try` needs to
 	// return the zero value of every non-error result.
 	results []types.Type
+
+	// Closures (funcs.go). boxed is every binding of the current top-level
+	// declaration that some closure captures; upvals maps the bindings the
+	// closure being compiled captures to its cell indices; globalObjs is the
+	// module-level vars, which are never captured; lits numbers literals.
+	boxed      map[*check.Object]bool
+	upvals     map[*check.Object]int32
+	globalObjs map[*check.Object]bool
+	lits       int
 }
 
 // A local is one slot in the current frame.
@@ -115,6 +125,9 @@ func (c *compiler) run(file *ast.File) {
 				Results: len(x.Results),
 			})
 		case *ast.VarDecl:
+			if o := c.info.ObjectOf(x.Name); o != nil {
+				c.globalObjs[o] = true
+			}
 			slot := int32(len(c.program.Globals))
 			c.globals[x.Name.Name] = slot
 			c.program.Globals = append(c.program.Globals, x.Name.Name)
@@ -185,11 +198,11 @@ func (c *compiler) initFunction(file *ast.File) {
 // function compiles one function body into its already-allocated Function.
 func (c *compiler) function(d *ast.FuncDecl, idx int) {
 	c.fn = c.program.Funcs[idx]
-	c.locals = c.locals[:0]
-	c.scopes = c.scopes[:0]
+	c.locals, c.scopes, c.loops = nil, nil, nil
 	c.slots = 0
 	c.obj = map[*check.Object]int32{}
-	c.loops = c.loops[:0]
+	c.upvals = nil
+	c.markBoxed(d.Body)
 	c.results = nil
 	if o := c.info.ObjectOf(d.Name); o != nil {
 		if sig, ok := o.Type.(*types.Func); ok {
@@ -198,13 +211,15 @@ func (c *compiler) function(d *ast.FuncDecl, idx int) {
 	}
 
 	// Parameters occupy the first slots, in order, after the receiver.
-	c.checkMutParams(d)
+	params := d.Params
 	if d.Recv != nil {
-		c.declareLocal(d.Recv.Name)
+		params = append([]*ast.Param{d.Recv}, params...)
 	}
-	for _, p := range d.Params {
-		c.declareLocal(p.Name)
+	c.checkMutList(params)
+	for _, p := range params {
+		c.addLocal(p.Name.Name, c.info.ObjectOf(p.Name))
 	}
+	c.boxParams(params, d.Name.Pos())
 
 	if d.Body != nil {
 		c.block(d.Body)
@@ -234,8 +249,15 @@ func (c *compiler) endScope(at token.Position) {
 
 // declareLocal gives a name the next slot. Shadowing is legal in a nested scope
 // (chapter 03 §Variables), and works because lookup scans from the innermost.
+//
+// The value is on top of the stack. A binding some closure captures is boxed
+// first, so its slot holds a cell (funcs.go).
 func (c *compiler) declareLocal(id *ast.Ident) int32 {
-	return c.addLocal(id.Name, c.info.ObjectOf(id))
+	o := c.info.ObjectOf(id)
+	if o != nil && c.boxed[o] {
+		c.emit(OpBox, 0, id.Pos())
+	}
+	return c.addLocal(id.Name, o)
 }
 
 // addLocal gives the next slot to a name, or to a hidden temporary when name
