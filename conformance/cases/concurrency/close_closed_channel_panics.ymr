@@ -1,0 +1,14 @@
+#@ case concurrency/close_closed_channel_panics
+#@ spec 06-errors.md#panic
+#@ exit nonzero
+#@ stdout
+#@ | before
+
+module close_closed_channel_panics
+
+func main() {
+    ch := make_chan[int](1)
+    close(ch)
+    print("before")
+    close(ch)
+}
