@@ -1,0 +1,22 @@
+#@ case types/map_two_value_needs_zero_value
+#@ spec 04-expressions.md#indexing-and-selection
+#@ compile-error
+#@ | zero value
+
+module map_two_value_needs_zero_value
+
+# An enum has no zero value, so there is nothing to put in v when the key is
+# absent.
+enum Color {
+    Red,
+}
+
+func main() {
+    var m: map[string, Color] = {}
+    v, ok := m["x"]
+    if ok {
+        match v {
+            Red => print("red"),
+        }
+    }
+}

@@ -1,0 +1,17 @@
+#@ case types/str_quotes_nested_strings
+#@ spec 02-types.md#rendering-print-and-str
+#@ exit 0
+#@ stdout
+#@ | a
+#@ | ["a", "b, c"]
+#@ | ["say \"hi\"\n\t\\", "\u{1}", "é"]
+
+module str_quotes_nested_strings
+
+# A string inside a composite is quoted, with chapter 01's escapes, so the output
+# reads back as the same literal; a top-level string is not.
+func main() {
+    print("a")
+    print(["a", "b, c"])
+    print(["say \"hi\"\n\t\\", "\u{1}", "é"])
+}

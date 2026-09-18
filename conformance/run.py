@@ -27,6 +27,7 @@ class Case:
         self.exit = None          # int | "nonzero" | None
         self.stdout = None        # list[str] | None
         self.contains = None      # list[str] | None
+        self.stderr_contains = None  # list[str] | None
         self.compile_error = None # list[str] | None
         self.skip = None
         self._parse()
@@ -62,6 +63,8 @@ class Case:
                 self.stdout = block = []
             elif key == "stdout-contains":
                 self.contains = block = []
+            elif key == "stderr-contains":
+                self.stderr_contains = block = []
             elif key == "compile-error":
                 self.compile_error = block = []
             elif key == "skip":
@@ -72,6 +75,9 @@ class Case:
             raise ValueError(f"{self.path}: missing 'case' directive")
         if not self.spec:
             raise ValueError(f"{self.path}: missing 'spec' directive")
+        if self.stderr_contains is not None and self.compile_error is not None:
+            # A compile-error case already matches its text against stderr.
+            raise ValueError(f"{self.path}: 'stderr-contains' applies to run cases; use 'compile-error'")
         expected_id = self.path.relative_to(CASES).with_suffix("").as_posix()
         if self.id != expected_id:
             raise ValueError(f"{self.path}: case id '{self.id}' != path '{expected_id}'")
@@ -89,9 +95,20 @@ class Case:
         out, err, code = p.stdout, p.stderr, p.returncode
         fails = []
 
+        # Diagnostics and stack traces print the file's path, so a text that
+        # happens to occur in the case's own name would match any error at all.
+        # Match against stderr with the path taken out.
+        for form in {str(target), str(self.path), str(self.path.resolve())}:
+            err = err.replace(form, "<case>")
+
         if self.compile_error is not None:
             if code == 0:
                 fails.append("expected a compile error, but the program ran and exited 0")
+            elif out.strip():
+                # A runtime panic also exits non-zero with text on stderr, and the
+                # text can even match the file name in its stack trace. A program
+                # that wrote output ran, so it did not fail to compile.
+                fails.append(f"expected a compile error, but the program ran and wrote {out.strip()[:200]!r}")
             for want in self.compile_error:
                 if want not in err and want not in out:
                     fails.append(f"expected compile error mentioning {want!r}\n  stderr: {err.strip()[:400]!r}")
@@ -112,6 +129,11 @@ class Case:
             for want in self.contains:
                 if want not in out:
                     fails.append(f"stdout missing {want!r}\n  got: {out.strip()[:400]!r}")
+
+        if self.stderr_contains is not None:
+            for want in self.stderr_contains:
+                if want not in err:
+                    fails.append(f"stderr missing {want!r}\n  got: {err.strip()[:400]!r}")
 
         return fails
 

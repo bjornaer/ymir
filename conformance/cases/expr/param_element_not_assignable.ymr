@@ -1,0 +1,16 @@
+#@ case expr/param_element_not_assignable
+#@ spec 03-declarations.md#parameter-passing
+#@ compile-error
+#@ | mutable
+
+module param_element_not_assignable
+
+# The caller shares the array's storage, but without `mut` the callee may not
+# write through the parameter.
+func f(xs: array[int]) {
+    xs[0] = 1
+}
+
+func main() {
+    f([0])
+}

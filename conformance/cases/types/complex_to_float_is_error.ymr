@@ -1,0 +1,11 @@
+#@ case types/complex_to_float_is_error
+#@ spec 02-types.md#numeric-conversion
+#@ compile-error
+#@ | convert
+
+module complex_to_float_is_error
+
+func main() {
+    z := 1.0 + 2.0i
+    print(float(z))
+}

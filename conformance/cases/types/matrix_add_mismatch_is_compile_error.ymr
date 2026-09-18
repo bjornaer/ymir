@@ -1,0 +1,11 @@
+#@ case types/matrix_add_mismatch_is_compile_error
+#@ spec 02-types.md#matrixt
+#@ compile-error
+#@ | shape
+
+module matrix_add_mismatch_is_compile_error
+
+func main() {
+    print("ran")
+    m := [[1.0]] + [[1.0, 2.0]]
+}

@@ -1,0 +1,15 @@
+#@ case decl/param_not_assignable
+#@ spec 03-declarations.md#parameter-passing
+#@ compile-error
+#@ | mutable
+
+module param_not_assignable
+
+func f(n: int) -> int {
+    n = n + 1
+    return n
+}
+
+func main() {
+    print(f(1))
+}

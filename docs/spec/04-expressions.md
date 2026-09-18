@@ -47,8 +47,9 @@ yields IEEE infinity and does not panic.
 `complex` is not ordered; `<` and friends are a type error on it.
 
 `==` on `float` and `complex` is IEEE equality, so `nan != nan`. `==` on `array`,
-`map`, `struct`, and `enum` is deep structural equality; on `chan` and `func` it is
-reference identity. Linear types **MUST NOT** be compared — comparison would read them
+`map`, `struct`, `tuple` and `enum` is deep structural equality; on `matrix` it is equal
+shape and equal elements, and matrices of different shapes are unequal (chapter 02
+§matrix, resolved question R22); on `chan` and `func` it is reference identity. Linear types **MUST NOT** be compared — comparison would read them
 without consuming them.
 
 ## Short-circuit evaluation
@@ -60,7 +61,10 @@ determined. This is normative, not an optimization: the right operand may have e
 
 Operands of a binary operator evaluate **left to right**. Function call arguments
 evaluate **left to right**, before the call. Index and selector expressions evaluate
-their base before their index.
+their base before their index. The field values of a struct literal evaluate in the
+order they are **written**, not the order the struct declares its fields: `Point{y: f(),
+x: g()}` calls `f` first (resolved question R13). The elements of an array, map or tuple
+literal evaluate left to right.
 
 This is fully specified deliberately — unspecified evaluation order is a portability
 trap between the VM and any future AOT backend.
@@ -117,13 +121,19 @@ print(divmod(17, 5))           # ERROR: multi-valued call in expression position
 ```ymr
 xs[0]           # array element; panics if out of range
 m["key"]        # map, single-value form; panics if absent
-v, ok := m["key"]   # map, two-value form; ok is false if absent
+v, ok := m["key"]   # map, two-value form; ok is false if absent, and v is V's zero value
 s[3]            # string, yields the byte at index 3 as int
 p.x             # struct field
 t.0             # tuple element, index must be a literal
 ```
 
-Assignment to an index or field is legal where the base is mutable:
+The two-value form **MUST** be used only where `V` has a zero value (chapter 02 §Zero
+values): when the key is absent there must be something to put in `v`. On a map whose
+value type is an enum, a bare union, a `chan`, a `func` or a linear type it is a compile
+error (resolved question R18).
+
+Assignment to an index or field is legal where the base is mutable — never through a
+parameter not marked `mut` (chapter 03 §Parameter passing):
 
 ```ymr
 xs[0] = 99

@@ -1,0 +1,20 @@
+#@ case control/range_one_argument
+#@ spec 05-statements.md#for
+#@ exit 0
+#@ stdout
+#@ | 0
+#@ | 1
+#@ | 2
+#@ | done
+
+module range_one_argument
+
+func main() {
+    for i in range(3) {
+        print(i)
+    }
+    for i in range(0) {
+        print("never")
+    }
+    print("done")
+}

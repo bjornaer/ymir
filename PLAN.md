@@ -434,18 +434,22 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | Q12 | Are `as` and `default` reserved words or contextual identifiers? | Phase 6 | open, found in Phase 1 |
 | Q14 | Where do the built-in quantum gates live? Not universe scope | Phase 7 | open, found in Phase 2 |
 | Q15 | Order of module-level `var` initializers | — | open, found in Phase 3 |
-| Q16 | What does `str()` / `print` of a struct, array, map, tuple, function, channel or matrix produce? | — | open, **awaiting the user**; found in Phase 4 M2 (widened in M4 and M6); the compiler refuses them all |
-| Q17 | In what order are a struct literal's field values evaluated? | — | open, found in Phase 4 M2; implemented as source order |
-| Q18 | What does `range(a, b, 0)` do? | — | open, found in Phase 4 M3; implemented as a panic |
-| Q19 | Is `range(n)` (one argument) legal? | — | open, found in Phase 4 M3; the checker accepts it, chapter 05 shows only 2 and 3 args; implemented as `range(0, n)` |
-| Q20 | Is `copy()` of a nested array deep? Element type of `for c in s` over a string? One-name `for` over a map? | — | open, found in Phase 4 M3; copy is one level (struct elements copied, inner arrays shared); the other two report "not implemented" |
-| Q21 | What does mutating a map during `for k, v in m` do? | — | open, found in Phase 4 M4; implemented as iterating a snapshot taken when the loop starts |
-| Q22 | What does `v` hold in `v, ok := m[k]` when `k` is absent and `V` has no zero value (an enum)? | — | open, found in Phase 4 M4; the compiler refuses it |
-| Q23 | Does a closure capture a loop variable per iteration or once per loop? | — | open, found in Phase 4 M6; per iteration for `for x in xs` (each iteration declares a fresh binding), once for a C-style `for i := ...` init |
-| Q24 | In `a[i], i = x, y`, when are the targets' own operands evaluated? | — | open, found in Phase 4 M6; implemented as Go does: target operands left to right, then every right-hand value, then stores left to right |
-| Q25 | Are `int(z)` / `float(z)` of a complex, which the checker accepts, legal? | — | open, found in Phase 4 M7; chapter 02 lists only float(int), int(float), complex(int or float); the compiler refuses complex sources |
-| Q26 | What does `==` on a matrix mean? | — | open, found in Phase 4 M7; chapter 04 defines `==` for array, map, struct, enum, chan and func but not matrix; the compiler refuses it |
-| Q27 | How does `print`/`str()` render a float beyond what cases pin (`3.5`, `4.0`)? | — | open, found in Phase 4 M7; implemented as Go's shortest round-trip form plus `.0` for whole numbers, so exponents appear (`1e+19`) and infinities/NaN print as `+Inf`/`NaN` |
+| R12 | What do `print`/`str()` produce for a composite? | — | **resolved: literal-like form, nested strings quoted; func/chan a compile error** (was Q16) |
+| R13 | Struct literal field evaluation order | — | **resolved: source order** (was Q17) |
+| R14 | `range(a, b, 0)` | — | **resolved: panics** (was Q18) |
+| R15 | Is `range(n)` legal? | — | **resolved: yes, `range(0, n)`** (was Q19) |
+| R16 | `copy()` depth; `for` over a string; one-name `for` over a map | — | **resolved: one level; bytes as int; keys** (was Q20) |
+| R17 | Mutating a map during `for` | — | **resolved: the loop iterates a snapshot** (was Q21) |
+| R18 | Two-value map index when `V` has no zero value | — | **resolved: compile error** (was Q22) |
+| R19 | Loop variable per iteration or per loop? | — | **resolved: fresh binding per iteration, every loop form (Go 1.22)** (was Q23) |
+| R20 | Multiple assignment target operand order | — | **resolved: target operands first, as Go** (was Q24) |
+| R21 | `int()`/`float()` of a complex | — | **resolved: compile error** (was Q25) |
+| R22 | `==` on a matrix | — | **resolved: same shape and equal elements; different shapes unequal** (was Q26) |
+| R23 | Float rendering | — | **resolved: shortest round-trip, `.0` on whole numbers, exponent below 1e-4 and from 1e6** (was Q27) |
+| R24 | Module root for a single-file `ymir run`/`check` | — | **resolved: the file's directory; `module` must be the file's base name** |
+| R25 | Can a non-`mut` parameter, its fields or elements be assigned? | — | **resolved: no** |
+| R26 | Does `chan[T]` have a zero value? | — | **resolved: no; chapter 02 wins over 07** |
+| R27 | `break`/`continue` inside a `match` arm | — | **resolved: act on the enclosing loop** |
 | R11 | What does `str()` of an enum produce? | — | **resolved: bare variant name** |
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |

@@ -1,0 +1,18 @@
+#@ case types/str_of_array
+#@ spec 02-types.md#rendering-print-and-str
+#@ exit 0
+#@ stdout
+#@ | [1, 2, 3]
+#@ | [[1], [2, 3]]
+#@ | [1.5, 2.0]
+#@ | []
+
+module str_of_array
+
+func main() {
+    print([1, 2, 3])
+    print(str([[1], [2, 3]]))
+    print([1.5, 2.0])
+    var empty: array[int]
+    print(empty)
+}

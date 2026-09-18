@@ -357,6 +357,186 @@ be qualified there; `str()` output is for humans, not for round-tripping.
 *Invalidates:* nothing. Chapter 06 said every enum has an auto-derived `str()` and never
 said what it produced. Case `types/enum_str` pins it.
 
+### R12 — What do `print` and `str()` produce for a composite value? → **a literal-like form** (2026-09-18)
+
+A struct renders as `Point{x: 1, y: 2}`, fields in declaration order. An array renders as
+`[1, 2]`, a map as `{"a": 1}` with entries in iteration order, a tuple as `(1, "x")` (a
+one-element tuple as `(1,)`), and a matrix as nested rows, `[[1.0, 2.0], [3.0, 4.0]]`.
+Elements are separated by `", "`. Inside a struct, array, map, tuple or matrix a
+**string** element is written quoted, with chapter 01's escapes, so `["a"]` is not
+confused with `[a]`; every other element is rendered by its own `str()`, which is how an
+enum payload inside an array keeps R11's unquoted form. A top-level string is never
+quoted: `print("a")` writes `a`. An enum whose payload holds a composite renders it
+recursively: `Wrap([1, 2])`. `str()` or `print` of a function or a channel is a
+**compile error**.
+
+*Why:* it mirrors the literal syntax the programmer wrote, so output reads as source, and
+quoting nested strings is the only way `["a, b"]` and `["a", "b"]` stay distinguishable.
+
+*Rejected:* refusing to render composites at all, which is what Phase 4 did while this
+was open. It made the most common debugging statement in any language a compile error.
+*Rejected:* quoting a top-level string, which would make `print("hello")` write quotes.
+
+*Invalidates:* the compile-time refusal of `print`/`str` on structs, arrays, maps, tuples
+and matrices. Chapter 02 §Rendering. Cases `types/str_of_struct`, `types/str_of_array`,
+`types/str_of_map`, `types/str_of_tuple`, `types/str_of_matrix`,
+`types/str_quotes_nested_strings`, `types/str_of_enum_with_composite_payload`,
+`types/str_of_function_is_error`.
+
+### R13 — In what order are a struct literal's field values evaluated? → **source order** (2026-09-18)
+
+`Point{y: f(), x: g()}` calls `f` before `g`: the order written, not the order declared.
+*Why:* chapter 04 already makes every other evaluation left to right, and this is the only
+order visible in the text. *Rejected:* declaration order, which would make a literal's
+effects depend on a declaration somewhere else. *Invalidates:* nothing; it was
+unspecified. Chapter 04 §Evaluation order. Case `expr/struct_literal_fields_evaluate_in_source_order`.
+
+### R14 — What does `range(a, b, 0)` do? → **it panics** (2026-09-18)
+
+*Why:* the alternative is an infinite loop, which is a silent failure; a step of zero is
+a bug, like division by zero, and gets the same treatment. *Rejected:* an empty range,
+which silently skips the loop body. *Invalidates:* nothing. Chapter 05 §for and chapter 06
+§panic. Case `control/range_zero_step_panics`.
+
+### R15 — Is `range(n)` legal? → **yes, and it means `range(0, n)`** (2026-09-18)
+
+*Why:* the checker already accepted it and it is the most common loop in practice.
+*Rejected:* requiring the start, which is noise in the common case. *Invalidates:*
+nothing. Chapter 05 §for. Case `control/range_one_argument`.
+
+### R16 — `copy()` depth, and the range forms over a string and over a map with one name (2026-09-18)
+
+- `copy(a)` is **one level deep**: the new array or map has its own storage, and each
+  element is copied as a value is copied — a struct element deeply, an array or map
+  element by sharing its reference. *Why:* it is what "value semantics for structs,
+  reference semantics for arrays and maps" already implies for each element; a deep
+  copy would be a second, different copy rule. *Rejected:* a fully deep copy.
+- `for b in s` over a `string` yields its **bytes** as `int`, consistent with `s[i]`.
+  `for c in chars(s)` yields Unicode scalars. *Rejected:* yielding scalars, which would
+  make `for` and `s[i]` disagree about what a string's elements are.
+- `for k in m` with one name over a map yields its **keys**. *Rejected:* making it an
+  error, which Go does not, for no gain.
+
+*Invalidates:* nothing. Chapter 02 §array, chapter 05 §for. Cases
+`types/copy_is_one_level_deep`, `control/for_over_string_yields_bytes`,
+`control/for_over_map_one_name_yields_keys`.
+
+### R17 — What does changing a map during `for k, v in m` do? → **nothing the loop sees** (2026-09-18)
+
+The loop iterates a snapshot of the entries taken when it starts. An entry added during
+the loop is not visited; an entry deleted during the loop is still visited, with the value
+it had when the loop started. *Why:* it is deterministic and safe, and it matches how the
+arrays a map yields its entries into behave. *Rejected:* Go's rule (a deleted entry is not
+visited, an added one may or may not be), whose "may or may not" is unspecified behaviour.
+*Invalidates:* nothing. Chapter 05 §for. Case `control/map_loop_iterates_a_snapshot`.
+
+### R18 — `v, ok := m[k]` when `V` has no zero value → **a compile error** (2026-09-18)
+
+There is nothing to put in `v` when the key is absent. *Rejected:* making `v` a `?V`,
+which changes the type of `v` depending on the form of the index. Use `m[k]` after
+checking membership another way. *Invalidates:* nothing; the compiler already refused it,
+and the checker now does, so `ymir check` reports it. Chapter 04 §Indexing and selection.
+Case `types/map_two_value_needs_zero_value`.
+
+### R19 — Is a loop variable a fresh binding per iteration? → **yes, in every loop form** (2026-09-18)
+
+Each iteration of `for x in xs` and of `for i := 0; ...; i++` has its own binding, so a
+closure created in one iteration keeps that iteration's value. In the C-style form the
+value is copied into the next iteration's binding before the post statement runs, which is
+Go 1.22's rule. *Why:* capturing a shared loop variable was one of the most common closure
+bugs in Go, and Go changed its own rule to this. *Rejected:* one binding per loop.
+*Invalidates:* the Phase 4 behaviour of the C-style form. Chapter 05 §for. Case
+`control/for_c_style_fresh_binding_per_iteration`.
+
+### R20 — When are a multiple assignment's target operands evaluated? → **first, as in Go** (2026-09-18)
+
+`a[i], i = x, y` evaluates the targets' own operands (bases and indices) left to right,
+then every right-hand value, then stores left to right. So with `i == 0` it stores into
+`a[0]`. *Rejected:* evaluating each target's operands at its store, which makes an
+earlier store change which location a later target names. *Invalidates:* nothing.
+Chapter 05 §Assignment. Case `control/tuple_assignment_target_operands_first`.
+
+### R21 — `int()` or `float()` of a `complex` → **a compile error** (2026-09-18)
+
+A complex number comes apart with `real()` and `imag()`; a conversion that silently drops
+the imaginary part is the implicit loss of information chapter 02 exists to prevent.
+*Invalidates:* the checker's acceptance of any numeric source. Chapter 02 §Numeric
+conversion. Cases `types/complex_to_int_is_error`, `types/complex_to_float_is_error`.
+
+### R22 — What does `==` on a matrix mean? → **same shape and equal elements** (2026-09-18)
+
+Two matrices are equal when they have the same number of rows and columns and every
+element is equal (IEEE for float and complex, so a `nan` element makes them unequal).
+Matrices of **different shapes compare unequal**; that is never a compile error or a
+panic, even when both shapes are known statically. *Why:* chapter 02's static-shape rule
+is for operations that are undefined on mismatched shapes (`@`, `+`, `-`, `*`); `==` is
+defined on any two values of a type, as arrays of different lengths compare unequal.
+*Invalidates:* the Phase 4 compile-time refusal. Chapter 04 §Operand typing. Case
+`types/matrix_equality`.
+
+### R23 — How does a float render? → **shortest round-trip, with `.0` on whole numbers** (2026-09-18)
+
+A float renders as the shortest decimal that reads back as the same value. When its
+decimal exponent is less than -4 or at least 6 — that is, below `0.0001` or at or above
+`1000000.0` in magnitude — it is written in exponent form; otherwise positionally, and a
+positional whole number gets `.0` (`4.0`, not `4`). The exponent form is the shortest
+mantissa, `e`, a sign, and at least two exponent digits: `1e+06`, `1.234567e+06`, `1e+19`,
+`1.5e-07`. Infinities are `+Inf` and `-Inf`, NaN is `NaN`, and negative zero is `-0.0`. A
+complex renders its real part, then `+` or `-` by the sign of the imaginary part, then the
+imaginary part's magnitude and `i`: `1.0+2.0i`, `0.0-1.0i`.
+
+*Why:* shortest round-trip never lies about a value and never pads it, and `.0` keeps a
+float distinguishable from an int in output, which case `types/float_literal_arithmetic`
+already relied on. This is exactly what Phase 4 shipped, recorded rather than changed.
+
+*Rejected:* a fixed number of decimals, which lies about precision. *Rejected:* a higher
+exponent threshold (JavaScript's `1e21`), which would print a million positionally; it is
+defensible, but it was not what was chosen, and the output is now pinned.
+
+*Invalidates:* nothing; it was unspecified. Chapter 02 §Rendering. Case
+`types/float_rendering`.
+
+### R24 — What is the module root of a single-file program? → **the file's own directory** (2026-09-18)
+
+`ymir run f.ymr` and `ymir check f.ymr` treat the directory containing `f.ymr` as the
+module root, so chapter 03's rule makes the module name `f`: a file whose `module`
+declaration names anything else is a compile error. *Why:* chapter 03 already requires the
+name to match the path; this only says what the path is relative to when no project
+exists. *Rejected:* accepting any name for a single file, which makes a file mean
+something different on its own than inside a project. *Invalidates:* nothing in the suite;
+every case already complies. Chapter 03 §Module declaration. Case
+`decl/module_name_matches_file`.
+
+### R25 — Can a non-`mut` parameter be assigned? → **no, nor its fields or elements** (2026-09-18)
+
+A parameter not marked `mut` is immutable: `p = ...`, `p.x = ...`, `xs[0] = ...`,
+`m[k] = ...`, `p.xs[0] = ...`, `op=`, `++`, `append` and `delete` through it are compile
+errors. This applies even to arrays and maps, whose storage the caller shares: without
+`mut` the callee may read it and keep a reference to it, but not write through that
+parameter. *Why:* chapter 04 already says assignment to an index or field is legal only
+where the base is mutable, and `append`/`delete` already required `mut`; allowing element
+writes but not growth was inconsistent. *Rejected:* allowing element writes through a
+reference-typed parameter, which was the Phase 2 checker's behaviour. *Invalidates:* that
+behaviour; no case relied on it. Chapter 03 §Parameter passing. Cases
+`decl/param_not_assignable`, `expr/param_field_not_assignable`,
+`expr/param_element_not_assignable`.
+
+### R26 — Does `chan[T]` have a zero value? → **no; chapter 02 wins** (2026-09-18)
+
+Chapter 07 said a channel's zero value is `nil` and that operations on a `nil` channel
+block forever, and chapter 06 listed "close of a `nil` channel" as a panic. Both
+contradicted chapter 02 and rule N3: `nil` belongs only to nullable types, so a
+`chan[T]` is never `nil`. A channel that may be absent is `?chan[T]`, and it must be
+narrowed before it is used. *Invalidates:* chapter 07 §Channels' zero-value sentence and
+the `nil` clause of chapter 06 §panic. Case `types/chan_has_no_zero_value` (existing).
+
+### R27 — What do `break` and `continue` do inside a `match` arm? → **apply to the enclosing loop** (2026-09-18)
+
+A `match` is not a loop and is not a target for `break`; "no `break` out of a `match`"
+means only that. `break` or `continue` in an arm acts on the innermost enclosing loop, and
+is a compile error when there is none. *Invalidates:* nothing. Chapter 05 §break and
+continue. Case `control/break_inside_match_arm`.
+
 ## Open questions
 
 Unresolved. Do not treat any of these as decided.

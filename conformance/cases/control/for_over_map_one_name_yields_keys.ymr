@@ -1,0 +1,19 @@
+#@ case control/for_over_map_one_name_yields_keys
+#@ spec 05-statements.md#for
+#@ exit 0
+#@ stdout
+#@ | only
+#@ | 3
+
+module for_over_map_one_name_yields_keys
+
+func main() {
+    for k in {"only": 1} {
+        print(k)
+    }
+    n := 0
+    for k in {"a": 1, "b": 2, "c": 3} {
+        n += len(k)
+    }
+    print(n)
+}

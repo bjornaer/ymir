@@ -1,0 +1,30 @@
+#@ case types/str_of_enum_with_composite_payload
+#@ spec 02-types.md#rendering-print-and-str
+#@ exit 0
+#@ stdout
+#@ | Wrap(["a"])
+#@ | At(Point{x: 1, y: 2})
+#@ | Note(plain)
+#@ | [Note(x)]
+
+module str_of_enum_with_composite_payload
+
+# A payload renders by its own str(): a composite renders recursively, and a
+# bare string payload stays unquoted, as R11 has it.
+struct Point {
+    x: int,
+    y: int,
+}
+
+enum Item {
+    Wrap(array[string]),
+    At(Point),
+    Note(string),
+}
+
+func main() {
+    print(Wrap(["a"]))
+    print(At(Point{x: 1, y: 2}))
+    print(str(Note("plain")))
+    print([Note("x")])
+}

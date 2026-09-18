@@ -1,0 +1,26 @@
+#@ case expr/struct_literal_fields_evaluate_in_source_order
+#@ spec 04-expressions.md#evaluation-order
+#@ exit 0
+#@ stdout
+#@ | yx
+#@ | 3
+
+module struct_literal_fields_evaluate_in_source_order
+
+struct P {
+    x: int,
+    y: int,
+}
+
+var trace := ""
+
+func mark(s: string, v: int) -> int {
+    trace = trace + s
+    return v
+}
+
+func main() {
+    p := P{y: mark("y", 2), x: mark("x", 1)}
+    print(trace)
+    print(p.x + p.y)
+}

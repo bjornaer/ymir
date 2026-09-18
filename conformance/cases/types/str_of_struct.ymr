@@ -1,0 +1,25 @@
+#@ case types/str_of_struct
+#@ spec 02-types.md#rendering-print-and-str
+#@ exit 0
+#@ stdout
+#@ | Point{x: 1, y: 2}
+#@ | Named{name: "a", at: Point{x: 0, y: 0}}
+
+module str_of_struct
+
+# A struct renders as its name and its fields in declaration order, whatever
+# order the literal wrote them in; a string field is quoted.
+struct Point {
+    x: int,
+    y: int,
+}
+
+struct Named {
+    name: string,
+    at: Point,
+}
+
+func main() {
+    print(Point{y: 2, x: 1})
+    print(str(Named{at: Point{x: 0, y: 0}, name: "a"}))
+}

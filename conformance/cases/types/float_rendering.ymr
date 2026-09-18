@@ -1,0 +1,20 @@
+#@ case types/float_rendering
+#@ spec 02-types.md#rendering-print-and-str
+#@ exit 0
+#@ stdout
+#@ | 4.0 3.5 0.1 123456.0 1e+06 1.234567e+06 1e+19
+#@ | 0.0001 1e-05 1.5e-07
+#@ | +Inf -Inf NaN -0.0
+#@ | 1.0+2.0i 0.0-1.0i
+
+module float_rendering
+
+# Shortest round-trip; .0 on a positional whole number; exponent form below
+# 0.0001 and from 1000000.0, with a sign and at least two exponent digits.
+func main() {
+    print(4.0, 3.5, 0.1, 123456.0, 1000000.0, 1234567.0, 1e19)
+    print(0.0001, 0.00001, 1.5e-7)
+    zero := 0.0
+    print(1.0 / zero, -1.0 / zero, zero / zero, -zero)
+    print(1.0 + 2.0i, 0.0 - 1.0i)
+}

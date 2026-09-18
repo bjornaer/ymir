@@ -1,0 +1,28 @@
+#@ case types/copy_is_one_level_deep
+#@ spec 02-types.md#arrayt
+#@ exit 0
+#@ stdout
+#@ | 9 1 2
+#@ | 1
+
+module copy_is_one_level_deep
+
+# copy() gives new storage for the array itself; an array element is still
+# shared, and a struct element is copied, as assignment would do to each.
+struct P {
+    x: int,
+}
+
+func main() {
+    inner := [1]
+    outer := [inner]
+    c := copy(outer)
+    c[0][0] = 9
+    append(c, [2])
+    print(inner[0], len(outer), len(c))
+
+    ps := [P{x: 1}]
+    qs := copy(ps)
+    qs[0].x = 5
+    print(ps[0].x)
+}

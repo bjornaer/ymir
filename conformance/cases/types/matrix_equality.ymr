@@ -1,0 +1,22 @@
+#@ case types/matrix_equality
+#@ spec 04-expressions.md#operand-typing
+#@ exit 0
+#@ stdout
+#@ | true
+#@ | true
+#@ | false
+#@ | false
+
+module matrix_equality
+
+# Equal shape and equal elements. Different shapes are unequal, not an error,
+# even when both are literals; a nan element makes matrices unequal.
+func main() {
+    a := [[1.0, 2.0], [3.0, 4.0]]
+    b := [[1.0, 2.0], [3.0, 4.0]]
+    print(a == b)
+    print(a != [[1.0, 2.0], [3.0, 5.0]])
+    print(a == [[1.0, 2.0]])
+    zero := 0.0
+    print([[zero / zero]] == [[zero / zero]])
+}

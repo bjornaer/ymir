@@ -35,8 +35,12 @@ ch := make_chan[int]()        # unbuffered (synchronous)
 ch := make_chan[int](10)      # buffered, capacity 10
 ```
 
-`chan[T]` is a typed conduit. Channels are reference values; the zero value is `nil`,
-and any operation on a `nil` channel blocks forever.
+`chan[T]` is a typed conduit. Channels are reference values with **no zero value**
+(chapter 02 §Zero values): `nil` belongs only to nullable types, so a `chan[T]` is never
+`nil`. A channel that may be absent is `?chan[T]`, which must be narrowed before it is
+sent on, received from, or closed (resolved question R26). *(This section previously
+said the zero value was `nil` and that operations on it block forever, contradicting
+chapter 02.)*
 
 ### Send and receive
 
@@ -58,7 +62,7 @@ close(ch)
 ```
 
 After close: further sends **panic**; receives drain the buffer, then yield the zero
-value with `ok == false` forever. Closing an already-closed or `nil` channel panics.
+value with `ok == false` forever. Closing an already-closed channel panics.
 Only the sending side should close a channel.
 
 A closed channel is what makes `for v in ch` terminate:

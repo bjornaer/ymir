@@ -1,0 +1,45 @@
+#@ case control/break_inside_match_arm
+#@ spec 05-statements.md#break-and-continue
+#@ exit 0
+#@ stdout
+#@ | 2 7
+#@ | 3
+
+module break_inside_match_arm
+
+# break and continue in a match arm act on the enclosing loop; the match is not
+# their target.
+enum Step {
+    Go,
+    Stop,
+}
+
+func main() {
+    steps := [Go, Go, Stop, Go]
+    n := 0
+    for s in steps {
+        match s {
+            Go => {
+                n += 1
+            }
+            Stop => {
+                break
+            }
+        }
+    }
+    after := 7
+    print(n, after)
+
+    m := 0
+    for s in steps {
+        match s {
+            Stop => {
+                continue
+            }
+            Go => {
+                m += 1
+            }
+        }
+    }
+    print(m)
+}

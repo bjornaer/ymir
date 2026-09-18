@@ -3,6 +3,8 @@
 #@ exit nonzero
 #@ stdout
 #@ | before
+#@ stderr-contains
+#@ | index out of range
 
 module array_bounds_panic
 

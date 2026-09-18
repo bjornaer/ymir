@@ -90,6 +90,11 @@ imag(z)       # complex -> float
 `int(x)` where `x` is NaN, infinite, or out of `int` range is a **panic**, not a
 wrapped value. This is a deliberate cost.
 
+The list is complete. `int(z)` and `float(z)` of a `complex` are **compile errors**:
+a complex comes apart with `real(z)` and `imag(z)`, never by a conversion that silently
+drops the imaginary part (resolved question R21). Converting a value to its own type
+(`int(n)` of an `int`) is the value.
+
 ### `string`
 
 `string` is an immutable sequence of bytes that is **required** to be valid UTF-8.
@@ -103,6 +108,11 @@ Indexing `s[i]` yields the `i`th *byte* as an `int`; `chars(s)` yields
 
 Dynamically sized, homogeneous, mutable, reference semantics. Assigning an array
 binds a second reference to the same underlying storage; `copy(a)` makes it distinct.
+
+`copy(a)` is **one level deep** (resolved question R16): the new array or map has its own
+storage, and each element is copied the way assignment copies it — a struct element
+deeply, since structs have value semantics, and an array or map element by sharing its
+reference. `copy` of a struct copies it; `copy` of any other value is the value.
 
 ```ymr
 var xs: array[int] = [1, 2, 3]
@@ -129,7 +139,9 @@ delete(m, "a")
 
 Single-value indexing `m[k]` on an absent key is a **panic**. The two-value form is
 the safe accessor. Iteration order is **unspecified** and implementations SHOULD
-randomize it.
+randomize it. A loop over a map iterates a snapshot of its entries taken when the loop
+starts, so changes made during the loop are not seen by it (chapter 05 §for, resolved
+question R17).
 
 *Syntax change from legacy:* `map[K, V]`, not Go's `map[K]V`. Legacy documented
 `map[key_type]value_type` but never implemented it.
@@ -158,8 +170,19 @@ c := a @ a
 ```
 
 `matrix[complex]` is what quantum state vectors and gate matrices are built from.
-Dimension mismatch in `@` is a compile error where both operands' shapes are known
-statically, and a panic otherwise.
+Dimension mismatch in `@`, `+`, `-` or `*` is a compile error where both operands' shapes
+are known statically, and a panic otherwise. A shape is **known statically** for a
+rectangular matrix literal, a parenthesized expression whose operand's shape is known,
+and the result of `@`, `+`, `-` or `*` applied to operands whose shapes are known.
+A binding's shape is not tracked: `a @ b` with `a` and `b` variables is checked at
+runtime.
+
+`==` on matrices is true when both have the same shape and every element is equal
+(IEEE, so a `nan` element makes them unequal). Matrices of different shapes compare
+unequal; that is not an error even when both shapes are known statically, because `==`
+is defined on any two values of a type (resolved question R22).
+
+A matrix has no indexing or length operation in v1.
 
 ### `chan[T]`
 
@@ -253,7 +276,7 @@ the mechanism that makes a forgotten measurement outcome or error case a compile
 
 `str()` of an enum value is its bare variant name, never qualified, with any payload in
 parentheses, each element rendered by its own `str()` and separated by `", "`: `str(Point)`
-is `Point` (resolved question R11).
+is `Point` (resolved question R11). See §Rendering for every other type.
 
 Enums are unrestricted unless a payload is linear, in which case the enum is linear.
 
@@ -453,6 +476,45 @@ Rules 2 and 4 together are what make `var e: ?(IOError | ParseError) = someIOErr
 legal, and what lets `return 0, err` typecheck where `err: ?IOError` and the declared
 error position is `?(IOError | ParseError)`. *(Stated because it was previously only
 implied by the examples.)*
+
+## Rendering: `print` and `str()`
+
+`print` writes each argument's rendering, separated by a space, then a newline. `str(v)`
+is the rendering of `v` as a `string`. The rendering of each type is fixed here, because
+it is observable output and the conformance suite asserts it.
+
+| Type | Rendering | Example |
+|---|---|---|
+| `int` | decimal, `-` for negatives | `-7` |
+| `float` | see below | `3.5`, `4.0`, `1e+06`, `+Inf`, `NaN` |
+| `complex` | real part, `+` or `-` by the imaginary part's sign, its magnitude, `i` | `1.0+2.0i`, `0.0-1.0i` |
+| `bool` | `true` or `false` | `true` |
+| `string` | its bytes, unquoted | `hello` |
+| `?T` | `nil`, or the rendering of the value | `nil` |
+| enum | R11: variant name, payload in parentheses | `NotFound(/etc/x)` |
+| struct | name, then `{field: value, ...}` in declaration order | `Point{x: 1, y: 2}` |
+| `array[T]` | `[a, b, ...]` | `[1, 2]` |
+| `map[K, V]` | `{key: value, ...}`, entries in iteration order | `{"a": 1}` |
+| tuple | `(a, b, ...)`; one element is `(a,)` | `(1, "x")` |
+| `matrix[T]` | rows as nested arrays | `[[1.0, 2.0], [3.0, 4.0]]` |
+
+Elements, fields, keys and values are separated by `", "`, and an empty array, map or
+matrix renders as `[]`, `{}`, `[]`. Inside a struct, array, map, tuple or matrix, a
+**string** element is **quoted**: a double quote, the string with `\`, `"`, line feed,
+carriage return, tab and NUL written as chapter 01's escapes `\\`, `\"`, `\n`, `\r`,
+`\t`, `\0` and every other control character (U+0001–U+001F, U+007F) as `\u{X}` in
+lowercase hex, then a double quote — so the rendering reads back as the same literal.
+Every other element renders by its own `str()`, so an enum payload inside an array keeps
+R11's unquoted form: `[NotFound(/x)]`, `Wrap(["a"])`. A top-level string is never
+quoted. `print` or `str()` of a function or a channel is a **compile error** (resolved
+question R12).
+
+A **float** renders as the shortest decimal that reads back as the same value (resolved
+question R23). When its decimal exponent is less than -4 or at least 6 — magnitude below
+`0.0001`, or at least `1000000.0` — it is written as a mantissa, `e`, a sign and at least
+two exponent digits: `1e+06`, `1.5e-07`. Otherwise it is written positionally, and a
+whole number gets `.0`: `4.0`, `123456.0`. The infinities are `+Inf` and `-Inf`, NaN is
+`NaN`, and negative zero is `-0.0`.
 
 ## Zero values and definite assignment
 

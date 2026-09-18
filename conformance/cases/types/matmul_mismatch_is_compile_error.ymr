@@ -1,0 +1,12 @@
+#@ case types/matmul_mismatch_is_compile_error
+#@ spec 02-types.md#matrixt
+#@ compile-error
+#@ | shape
+
+module matmul_mismatch_is_compile_error
+
+# Both shapes are known from the literals: 1x2 @ 1x2 cannot be multiplied.
+func main() {
+    print("ran")
+    m := [[1.0, 2.0]] @ [[1.0, 2.0]]
+}

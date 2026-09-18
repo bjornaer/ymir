@@ -362,10 +362,10 @@ func parseHeader(src string) (*header, error) {
 				arg = "no reason given"
 			}
 			h.skip = arg
-		case "spec", "exit", "stdout", "stdout-contains":
-			// Not consulted here. stdout and stdout-contains are block
-			// directives, so their continuation lines must still be absorbed.
-			if key == "stdout" || key == "stdout-contains" {
+		case "spec", "exit", "stdout", "stdout-contains", "stderr-contains":
+			// Not consulted here. The output directives are block directives,
+			// so their continuation lines must still be absorbed.
+			if key != "spec" && key != "exit" {
 				var discard []string
 				block = &discard
 			}

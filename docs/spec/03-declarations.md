@@ -18,6 +18,10 @@ Module names are dot-separated identifiers. A file's module name **MUST** match 
 path relative to the module root, with `/` replaced by `.` and `.ymr` removed. This
 is enforced by the compiler.
 
+When a single file is run or checked on its own (`ymir run f.ymr`, `ymir check f.ymr`),
+the module root is the directory containing it, so its module name **MUST** be the file's
+base name without `.ymr`: `f.ymr` declares `module f` (resolved question R24).
+
 ## Imports
 
 ```ymr
@@ -183,6 +187,13 @@ func scale(p: mut Point, k: float) {
     p.x = p.x * k
 }
 ```
+
+A parameter **not** marked `mut` is immutable, and so is everything reached through it.
+Assigning it, a field of it, or an element of it — `p = q`, `p.x = 1`, `xs[0] = 1`,
+`m[k] = 1`, `p.xs[0] = 1`, and the `op=`, `++`, `append` and `delete` forms of each — is
+a compile error. That holds for an `array` or `map` parameter too, whose storage the
+caller shares: without `mut` the callee may read it and keep a reference to it, but not
+write through the parameter (resolved question R25). The same applies to a receiver.
 
 Linear parameters follow rules L3 and L4 of chapter 02.
 

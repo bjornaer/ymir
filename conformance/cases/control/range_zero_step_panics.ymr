@@ -1,0 +1,15 @@
+#@ case control/range_zero_step_panics
+#@ spec 05-statements.md#for
+#@ exit nonzero
+#@ stdout
+#@ | before
+
+module range_zero_step_panics
+
+# A step of zero would loop forever; it is a panic instead.
+func main() {
+    print("before")
+    for i in range(0, 5, 0) {
+        print(i)
+    }
+}

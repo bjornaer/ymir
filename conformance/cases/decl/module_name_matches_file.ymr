@@ -1,0 +1,12 @@
+#@ case decl/module_name_matches_file
+#@ spec 03-declarations.md#module-declaration
+#@ compile-error
+#@ | something_else
+
+# Run on its own, a file's directory is its module root, so this file must
+# declare `module module_name_matches_file`.
+module something_else
+
+func main() {
+    print("ran")
+}

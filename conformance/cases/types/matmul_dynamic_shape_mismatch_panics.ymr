@@ -1,0 +1,16 @@
+#@ case types/matmul_dynamic_shape_mismatch_panics
+#@ spec 02-types.md#matrixt
+#@ exit nonzero
+#@ stdout
+#@ | before
+
+module matmul_dynamic_shape_mismatch_panics
+
+# Shapes held in bindings are not tracked statically, so the mismatch is a
+# panic at runtime.
+func main() {
+    a := [[1.0, 2.0]]
+    b := [[1.0, 2.0]]
+    print("before")
+    c := a @ b
+}

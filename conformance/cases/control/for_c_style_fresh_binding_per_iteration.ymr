@@ -1,0 +1,21 @@
+#@ case control/for_c_style_fresh_binding_per_iteration
+#@ spec 05-statements.md#for
+#@ exit 0
+#@ stdout
+#@ | 0
+#@ | 1
+#@ | 2
+
+module for_c_style_fresh_binding_per_iteration
+
+# Each iteration has its own i, so each closure keeps the value it saw (Go
+# 1.22's rule), rather than all three seeing the final 3.
+func main() {
+    var fs: array[func() -> int] = []
+    for i := 0; i < 3; i++ {
+        append(fs, func() -> int { return i })
+    }
+    for f in fs {
+        print(f())
+    }
+}

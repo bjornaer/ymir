@@ -3,6 +3,8 @@
 #@ exit 1
 #@ stdout
 #@ | starting
+#@ stderr-contains
+#@ | could not start
 
 module main_returns_error
 

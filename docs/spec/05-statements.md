@@ -24,6 +24,11 @@ x += 1                  # compound: += -= *= /= %= **=
 x++                     # statement, not an expression; equivalent to x += 1
 ```
 
+A multiple assignment evaluates, in this order: the targets' own operands — each
+target's base and index, left to right — then every right-hand value, left to right,
+then the stores, left to right. So with `i == 0`, `a[i], i = 5, 1` stores into `a[0]`
+(resolved question R20).
+
 Compound assignment `x op= e` is defined as `x = x op e`, with `x` evaluated once.
 `++` and `--` are statements and produce no value, so `y = x++` is a syntax error.
 
@@ -60,11 +65,29 @@ Two forms.
 for x in xs { ... }                # array[T]; x is T
 for i, x in enumerate(xs) { ... }  # index and element
 for k, v in m { ... }              # map; order unspecified
+for k in m { ... }                 # map keys
+for b in s { ... }                 # string; each byte as an int, like s[i]
+for c in chars(s) { ... }          # string; each Unicode scalar as an int
+for i in range(10) { ... }         # 0..9; range(n) is range(0, n)
 for i in range(0, 10) { ... }      # 0..9
 for i in range(0, 10, 2) { ... }   # step
 ```
 
-Iterating an `array` while mutating its length is **unspecified**. Do not.
+`range(a, b, step)` counts from `a` up to but excluding `b`, or down to but excluding `b`
+when `step` is negative. A step of zero is a **panic** (resolved question R14);
+`range(n)` means `range(0, n)` (resolved question R15). Over a string, the loop yields
+its bytes as `int`, consistent with `s[i]`; `chars(s)` gives its scalars (resolved
+question R16). With one name, a loop over a map yields its keys.
+
+A loop over a map iterates a **snapshot** of its entries taken when the loop starts: an
+entry added during the loop is not visited, and one deleted during the loop is still
+visited with the value it had when the loop began (resolved question R17). Iterating an
+`array` while mutating its length is **unspecified**. Do not.
+
+Every loop variable is a **fresh binding in each iteration**, in both forms, so a
+closure created in one iteration keeps that iteration's value. In the C-style form the
+variables declared by the init clause are copied into the next iteration's bindings
+before the post statement runs (resolved question R19; this is Go 1.22's rule).
 
 **C-style form:**
 
@@ -84,7 +107,9 @@ literals, because arrays were lowered to bare pointers with no length. Case
 ## `break` and `continue`
 
 Legal only inside a loop body, applying to the innermost enclosing loop. There are no
-labels in v1, and no `break` out of a `match`.
+labels in v1. A `match` is not a loop and is not a target: `break` or `continue` inside a
+`match` arm acts on the innermost loop enclosing the `match`, and is a compile error when
+there is none (resolved question R27).
 
 ## `match`
 

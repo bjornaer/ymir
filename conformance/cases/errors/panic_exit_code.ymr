@@ -1,6 +1,8 @@
 #@ case errors/panic_exit_code
 #@ spec 06-errors.md#panic
 #@ exit nonzero
+#@ stderr-contains
+#@ | deliberate
 
 module panic_exit_code
 

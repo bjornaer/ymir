@@ -1,0 +1,23 @@
+#@ case control/map_loop_iterates_a_snapshot
+#@ spec 05-statements.md#for
+#@ exit 0
+#@ stdout
+#@ | 2 3 1
+
+module map_loop_iterates_a_snapshot
+
+# Entries deleted during the loop are still visited with their starting values,
+# and an entry added during it is not visited.
+func main() {
+    m := {"a": 1, "b": 2}
+    visits := 0
+    total := 0
+    for k, v in m {
+        visits += 1
+        total += v
+        delete(m, "a")
+        delete(m, "b")
+        m["c"] = 100
+    }
+    print(visits, total, len(m))
+}

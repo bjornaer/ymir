@@ -1,0 +1,16 @@
+#@ case control/for_over_string_yields_bytes
+#@ spec 05-statements.md#for
+#@ exit 0
+#@ stdout
+#@ | 104
+#@ | 195
+#@ | 169
+
+module for_over_string_yields_bytes
+
+# Consistent with s[i]: the bytes, as int. é is two bytes in UTF-8.
+func main() {
+    for b in "h\u{e9}" {
+        print(b)
+    }
+}

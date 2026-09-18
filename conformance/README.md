@@ -57,12 +57,19 @@ func main() {
 | `exit nonzero` | any non-zero exit code |
 | `stdout` + `\| <line>` | exact expected stdout, line by line |
 | `stdout-contains` + `\| <text>` | substring match, for messages whose exact wording is not normative |
-| `compile-error` + `\| <text>` | **MUST** fail before execution; stderr contains each text |
+| `stderr-contains` + `\| <text>` | run cases only: stderr contains each text — a panic's message, `main`'s returned error |
+| `compile-error` + `\| <text>` | **MUST** fail before execution: non-zero exit, no stdout, and stderr contains each text. Choose text that does not occur in the case's own path, which diagnostics print |
 | `skip <reason>` | not yet expected to pass; reported, not failed |
 
 `stdout` is matched exactly after stripping one trailing newline. Use
 `stdout-contains` wherever the spec does not fix the exact wording — error message
 text is not normative, error *presence* is.
+
+`stderr-contains` is for text the spec does put on stderr: the message a program passes
+to `panic`, and `str(err)` when `main` returns an error (chapter 03 §main). Assert the
+program's own text, or a short fragment that any reasonable wording contains, never a
+runtime's full phrasing. A compile-error case already matches stderr and does not take
+it.
 
 ## Categories
 

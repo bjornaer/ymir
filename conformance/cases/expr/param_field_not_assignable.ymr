@@ -1,0 +1,18 @@
+#@ case expr/param_field_not_assignable
+#@ spec 03-declarations.md#parameter-passing
+#@ compile-error
+#@ | mutable
+
+module param_field_not_assignable
+
+struct P {
+    x: int,
+}
+
+func f(p: P) {
+    p.x = 1
+}
+
+func main() {
+    f(P{x: 0})
+}
