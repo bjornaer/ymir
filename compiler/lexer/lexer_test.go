@@ -265,3 +265,19 @@ func TestColonVsDefine(t *testing.T) {
 		token.IDENT, token.DEFINE, token.LBRACE, token.STRING, token.COLON,
 		token.INT, token.RBRACE, token.EOF)
 }
+
+// Spec 01 §Source encoding: invalid UTF-8 is a lexical error, reported at the
+// offending byte, and never silently replaced with U+FFFD.
+func TestInvalidUTF8IsAnError(t *testing.T) {
+	_, errs := lex(t, "x := 1\ny := \"caf\xff\"\n")
+	if errs.Len() != 1 {
+		t.Fatalf("want 1 error, got %d:\n%s", errs.Len(), errs.Render())
+	}
+	e := errs.All()[0]
+	if e.Pos.Line != 2 || e.Pos.Column != 10 {
+		t.Errorf("error at %d:%d, want 2:10", e.Pos.Line, e.Pos.Column)
+	}
+	if _, errs := lex(t, "s := \"caf\u00e9 \u00fc\" # valid multi-byte UTF-8\n"); !errs.Empty() {
+		t.Errorf("valid UTF-8 rejected:\n%s", errs.Render())
+	}
+}

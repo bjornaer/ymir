@@ -141,6 +141,9 @@ var expected = map[string][]want{
 	"errors/try_needs_zero_values":       {{20, 13, []string{"zero value of every other result", "Shape has none"}}},
 	"errors/unread_error_binding":        {{15, 11, []string{"err holds an error that is never read"}}},
 	// M9 — returns on every path.
+
+	// Phase 4 suite growth — one case per MUST in chapters 01–06.
+	"lexical/quantum_keyword_reserved": {{11, 5, []string{"measure is a reserved word"}}},
 }
 
 func TestConformanceCasesCheck(t *testing.T) {
@@ -189,6 +192,12 @@ func TestConformanceCasesCheck(t *testing.T) {
 
 			file, errs := parser.ParseFile(name, string(src))
 			if !errs.Empty() {
+				// A compile-error case whose rule is syntactic stops at the
+				// parser; TestConformanceCasesParse holds it to its asserted
+				// message. Anything else failing to parse is a broken case.
+				if len(hdr.compileError) > 0 {
+					t.Skipf("rejected by the parser, which is where this rule lives")
+				}
 				t.Fatalf("case does not parse, which the Phase 1 gate should have caught:\n%s", errs.Render())
 			}
 

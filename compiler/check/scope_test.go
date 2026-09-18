@@ -177,6 +177,15 @@ func TestRedeclarationInTheSameScope(t *testing.T) {
 	mustCheckClean(t, wrap("    x := 1\n    if true {\n        x := 2\n        print(x)\n    }\n    print(x)"))
 }
 
+func TestReservedWordsCannotBeDeclared(t *testing.T) {
+	// The parser reads measure, reset, discard and qubit as identifiers in
+	// expression position so they stay callable; they must still not be
+	// bindable (chapter 01 §Keywords). Case lexical/quantum_keyword_reserved.
+	for _, kw := range []string{"measure", "reset", "discard", "qubit"} {
+		mustReport(t, wrap("    "+kw+" := 1\n    print(1)"), kw+" is a reserved word")
+	}
+}
+
 func TestUniverseNamesCanBeShadowed(t *testing.T) {
 	// "Type names are not keywords ... They can be shadowed by a local
 	// binding, which is legal but a lint warning" (chapter 01 §Keywords). A

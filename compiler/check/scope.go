@@ -114,6 +114,13 @@ func newUniverse() *Scope {
 
 // declare inserts o into scope, reporting a redeclaration at pos.
 func (c *checker) declare(scope *Scope, o *Object) {
+	// The parser reads the callable reserved words (measure, reset, discard,
+	// qubit) as identifiers in expression position, so `measure := 1` reaches
+	// here. Spec 01 §Keywords: reserved words MUST NOT be used as identifiers.
+	if token.Lookup(o.Name).IsKeyword() {
+		c.errorf(o.Pos, "%s is a reserved word and cannot be declared", o.Name)
+		return
+	}
 	if prev := scope.Insert(o); prev != nil {
 		if prev.Pos.IsValid() {
 			c.hint(o.Pos,

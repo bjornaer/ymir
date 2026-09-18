@@ -1,0 +1,12 @@
+#@ case lexical/invalid_utf8
+#@ spec 01-lexical.md#source-encoding
+#@ compile-error
+#@ | UTF-8
+
+module invalid_utf8
+
+# The string literal below contains the byte 0xFF, which is never valid UTF-8.
+# It must be rejected, not replaced with U+FFFD.
+func main() {
+    print("cafÿ")
+}

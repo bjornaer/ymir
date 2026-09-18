@@ -1,0 +1,13 @@
+#@ case lexical/quantum_keyword_reserved
+#@ spec 01-lexical.md#keywords
+#@ compile-error
+#@ | measure
+
+module quantum_keyword_reserved
+
+# Reserved for the quantum fragment, unusable as an identifier even before it
+# is implemented.
+func main() {
+    measure := 1
+    print(measure)
+}

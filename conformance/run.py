@@ -33,7 +33,7 @@ class Case:
 
     def _parse(self):
         block = None
-        for raw in self.path.read_text().splitlines():
+        for raw in self.path.read_text(encoding="utf-8", errors="replace").splitlines():
             line = raw.strip()
             if not line.startswith("#@"):
                 if line.startswith("#") or not line:
@@ -81,7 +81,7 @@ class Case:
         try:
             p = subprocess.run(
                 shlex.split(cmd) + [str(target)],
-                capture_output=True, text=True, timeout=timeout, cwd=cwd,
+                capture_output=True, text=True, errors="replace", timeout=timeout, cwd=cwd,
             )
         except subprocess.TimeoutExpired:
             return [f"timed out after {timeout}s"]

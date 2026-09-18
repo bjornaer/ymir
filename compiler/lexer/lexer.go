@@ -34,7 +34,26 @@ type Lexer struct {
 
 // New returns a lexer over src. Diagnostics accumulate in errs.
 func New(file, src string, errs *diag.List) *Lexer {
+	checkUTF8(file, src, errs)
 	return &Lexer{src: src, file: file, errs: errs, line: 1}
+}
+
+// checkUTF8 reports the first invalid UTF-8 sequence in src. Spec 01 §Source
+// encoding: invalid bytes are a lexical error, never replaced with U+FFFD.
+func checkUTF8(file, src string, errs *diag.List) {
+	line, head := 1, 0
+	for i := 0; i < len(src); {
+		r, n := utf8.DecodeRuneInString(src[i:])
+		if r == utf8.RuneError && n == 1 {
+			errs.Addf(token.Position{File: file, Line: line, Column: i - head + 1, Offset: i},
+				"invalid UTF-8 byte 0x%02x; a source file must be valid UTF-8", src[i])
+			return
+		}
+		if r == '\n' {
+			line, head = line+1, i+1
+		}
+		i += n
+	}
 }
 
 // Tokens lexes the whole input. The final token is always EOF.
