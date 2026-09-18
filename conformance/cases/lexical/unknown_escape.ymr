@@ -1,0 +1,10 @@
+#@ case lexical/unknown_escape
+#@ spec 01-lexical.md#string
+#@ compile-error
+#@ | escape
+
+module unknown_escape
+
+func main() {
+    print("a\qb")
+}

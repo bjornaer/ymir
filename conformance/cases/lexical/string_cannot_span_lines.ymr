@@ -1,0 +1,11 @@
+#@ case lexical/string_cannot_span_lines
+#@ spec 01-lexical.md#string
+#@ compile-error
+#@ | string literal
+
+module string_cannot_span_lines
+
+func main() {
+    print("first
+second")
+}

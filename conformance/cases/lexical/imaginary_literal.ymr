@@ -1,0 +1,15 @@
+#@ case lexical/imaginary_literal
+#@ spec 01-lexical.md#complex
+#@ exit 0
+#@ stdout
+#@ | true
+#@ | true
+
+module imaginary_literal
+
+# A numeric literal suffixed `i` is a complex with zero real part.
+func main() {
+    z := 2.5i
+    print(real(z) == 0.0)
+    print(imag(z) == 2.5)
+}

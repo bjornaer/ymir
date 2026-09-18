@@ -1,0 +1,11 @@
+#@ case lexical/keyword_not_identifier
+#@ spec 01-lexical.md#keywords
+#@ compile-error
+#@ | found "while"
+
+module keyword_not_identifier
+
+func main() {
+    var while: int = 1
+    print(while)
+}

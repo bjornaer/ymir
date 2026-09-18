@@ -1,0 +1,14 @@
+#@ case lexical/comments_are_not_tokens
+#@ spec 01-lexical.md#comments
+#@ exit 0
+#@ stdout
+#@ | 3
+
+module comments_are_not_tokens
+
+func main() {
+    total := 1 + # a comment where a token would be a syntax error
+        2
+    # a comment on its own line
+    print(total) # a trailing comment
+}

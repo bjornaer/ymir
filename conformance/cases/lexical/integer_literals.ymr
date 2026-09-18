@@ -1,0 +1,17 @@
+#@ case lexical/integer_literals
+#@ spec 01-lexical.md#integer
+#@ exit 0
+#@ stdout
+#@ | 255
+#@ | 493
+#@ | 10
+#@ | 1000000
+
+module integer_literals
+
+func main() {
+    print(0xFF)
+    print(0o755)
+    print(0b1010)
+    print(1_000_000)
+}

@@ -1,0 +1,20 @@
+#@ case lexical/operator_munch_unspaced
+#@ spec 01-lexical.md#tokenization-maximal-munch-over-a-closed-operator-set
+#@ exit 0
+#@ stdout
+#@ | false
+#@ | true
+#@ | true
+#@ | false
+
+module operator_munch_unspaced
+
+# The legacy lexer read `==-` as one operator. With no spaces at all, each of
+# these must lex as a two-character comparison followed by unary minus.
+func main() {
+    x := 3
+    print(x==-3)
+    print(x!=-3)
+    print(x>=-3)
+    print(x<=-3)
+}

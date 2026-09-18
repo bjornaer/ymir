@@ -1,0 +1,14 @@
+#@ case lexical/arrow_is_one_token
+#@ spec 01-lexical.md#tokenization-maximal-munch-over-a-closed-operator-set
+#@ compile-error
+#@ | <-
+
+module arrow_is_one_token
+
+# `<-` is always one token, so `a<-b` is a channel send, never `a < -b`.
+# Neither operand is a channel, so the program is rejected.
+func main() {
+    a := 1
+    b := 2
+    print(a<-b)
+}

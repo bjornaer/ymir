@@ -1,0 +1,17 @@
+#@ case lexical/float_literal_forms
+#@ spec 01-lexical.md#float
+#@ exit 0
+#@ stdout
+#@ | true
+#@ | true
+#@ | true
+#@ | true
+
+module float_literal_forms
+
+func main() {
+    print(1e3 == 1000.0)
+    print(1_000.5 == 1000.5)
+    print(1e-9 < 0.001)
+    print(6.022e23 > 1.0)
+}

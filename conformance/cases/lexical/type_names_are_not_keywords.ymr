@@ -1,0 +1,14 @@
+#@ case lexical/type_names_are_not_keywords
+#@ spec 01-lexical.md#keywords
+#@ exit 0
+#@ stdout
+#@ | shadowed
+
+module type_names_are_not_keywords
+
+# Type names are predeclared identifiers, not keywords, so a local may shadow
+# one (legal, though a lint warning).
+func main() {
+    string := "shadowed"
+    print(string)
+}

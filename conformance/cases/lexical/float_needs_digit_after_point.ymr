@@ -1,0 +1,11 @@
+#@ case lexical/float_needs_digit_after_point
+#@ spec 01-lexical.md#float
+#@ compile-error
+#@ | float literal
+
+module float_needs_digit_after_point
+
+func main() {
+    x := 1.
+    print(x)
+}

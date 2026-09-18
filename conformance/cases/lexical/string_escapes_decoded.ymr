@@ -1,0 +1,18 @@
+#@ case lexical/string_escapes_decoded
+#@ spec 01-lexical.md#string
+#@ exit 0
+#@ stdout
+#@ | 3
+#@ | x\y
+#@ | Hi
+#@ | 1
+
+module string_escapes_decoded
+
+# Each escape decodes to exactly one character.
+func main() {
+    print(len("a\tb"))
+    print("x\\y")
+    print("\u{48}i")
+    print(len("\0"))
+}
