@@ -1,0 +1,21 @@
+#@ case errors/unnarrowed_error_only_compares_to_nil
+#@ spec 06-errors.md#checking
+#@ compile-error
+#@ | narrowed
+
+module unnarrowed_error_only_compares_to_nil
+
+enum IOError { NotFound(string), }
+
+func readFile(path: string) -> (string, ?IOError) {
+    return "", nil
+}
+
+func show(e: IOError) {
+    print(str(e))
+}
+
+func main() {
+    _, err := readFile("/x")
+    show(err)
+}

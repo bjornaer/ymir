@@ -1,0 +1,18 @@
+#@ case control/panic_terminates
+#@ spec 05-statements.md#returning-on-every-path
+#@ exit 0
+#@ stdout
+#@ | 1
+
+module panic_terminates
+
+func f(n: int) -> int {
+    if n > 0 {
+        return n
+    }
+    panic("non-positive")
+}
+
+func main() {
+    print(f(1))
+}

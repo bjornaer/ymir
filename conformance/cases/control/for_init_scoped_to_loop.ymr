@@ -1,0 +1,13 @@
+#@ case control/for_init_scoped_to_loop
+#@ spec 05-statements.md#for
+#@ compile-error
+#@ | undefined
+
+module for_init_scoped_to_loop
+
+func main() {
+    for i := 0; i < 3; i = i + 1 {
+        print(i)
+    }
+    print(i)
+}

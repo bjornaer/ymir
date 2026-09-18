@@ -1,0 +1,17 @@
+#@ case errors/try_needs_a_call
+#@ spec 06-errors.md#propagation-the-try-expression
+#@ compile-error
+#@ | try
+
+module try_needs_a_call
+
+enum IOError { NotFound(string), }
+
+func f(e: ?IOError) -> (int, ?IOError) {
+    try e
+    return 0, nil
+}
+
+func main() {
+    _, _ = f(nil)
+}

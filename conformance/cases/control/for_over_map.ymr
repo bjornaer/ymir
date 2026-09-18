@@ -1,0 +1,18 @@
+#@ case control/for_over_map
+#@ spec 05-statements.md#for
+#@ exit 0
+#@ stdout
+#@ | 6
+
+module for_over_map
+
+# Iteration order is unspecified, so only an order-independent result is
+# asserted.
+func main() {
+    m := {"a": 1, "b": 2, "c": 3}
+    total := 0
+    for k, v in m {
+        total = total + v
+    }
+    print(total)
+}

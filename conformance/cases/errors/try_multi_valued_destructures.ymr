@@ -1,0 +1,25 @@
+#@ case errors/try_multi_valued_destructures
+#@ spec 06-errors.md#propagation-the-try-expression
+#@ exit 0
+#@ stdout
+#@ | a
+#@ | b
+
+module try_multi_valued_destructures
+
+enum ParseError { UnexpectedEOF, }
+
+func split(s: string) -> (string, string, ?ParseError) {
+    return "a", "b", nil
+}
+
+func show() -> ?ParseError {
+    head, tail := try split("a b")
+    print(head)
+    print(tail)
+    return nil
+}
+
+func main() {
+    _ = show()
+}

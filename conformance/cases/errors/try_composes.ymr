@@ -1,0 +1,30 @@
+#@ case errors/try_composes
+#@ spec 06-errors.md#propagation-the-try-expression
+#@ exit 0
+#@ stdout
+#@ | 5
+
+module try_composes
+
+enum IOError    { NotFound(string), }
+enum ParseError { UnexpectedEOF, }
+
+func readFile(path: string) -> (string, ?IOError) {
+    return "hello", nil
+}
+
+func parse(data: string) -> (int, ?ParseError) {
+    return len(data), nil
+}
+
+func load(path: string) -> (int, ?(IOError | ParseError)) {
+    n := try parse(try readFile(path))
+    return n, nil
+}
+
+func main() {
+    n, err := load("/x")
+    if err == nil {
+        print(n)
+    }
+}

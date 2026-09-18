@@ -1,0 +1,16 @@
+#@ case control/increment_decrement
+#@ spec 05-statements.md#assignment
+#@ exit 0
+#@ stdout
+#@ | 2
+#@ | 1
+
+module increment_decrement
+
+func main() {
+    x := 1
+    x++
+    print(x)
+    x--
+    print(x)
+}

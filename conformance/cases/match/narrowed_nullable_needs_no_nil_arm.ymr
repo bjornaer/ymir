@@ -1,0 +1,30 @@
+#@ case match/narrowed_nullable_needs_no_nil_arm
+#@ spec 05-statements.md#matching-a-union
+#@ exit 0
+#@ stdout
+#@ | circle
+#@ | absent
+
+module narrowed_nullable_needs_no_nil_arm
+
+enum Shape {
+    Circle(float),
+    Rect(float, float),
+    Point,
+}
+
+func describe(s: ?Shape) -> string {
+    if s != nil {
+        match s {
+            Circle(r)  => return "circle",
+            Rect(w, h) => return "rect",
+            Point      => return "point",
+        }
+    }
+    return "absent"
+}
+
+func main() {
+    print(describe(Circle(1.0)))
+    print(describe(nil))
+}

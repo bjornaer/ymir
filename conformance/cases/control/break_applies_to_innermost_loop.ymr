@@ -1,0 +1,18 @@
+#@ case control/break_applies_to_innermost_loop
+#@ spec 05-statements.md#break-and-continue
+#@ exit 0
+#@ stdout
+#@ | 0
+#@ | 1
+#@ | 2
+
+module break_applies_to_innermost_loop
+
+func main() {
+    for i := 0; i < 3; i = i + 1 {
+        while true {
+            break
+        }
+        print(i)
+    }
+}

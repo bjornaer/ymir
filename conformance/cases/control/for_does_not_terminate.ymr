@@ -1,0 +1,16 @@
+#@ case control/for_does_not_terminate
+#@ spec 05-statements.md#returning-on-every-path
+#@ compile-error
+#@ | missing return
+
+module for_does_not_terminate
+
+func f() -> int {
+    for i in range(0, 1) {
+        return i
+    }
+}
+
+func main() {
+    print(f())
+}

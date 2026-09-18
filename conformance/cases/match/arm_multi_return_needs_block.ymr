@@ -1,0 +1,23 @@
+#@ case match/arm_multi_return_needs_block
+#@ spec 05-statements.md#arms
+#@ compile-error
+#@ | multiple values
+
+module arm_multi_return_needs_block
+
+enum E {
+    A,
+    B,
+}
+
+func f(e: E) -> (int, int) {
+    match e {
+        A => return 1, 2,
+        B => { return 3, 4 },
+    }
+}
+
+func main() {
+    a, b := f(A)
+    print(a + b)
+}

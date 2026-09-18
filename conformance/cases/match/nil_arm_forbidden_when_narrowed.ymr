@@ -1,0 +1,28 @@
+#@ case match/nil_arm_forbidden_when_narrowed
+#@ spec 05-statements.md#matching-a-union
+#@ compile-error
+#@ | nil
+
+module nil_arm_forbidden_when_narrowed
+
+enum Shape {
+    Circle(float),
+    Rect(float, float),
+    Point,
+}
+
+func describe(s: ?Shape) -> string {
+    if s != nil {
+        match s {
+            nil        => return "none",
+            Circle(r)  => return "circle",
+            Rect(w, h) => return "rect",
+            Point      => return "point",
+        }
+    }
+    return "absent"
+}
+
+func main() {
+    print(describe(Point))
+}

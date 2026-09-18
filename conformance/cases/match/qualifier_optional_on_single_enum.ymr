@@ -1,0 +1,20 @@
+#@ case match/qualifier_optional_on_single_enum
+#@ spec 06-errors.md#qualified-patterns
+#@ exit 0
+#@ stdout
+#@ | eof
+
+module qualifier_optional_on_single_enum
+
+enum ParseError {
+    UnexpectedChar(int, string),
+    UnexpectedEOF,
+}
+
+func main() {
+    e := ParseError.UnexpectedEOF
+    match e {
+        UnexpectedEOF                   => print("eof"),
+        ParseError.UnexpectedChar(l, c) => print(c),
+    }
+}

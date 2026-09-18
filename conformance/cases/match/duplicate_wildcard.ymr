@@ -1,0 +1,24 @@
+#@ case match/duplicate_wildcard
+#@ spec 05-statements.md#exhaustiveness
+#@ compile-error
+#@ | duplicate
+
+module duplicate_wildcard
+
+enum Shape {
+    Circle(float),
+    Rect(float, float),
+    Point,
+}
+
+func describe(s: Shape) -> string {
+    match s {
+        Point => return "point",
+        _     => return "a",
+        _     => return "b",
+    }
+}
+
+func main() {
+    print(describe(Point))
+}

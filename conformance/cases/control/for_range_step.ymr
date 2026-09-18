@@ -1,0 +1,16 @@
+#@ case control/for_range_step
+#@ spec 05-statements.md#for
+#@ exit 0
+#@ stdout
+#@ | 0
+#@ | 3
+#@ | 6
+#@ | 9
+
+module for_range_step
+
+func main() {
+    for i in range(0, 10, 3) {
+        print(i)
+    }
+}

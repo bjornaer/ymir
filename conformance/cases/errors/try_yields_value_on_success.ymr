@@ -1,0 +1,25 @@
+#@ case errors/try_yields_value_on_success
+#@ spec 06-errors.md#propagation-the-try-expression
+#@ exit 0
+#@ stdout
+#@ | 42
+
+module try_yields_value_on_success
+
+enum IOError { NotFound(string), }
+
+func readNumber() -> (int, ?IOError) {
+    return 42, nil
+}
+
+func load() -> (int, ?IOError) {
+    n := try readNumber()
+    return n, nil
+}
+
+func main() {
+    n, err := load()
+    if err == nil {
+        print(n)
+    }
+}

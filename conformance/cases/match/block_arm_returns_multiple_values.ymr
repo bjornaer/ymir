@@ -1,0 +1,27 @@
+#@ case match/block_arm_returns_multiple_values
+#@ spec 05-statements.md#arms
+#@ exit 0
+#@ stdout
+#@ | 3
+#@ | 7
+
+module block_arm_returns_multiple_values
+
+enum E {
+    A,
+    B,
+}
+
+func f(e: E) -> (int, int) {
+    match e {
+        A => { return 1, 2 },
+        B => { return 7, 0 }
+    }
+}
+
+func main() {
+    a, b := f(A)
+    print(a + b)
+    c, _ := f(B)
+    print(c)
+}

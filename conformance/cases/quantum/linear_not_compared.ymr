@@ -1,0 +1,19 @@
+#@ case quantum/linear_not_compared
+#@ spec 04-expressions.md#operand-typing
+#@ compile-error
+#@ | must not be compared
+
+module linear_not_compared
+
+# Borrowed parameters, so the comparison is the only thing wrong here.
+func same(a: mut qubit, b: mut qubit) -> bool {
+    return a == b
+}
+
+func main() {
+    a := qubit()
+    b := qubit()
+    print(same(a, b))
+    discard(a)
+    discard(b)
+}

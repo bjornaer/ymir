@@ -1,0 +1,20 @@
+#@ case match/pattern_discards_position
+#@ spec 05-statements.md#patterns
+#@ exit 0
+#@ stdout
+#@ | 4
+
+module pattern_discards_position
+
+enum Shape {
+    Circle(float),
+    Rect(float, float),
+    Point,
+}
+
+func main() {
+    match Rect(3.0, 4.0) {
+        Rect(_, h) => print(int(h)),
+        _          => print(0),
+    }
+}

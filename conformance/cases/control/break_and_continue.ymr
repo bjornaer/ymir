@@ -1,0 +1,24 @@
+#@ case control/break_and_continue
+#@ spec 05-statements.md#break-and-continue
+#@ exit 0
+#@ stdout
+#@ | 1
+#@ | 3
+#@ | done
+
+module break_and_continue
+
+func main() {
+    i := 0
+    while true {
+        i = i + 1
+        if i == 2 {
+            continue
+        }
+        if i > 3 {
+            break
+        }
+        print(i)
+    }
+    print("done")
+}

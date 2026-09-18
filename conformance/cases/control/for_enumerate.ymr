@@ -1,0 +1,14 @@
+#@ case control/for_enumerate
+#@ spec 05-statements.md#for
+#@ exit 0
+#@ stdout
+#@ | 0 a
+#@ | 1 b
+
+module for_enumerate
+
+func main() {
+    for i, s in enumerate(["a", "b"]) {
+        print(str(i) + " " + s)
+    }
+}

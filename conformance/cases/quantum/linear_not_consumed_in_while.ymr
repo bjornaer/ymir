@@ -1,0 +1,15 @@
+#@ case quantum/linear_not_consumed_in_while
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | inside a loop
+
+module linear_not_consumed_in_while
+
+func main() {
+    q := qubit()
+    n := 0
+    while n < 3 {
+        discard(q)
+        n = n + 1
+    }
+}

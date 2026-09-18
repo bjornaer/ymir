@@ -1,0 +1,11 @@
+#@ case control/expression_statement_rejected
+#@ spec 05-statements.md#statement-level-expressions
+#@ compile-error
+#@ | not a statement
+
+module expression_statement_rejected
+
+func main() {
+    x := 1
+    x + 1
+}

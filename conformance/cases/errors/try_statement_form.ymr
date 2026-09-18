@@ -1,0 +1,31 @@
+#@ case errors/try_statement_form
+#@ spec 06-errors.md#propagation-the-try-expression
+#@ exit 0
+#@ stdout
+#@ | checking
+#@ | rejected
+
+module try_statement_form
+
+enum Invalid { Negative, }
+
+func validate(n: int) -> ?Invalid {
+    if n < 0 {
+        return Invalid.Negative
+    }
+    return nil
+}
+
+func process(n: int) -> ?Invalid {
+    print("checking")
+    try validate(n)
+    print("never")
+    return nil
+}
+
+func main() {
+    err := process(-1)
+    if err != nil {
+        print("rejected")
+    }
+}

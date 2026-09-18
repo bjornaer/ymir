@@ -1,0 +1,24 @@
+#@ case quantum/try_in_gate
+#@ spec 06-errors.md#rules
+#@ compile-error
+#@ | try
+
+module try_in_gate
+
+# Gates cannot fail, so a gate body has no error position for try to use.
+enum IOError { NotFound(string), }
+
+func readFile(path: string) -> (string, ?IOError) {
+    return "", nil
+}
+
+gate g(q: mut qubit) {
+    data := try readFile("/x")
+    print(data)
+}
+
+func main() {
+    q := qubit()
+    g(q)
+    discard(q)
+}

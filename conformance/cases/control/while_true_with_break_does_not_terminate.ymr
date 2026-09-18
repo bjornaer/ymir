@@ -1,0 +1,16 @@
+#@ case control/while_true_with_break_does_not_terminate
+#@ spec 05-statements.md#returning-on-every-path
+#@ compile-error
+#@ | missing return
+
+module while_true_with_break_does_not_terminate
+
+func f() -> int {
+    while true {
+        break
+    }
+}
+
+func main() {
+    print(f())
+}

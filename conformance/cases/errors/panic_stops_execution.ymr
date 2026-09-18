@@ -1,0 +1,13 @@
+#@ case errors/panic_stops_execution
+#@ spec 06-errors.md#panic
+#@ exit nonzero
+#@ stdout
+#@ | before
+
+module panic_stops_execution
+
+func main() {
+    print("before")
+    panic("deliberate")
+    print("after")
+}

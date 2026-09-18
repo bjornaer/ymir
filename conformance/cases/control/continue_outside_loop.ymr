@@ -1,0 +1,12 @@
+#@ case control/continue_outside_loop
+#@ spec 05-statements.md#break-and-continue
+#@ compile-error
+#@ | continue
+
+module continue_outside_loop
+
+func main() {
+    if true {
+        continue
+    }
+}

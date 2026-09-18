@@ -1,0 +1,23 @@
+#@ case errors/error_in_a_union
+#@ spec 06-errors.md#the-predeclared-error
+#@ exit 0
+#@ stdout
+#@ | bad input
+
+module error_in_a_union
+
+enum IOError { NotFound(string), }
+
+func f() -> (int, ?(IOError | error)) {
+    return 0, Error("bad input")
+}
+
+func main() {
+    _, err := f()
+    if err != nil {
+        match err {
+            IOError.NotFound(p) => print(p),
+            error.Msg(m)        => print(m),
+        }
+    }
+}

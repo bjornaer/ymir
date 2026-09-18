@@ -1,0 +1,23 @@
+#@ case quantum/linear_match_arms_must_agree
+#@ spec 05-statements.md#exhaustiveness
+#@ compile-error
+#@ | q
+
+module linear_match_arms_must_agree
+
+enum Outcome {
+    Zero,
+    One,
+}
+
+func choose() -> Outcome {
+    return Zero
+}
+
+func main() {
+    q := qubit()
+    match choose() {
+        Zero => discard(q),
+        One  => print("kept"),
+    }
+}

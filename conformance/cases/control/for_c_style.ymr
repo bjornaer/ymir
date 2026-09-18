@@ -1,0 +1,15 @@
+#@ case control/for_c_style
+#@ spec 05-statements.md#for
+#@ exit 0
+#@ stdout
+#@ | 10
+
+module for_c_style
+
+func main() {
+    sum := 0
+    for i := 0; i < 5; i = i + 1 {
+        sum = sum + i
+    }
+    print(sum)
+}

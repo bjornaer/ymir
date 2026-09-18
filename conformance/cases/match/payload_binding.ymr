@@ -1,0 +1,29 @@
+#@ case match/payload_binding
+#@ spec 05-statements.md#patterns
+#@ exit 0
+#@ stdout
+#@ | 12
+#@ | 2
+
+module payload_binding
+
+enum Shape {
+    Circle(float),
+    Rect(float, float),
+    Point,
+}
+
+func main() {
+    s := Rect(3.0, 4.0)
+    match s {
+        Circle(r)  => print(int(r)),
+        Rect(w, h) => print(int(w * h)),
+        Point      => print(0),
+    }
+    c := Shape.Circle(2.0)
+    match c {
+        Circle(r)  => print(int(r)),
+        Rect(w, h) => print(0),
+        Point      => print(0),
+    }
+}

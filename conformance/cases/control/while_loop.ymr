@@ -1,0 +1,17 @@
+#@ case control/while_loop
+#@ spec 05-statements.md#while
+#@ exit 0
+#@ stdout
+#@ | 3
+#@ | 2
+#@ | 1
+
+module while_loop
+
+func main() {
+    n := 3
+    while n > 0 {
+        print(n)
+        n = n - 1
+    }
+}

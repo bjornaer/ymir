@@ -1,0 +1,16 @@
+#@ case errors/discard_all_results_with_blank
+#@ spec 06-errors.md#unhandled-errors-are-a-compile-error
+#@ exit 0
+#@ stdout
+#@ | done
+
+module discard_all_results_with_blank
+
+func divide(a: int, b: int) -> (int, ?error) {
+    return a / b, nil
+}
+
+func main() {
+    _, _ = divide(10, 2)
+    print("done")
+}

@@ -1,0 +1,28 @@
+#@ case match/block_arm
+#@ spec 05-statements.md#match
+#@ exit 0
+#@ stdout
+#@ | zero
+#@ | 1
+#@ | one
+
+module block_arm
+
+enum Outcome {
+    Zero,
+    One,
+}
+
+func main() {
+    count := 0
+    for o in [Zero, One] {
+        match o {
+            Zero => {
+                count = count + 1
+                print("zero")
+            }
+            One => print(count),
+        }
+    }
+    print("one")
+}

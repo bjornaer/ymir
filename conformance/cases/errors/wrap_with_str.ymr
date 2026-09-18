@@ -1,0 +1,28 @@
+#@ case errors/wrap_with_str
+#@ spec 06-errors.md#wrapping
+#@ exit 0
+#@ stdout
+#@ | loading: NotFound(/etc/x)
+
+module wrap_with_str
+
+enum IOError { NotFound(string), }
+
+func readFile(path: string) -> (string, ?IOError) {
+    return "", IOError.NotFound(path)
+}
+
+func load(path: string) -> (string, ?error) {
+    data, err := readFile(path)
+    if err != nil {
+        return "", Error("loading: " + str(err))
+    }
+    return data, nil
+}
+
+func main() {
+    _, err := load("/etc/x")
+    if err != nil {
+        print(str(err))
+    }
+}

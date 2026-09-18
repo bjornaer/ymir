@@ -1,0 +1,17 @@
+#@ case control/tuple_assignment_swaps
+#@ spec 05-statements.md#assignment
+#@ exit 0
+#@ stdout
+#@ | 2
+#@ | 1
+
+module tuple_assignment_swaps
+
+# The right-hand side is fully evaluated before any store.
+func main() {
+    a := 1
+    b := 2
+    a, b = b, a
+    print(a)
+    print(b)
+}

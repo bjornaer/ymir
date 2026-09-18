@@ -1,0 +1,15 @@
+#@ case quantum/linear_not_passed_to_spawn
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | spawn
+
+module linear_not_passed_to_spawn
+
+func worker(q: qubit) {
+    discard(q)
+}
+
+func main() {
+    q := qubit()
+    spawn worker(q)
+}

@@ -1,0 +1,24 @@
+#@ case match/arm_bindings_are_scoped_to_the_arm
+#@ spec 05-statements.md#patterns
+#@ compile-error
+#@ | undefined
+
+module arm_bindings_are_scoped_to_the_arm
+
+enum Shape {
+    Circle(float),
+    Rect(float, float),
+    Point,
+}
+
+func area(s: Shape) -> float {
+    match s {
+        Circle(r)  => return r,
+        Rect(w, h) => return r,
+        Point      => return 0.0,
+    }
+}
+
+func main() {
+    print(area(Point))
+}

@@ -1,0 +1,30 @@
+#@ case errors/try_returns_zero_values
+#@ spec 06-errors.md#propagation-the-try-expression
+#@ exit 0
+#@ stdout
+#@ | 0
+#@ | 0
+#@ | false
+
+module try_returns_zero_values
+
+# On the error path every non-error result is its type's zero value.
+enum IOError { NotFound(string), }
+
+func fail() -> (int, ?IOError) {
+    return 7, IOError.NotFound("x")
+}
+
+func load() -> (int, string, bool, ?IOError) {
+    n := try fail()
+    return n, "set", true, nil
+}
+
+func main() {
+    n, s, b, err := load()
+    if err != nil {
+        print(n)
+        print(len(s))
+        print(b)
+    }
+}
