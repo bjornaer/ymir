@@ -123,6 +123,8 @@ def main():
     ap.add_argument("--filter", default="", help="only run cases whose id contains this")
     ap.add_argument("--timeout", type=int, default=30)
     ap.add_argument("--run-skipped", action="store_true")
+    ap.add_argument("--expect-failures", metavar="FILE",
+                    help="ids known to fail, one per line; exit 0 iff exactly these fail")
     args = ap.parse_args()
 
     paths = sorted(CASES.rglob("*.ymr"))
@@ -166,6 +168,17 @@ def main():
                 print(f"  - {f}")
 
     print(f"\n{passed} passed, {failed} failed, {skipped} skipped")
+    if args.expect_failures:
+        # A ratchet: a new failure is a regression, and a known failure that now
+        # passes must be deleted from the file so it can never go red again.
+        lines = pathlib.Path(args.expect_failures).read_text().splitlines()
+        expected = {l.strip() for l in lines if l.strip() and not l.startswith("#")}
+        got = {case.id for case, _ in failures}
+        for cid in sorted(got - expected):
+            print(f"{RED}REGRESSION{RESET} {cid} fails and is not in {args.expect_failures}")
+        for cid in sorted(expected - got):
+            print(f"{RED}STALE{RESET} {cid} passes (or is gone); delete it from {args.expect_failures}")
+        return 1 if got != expected or failed != len(got) else 0
     return 1 if failed else 0
 
 

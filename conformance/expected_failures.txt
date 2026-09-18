@@ -1,0 +1,34 @@
+# Cases known to fail. CI (run.py --expect-failures) fails on any other failure,
+# and on any case listed here that passes: delete its line when it goes green.
+concurrency/channel_roundtrip
+concurrency/close_closed_channel_panics
+concurrency/send_on_closed_channel_panics
+control/compound_assignment
+control/for_enumerate
+control/for_over_map
+control/tuple_assignment_swaps
+errors/discard_all_results_with_blank
+expr/closure_captures_by_reference
+expr/closure_sees_later_assignment
+expr/field_and_index_assignment
+expr/function_literal
+expr/map_two_value_form
+expr/string_index_is_a_byte
+lexical/imaginary_literal
+match/pattern_discards_position
+match/payload_binding
+types/complex_arithmetic
+types/complex_conversion
+types/complex_literal
+types/function_values
+types/int_conversion_truncates
+types/int_of_infinity_panics
+types/int_of_nan_panics
+types/int_of_out_of_range_panics
+types/map_absent_key_panics
+types/map_key_struct_of_primitives
+types/map_reference_semantics
+types/nested_literal_rectangular_is_matrix
+types/primitive_zero_values
+types/string_is_bytes
+types/tuple_positional_access

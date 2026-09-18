@@ -71,9 +71,12 @@ go test ./compiler/parser -run TestConformanceCasesParse
 # conformance case format check (no implementation needed)
 python3 conformance/run.py --ymir "true" --timeout 5
 
-# full conformance run — needs an implementation that EXECUTES a program,
-# so this is meaningful from Phase 3 onward, not before
+# full conformance run
 python3 conformance/run.py --ymir "./bin/ymir run"
+
+# the CI gate: only the ids in conformance/expected_failures.txt may fail, and
+# a listed case that passes must be deleted from the file
+python3 conformance/run.py --ymir "./bin/ymir run" --expect-failures conformance/expected_failures.txt
 
 # conformance against the frozen Python reference (baseline: 2 pass / 19 fail / 2 skip)
 python3 conformance/run.py --ymir "poetry run ymir run" --cwd ymir-legacy-py

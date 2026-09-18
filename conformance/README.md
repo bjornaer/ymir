@@ -12,14 +12,19 @@ exit code, and knows nothing else.
 ```bash
 python3 conformance/run.py --ymir <command to run a .ymr file>
 
-# against the Go implementation (once it exists)
+# against the Go implementation
 python3 conformance/run.py --ymir "./bin/ymir run"
+
+# what CI runs: pass iff exactly the cases in expected_failures.txt fail
+python3 conformance/run.py --ymir "./bin/ymir run" --expect-failures conformance/expected_failures.txt
 
 # against the frozen Python one
 python3 conformance/run.py --ymir "poetry run ymir run" --cwd ymir-legacy-py
 ```
 
-Exit code is 0 only if every non-skipped case passes.
+Exit code is 0 only if every non-skipped case passes. With `--expect-failures`, it is 0
+only if the failures are exactly the listed ids: an unlisted failure is a regression, and a
+listed case that passes must have its line deleted, so a green case can never go red.
 
 ## Case format
 

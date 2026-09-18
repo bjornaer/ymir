@@ -46,54 +46,7 @@ jobs:
           python-version: "3.13"
       - run: go build -o bin/ymir ./cmd/ymir
 
-      - name: Run-cases that must pass
-        run: |
-          fail=0
-          for c in \
-            decl/main_entry_point \
-            scope/forward_reference \
-            scope/module_var_mutation \
-            scope/module_var_initializer \
-            scope/shadowing \
-            lexical/operator_munch \
-            lexical/string_escapes \
-            types/float_literal_arithmetic \
-            decl/main_returns_error \
-            errors/error_set_subset \
-            errors/error_value_roundtrip \
-            errors/try_propagates \
-            types/enum_str \
-            match/wildcard_satisfies_exhaustiveness \
-            control/terminating_statements \
-            expr/method_call \
-            control/for_in_runtime_array \
-            expr/array_bounds_panic \
-            types/nullable_narrowing
-          do
-            if ! python3 conformance/run.py --ymir "./bin/ymir run" --filter "$c" 2>&1 | grep -q "1 passed"; then
-              echo "::error::conformance case $c does not pass"
-              python3 conformance/run.py --ymir "./bin/ymir run" --filter "$c" || true
-              fail=1
-            fi
-          done
-          exit $fail
-
-      - name: Every compile-error case exits non-zero with its message
-        run: |
-          fail=0
-          for f in $(find conformance/cases -name '*.ymr' | sort); do
-            grep -q '^#@ compile-error' "$f" || continue
-            case "$f" in
-              */quantum/no_cloning.ymr) continue ;;  # open question Q14
-            esac
-            if ./bin/ymir run "$f" >/dev/null 2>&1; then
-              echo "::error file=$f::a compile-error case exited 0"
-              fail=1
-            fi
-          done
-          exit $fail
-
-      # Progress, not a gate: the count is recorded in the log so a regression
-      # in the total is visible even while the suite is not all-green.
-      - name: Suite summary
-        run: python3 conformance/run.py --ymir "./bin/ymir run" || true
+      # A ratchet: every case not in expected_failures.txt must pass, and a
+      # listed case that passes fails CI until its line is deleted.
+      - name: Only the known failures fail
+        run: python3 conformance/run.py --ymir "./bin/ymir run" --expect-failures conformance/expected_failures.txt

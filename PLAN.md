@@ -1,3 +1,7 @@
+**Milestones.** One commit each, straight to `main`. Every milestone deletes the cases it
+turns green from `conformance/expected_failures.txt`; CI fails on any failure not listed
+there and on any listed case that passes, so the suite only ratchets forward.
+
 # Ymir — Migration Plan
 
 **Read this first if you are picking up cold.** It is the single source of truth for
@@ -1281,3 +1285,17 @@ error value is one.
   `control/for_in_runtime_array`, `expr/array_bounds_panic`, `types/nullable_narrowing`,
   all on CI's run-case list. The three still failing are M4 (maps), M7 (complex), and
   concurrency.
+
+### 2026-09-18 — Suite growth merged; CI becomes a ratchet
+
+- The suite-growth track landed (89 → 232 cases, every MUST in chapters 01–06 traced to
+  a case), with checker fixes it surfaced: invalid UTF-8 is a lexical error,
+  quantum reserved words cannot be declared, `try` in value position and `try` with a
+  live linear binding are checked. Suite: 197 passed, 32 failed, 3 skipped.
+- CI's hand-maintained must-pass list is replaced by `conformance/expected_failures.txt`
+  and `run.py --expect-failures`: any unlisted failure fails CI, and so does a listed case
+  that passes. The separate compile-error step is subsumed and removed.
+- Spec gaps raised by the suite track, not yet decided: module root for single-file
+  `ymir run`; whether a non-`mut` parameter is assignable; ch07 vs ch02 on `chan`'s zero
+  value; `for x in s` over a string; "no `break` out of a `match`"; no way to assert
+  stderr of a run case.
