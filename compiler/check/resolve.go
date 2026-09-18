@@ -414,11 +414,12 @@ func (c *checker) stmt(scope *Scope, s ast.Stmt) {
 		c.loopBody(scope, x.Body)
 
 	case *ast.RangeStmt:
-		c.expr(scope, x.X)
+		over := c.expr(scope, x.X)
 		// The loop variables are scoped to the loop.
 		inner := NewScope(scope, BlockScope)
-		for _, n := range x.Names {
-			c.declareLocal(inner, n, types.Invalid)
+		elems := rangeVars(over, len(x.Names))
+		for i, n := range x.Names {
+			c.declareLocal(inner, n, elems[i])
 		}
 		c.loopBody(inner, x.Body)
 
@@ -757,4 +758,31 @@ func (c *checker) declareLocal(scope *Scope, id *ast.Ident, t types.Type) {
 	c.info.Defs[id] = o
 	c.trackErrorBinding(o)
 	c.declaredInCurrentLoop[o] = true
+}
+
+// rangeVars types the variables of `for a, b in x` (chapter 05 §for):
+// `for x in xs` over array[T] binds T; `for i, x in enumerate(xs)` ranges over
+// array[tuple[int, T]] and binds the pair; `for k, v in m` binds K and V.
+//
+// A form chapter 05 does not pin — a string, one name over a map, two names
+// over a plain array — stays Invalid, which checks leniently. That is the
+// pre-existing behaviour for every form, kept where the spec gives no answer.
+func rangeVars(over types.Type, names int) []types.Type {
+	out := make([]types.Type, names)
+	for i := range out {
+		out[i] = types.Invalid
+	}
+	switch x := over.(type) {
+	case *types.Array:
+		if names == 1 {
+			out[0] = x.Elem
+		} else if t, ok := x.Elem.(*types.Tuple); ok && len(t.Elems) == names {
+			copy(out, t.Elems)
+		}
+	case *types.Map:
+		if names == 2 {
+			out[0], out[1] = x.Key, x.Value
+		}
+	}
+	return out
 }

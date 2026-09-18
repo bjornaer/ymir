@@ -126,13 +126,13 @@ func TestUnimplementedConstructsReportRatherThanVanish(t *testing.T) {
 	// to nothing and the program silently did nothing. A construct the checker
 	// accepts but the compiler cannot yet handle must say so, with a position.
 	//
-	// An array literal is the probe because arrays are Phase 4. As each
+	// A map literal is the probe because maps are Phase 4 M4. As each
 	// milestone lands, this test needs a construct that is still pending —
 	// which is the point: when nothing is left to probe, the compiler has caught
 	// up with the checker.
-	_, errs := compileSrc(t, "module t\n\nfunc main() {\n    var xs: array[int] = [1, 2]\n    print(1)\n}\n")
+	_, errs := compileSrc(t, "module t\n\nfunc main() {\n    m := {\"a\": 1}\n    print(1)\n}\n")
 	if errs == "" {
-		t.Fatal("an array literal compiled silently; arrays are not implemented yet")
+		t.Fatal("a map literal compiled silently; maps are not implemented yet")
 	}
 	for _, want := range []string{"not implemented yet", "t.ymr:4"} {
 		if !strings.Contains(errs, want) {
@@ -165,8 +165,9 @@ func TestUnspecifiedOrUnsupportedStructUsesReport(t *testing.T) {
 	// parameter that is not a struct needs a reference to a binding, which
 	// does not exist yet. Both must say so rather than compile to a guess.
 	for src, want := range map[string]string{
-		"module t\n\nstruct P { x: int, }\n\nfunc main() {\n    p := P{x: 1}\n    print(p)\n}\n":             "rendering a struct",
-		"module t\n\nfunc inc(n: mut int) {\n    n = n + 1\n}\n\nfunc main() {\n    k := 1\n    inc(k)\n}\n": "`mut` parameter",
+		"module t\n\nstruct P { x: int, }\n\nfunc main() {\n    p := P{x: 1}\n    print(p)\n}\n":                             "rendering a struct",
+		"module t\n\nfunc inc(n: mut int) {\n    n = n + 1\n}\n\nfunc main() {\n    k := 1\n    inc(k)\n}\n":                 "`mut` parameter",
+		"module t\n\nfunc f(xs: mut array[int]) {\n    xs = [1]\n}\n\nfunc main() {\n    var ys: array[int]\n    f(ys)\n}\n": "reassigning a `mut` array parameter",
 	} {
 		_, errs := compileSrc(t, src)
 		if !strings.Contains(errs, want) {

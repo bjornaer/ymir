@@ -65,7 +65,10 @@ jobs:
             types/enum_str \
             match/wildcard_satisfies_exhaustiveness \
             control/terminating_statements \
-            expr/method_call
+            expr/method_call \
+            control/for_in_runtime_array \
+            expr/array_bounds_panic \
+            types/nullable_narrowing
           do
             if ! python3 conformance/run.py --ymir "./bin/ymir run" --filter "$c" 2>&1 | grep -q "1 passed"; then
               echo "::error::conformance case $c does not pass"

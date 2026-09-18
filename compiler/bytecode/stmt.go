@@ -3,6 +3,7 @@ package bytecode
 import (
 	"github.com/bjornaer/ymir/compiler/ast"
 	"github.com/bjornaer/ymir/compiler/token"
+	"github.com/bjornaer/ymir/compiler/types"
 )
 
 // Statements.
@@ -57,6 +58,9 @@ func (c *compiler) stmt(s ast.Stmt) {
 
 	case *ast.MatchStmt:
 		c.matchStmt(x)
+
+	case *ast.RangeStmt:
+		c.rangeStmt(x)
 
 	default:
 		c.unsupported(s.Pos(), describeStmt(s))
@@ -154,20 +158,33 @@ func (c *compiler) assign(x *ast.AssignStmt) {
 		c.assignField(sel, x.Rhs[0], x.TokPos)
 		return
 	}
+	if ix, ok := x.Lhs[0].(*ast.IndexExpr); ok {
+		c.assignIndex(ix, x.Rhs[0], x.TokPos)
+		return
+	}
 	id, ok := x.Lhs[0].(*ast.Ident)
 	if !ok {
 		c.unsupported(x.Lhs[0].Pos(), "assigning to this target")
 		return
 	}
-	c.expr(x.Rhs[0])
-
+	if o := c.info.ObjectOf(id); o != nil && o.Borrowed {
+		if _, isArr := o.Type.(*types.Array); isArr {
+			// The caller's storage is shared, so element writes and append
+			// reach it; rebinding the caller's variable needs a reference to
+			// the binding itself, which does not exist yet.
+			c.unsupported(x.TokPos, "reassigning a `mut` array parameter")
+			return
+		}
+	}
 	if id.Name != "_" && structOf(c.typeOf(id)) != nil {
 		// Overwrite the binding's object in place, so a `mut` parameter
 		// updates the caller's binding (see OpMakeStruct).
 		c.ident(id)
+		c.expr(x.Rhs[0])
 		c.emit(OpOverwrite, 0, x.TokPos)
 		return
 	}
+	c.expr(x.Rhs[0])
 
 	if id.Name == "_" {
 		// A deliberate discard (chapter 06). Evaluate for the effect, drop it.
@@ -222,6 +239,7 @@ func (c *compiler) ifStmt(x *ast.IfStmt) {
 
 // loop holds the patch targets a `break` and a `continue` need.
 type loop struct {
+	locals    int   // live locals when the loop began; deeper ones die on exit
 	start     int   // where `continue` jumps to
 	breaks    []int // jumps to patch to the loop's end
 	continues []int // jumps to patch to the post clause, for a C-style for
@@ -232,7 +250,7 @@ func (c *compiler) whileStmt(x *ast.WhileStmt) {
 	c.expr(x.Cond)
 	toEnd := c.emit(OpJumpIfFalse, -1, x.Keyword)
 
-	c.loops = append(c.loops, &loop{start: start})
+	c.loops = append(c.loops, &loop{start: start, locals: len(c.locals)})
 	c.block(x.Body)
 	l := c.loops[len(c.loops)-1]
 	c.loops = c.loops[:len(c.loops)-1]
@@ -250,8 +268,7 @@ func (c *compiler) whileStmt(x *ast.WhileStmt) {
 	}
 }
 
-// forStmt compiles the C-style form. The range form needs arrays and arrives in
-// Phase 4.
+// forStmt compiles the C-style form. The range form is rangeStmt.
 func (c *compiler) forStmt(x *ast.ForStmt) {
 	// "The init clause's bindings are scoped to the loop" (chapter 05 §for), so
 	// the whole statement is one scope.
@@ -267,7 +284,7 @@ func (c *compiler) forStmt(x *ast.ForStmt) {
 		toEnd = c.emit(OpJumpIfFalse, -1, x.Keyword)
 	}
 
-	c.loops = append(c.loops, &loop{start: start})
+	c.loops = append(c.loops, &loop{start: start, locals: len(c.locals)})
 	c.block(x.Body)
 	l := c.loops[len(c.loops)-1]
 	c.loops = c.loops[:len(c.loops)-1]
@@ -300,6 +317,12 @@ func (c *compiler) branchStmt(x *ast.BranchStmt) {
 		return
 	}
 	l := c.loops[len(c.loops)-1]
+	// Leaving the body mid-block skips the pops at its closing brace, so pop
+	// the body's locals here. Without this the stack keeps a dead slot and
+	// every later local reads the wrong one.
+	for i := len(c.locals); i > l.locals; i-- {
+		c.emit(OpPop, 0, x.Keyword)
+	}
 	pc := c.emit(OpJump, -1, x.Keyword)
 	if x.Tok == token.BREAK {
 		l.breaks = append(l.breaks, pc)

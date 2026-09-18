@@ -5,7 +5,7 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-09-18
-- **Current phase:** Phase 4 — full classical language, **in progress** (M0, M1, M2 done; M5 mostly done).
+- **Current phase:** Phase 4 — full classical language, **in progress** (M0–M3 done; M5 mostly done).
 - **Blocking:** nothing. R1–R10 are resolved. Q6 blocks Phase 5; Q14 blocks the
   `quantum/` cases and Phase 7.
 
@@ -310,8 +310,8 @@ so CI ratchets and a green case cannot silently go red.
 - [x] **M1** — enum values and error values → `decl/main_returns_error`, `errors/*`,
       `types/enum_str` (2026-09-18). Also turned M5's two cases green: see the log.
 - [x] **M2** — structs and methods → `expr/method_call` (2026-09-18)
-- [ ] **M3** — arrays, indexing with bounds panics, `for`-in → `control/for_in_runtime_array`,
-      `expr/array_bounds_panic`, `types/nullable_narrowing`
+- [x] **M3** — arrays, indexing with bounds panics, `for`-in → `control/for_in_runtime_array`,
+      `expr/array_bounds_panic`, `types/nullable_narrowing` (2026-09-18)
 - [ ] **M4** — maps, including the two-value form → `expr/map_two_value_form`
 - [~] **M5** — `match` at runtime → `match/wildcard_satisfies_exhaustiveness`,
       `control/terminating_statements` *(both green since M1, which implemented every
@@ -432,6 +432,9 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | Q15 | Order of module-level `var` initializers | — | open, found in Phase 3 |
 | Q16 | What does `str()` / `print` of a struct produce? | M7 | open, found in Phase 4 M2; the compiler refuses it |
 | Q17 | In what order are a struct literal's field values evaluated? | — | open, found in Phase 4 M2; implemented as source order |
+| Q18 | What does `range(a, b, 0)` do? | — | open, found in Phase 4 M3; implemented as a panic |
+| Q19 | Is `range(n)` (one argument) legal? | — | open, found in Phase 4 M3; the checker accepts it, chapter 05 shows only 2 and 3 args; implemented as `range(0, n)` |
+| Q20 | Is `copy()` of a nested array deep? Element type of `for c in s` over a string? One-name `for` over a map? | — | open, found in Phase 4 M3; copy is one level (struct elements copied, inner arrays shared); the other two report "not implemented" |
 | R11 | What does `str()` of an enum produce? | — | **resolved: bare variant name** |
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
@@ -1235,3 +1238,46 @@ error value is one.
   milestone note.
 - Suite: **80 passed, 6 failed, 3 skipped** (from 79 / 7 / 3). Turned green:
   `expr/method_call`, now on CI's run-case list.
+
+### 2026-09-18 — Phase 4 M3: arrays, `for`-in, and two latent miscompiles
+
+- **Arrays run, with reference semantics** (chapter 02 §array[T]). An array value
+  points at shared storage: assignment shares it, `append` grows it in place, and
+  `copy()` gives new storage. `len` works on arrays and on strings (in bytes). Indexing
+  out of range, negative indices included, is a panic
+  (`index out of range [10] with length 3`, exit 2). `==` is deep structural equality,
+  as chapter 04 says. The zero value of an array is a fresh empty one.
+- **Arrays and the M2 struct-ownership model fit together.** An array element is a
+  place, like a field: a struct element is read out by copy and assigned by overwrite,
+  and `xs[0].x = 5` writes through. `copy()` copies struct elements so two storages
+  never share a struct. An array inside a struct stays a shared reference when the
+  struct is copied, as reference semantics require.
+- **`mut` arrays are now allowed.** Sharing storage gives element writes and `append`
+  their `mut` meaning, and the checker requires `mut` to `append` to a parameter.
+  Rebinding the whole parameter (`xs = [...]`) is the one thing sharing cannot
+  express: it must change the caller's variable and leave other aliases of the old
+  storage alone. It reports "not implemented". `mut` of an int or enum still does too.
+- **`for x in xs`** over any runtime array, `range(...)` included, since `range` builds
+  an array (`ponytail:` O(n) memory; a counting loop is the upgrade). The two-name
+  forms (`enumerate`, maps) and strings report "not implemented": tuples are M6, maps
+  are M4, and string iteration is Q20.
+- **Miscompile found and fixed: `break`/`continue` corrupted the stack.** Leaving a
+  loop body mid-block skipped the pops at its closing brace, so the dead local stayed
+  on the stack and every later local read the wrong slot:
+  `while true { y := 2; break }; b := 3; print(b)` printed `2`. This dates from Phase 3
+  and no case caught it. Fixed, with a regression test (`TestLoopExitsKeepTheStackInStep`).
+  **The suite track should add a conformance case for it.**
+- **Checker gap found and fixed: range-loop variables had the invalid type**, which is
+  assignable both ways, so type errors inside a `for`-in body went unreported
+  (`for x in [1, 2] { s := x + "a" }` type-checked). They are now typed as chapter 05
+  pins them: `T` over `array[T]`, the pair over `enumerate`, `K, V` over a map. Forms
+  the spec leaves open stay lenient.
+- Struct overwrites now push the target before the value, so every assignment
+  evaluates left to right (chapter 04 §Evaluation order).
+- **Filed, not guessed:** Q18 (`range` with step 0: a panic, not a silent infinite
+  loop), Q19 (one-argument `range`), Q20 (`copy()` depth, string iteration, one-name map
+  iteration).
+- Suite: **83 passed, 3 failed, 3 skipped** (from 80 / 6 / 3). Turned green:
+  `control/for_in_runtime_array`, `expr/array_bounds_panic`, `types/nullable_narrowing`,
+  all on CI's run-case list. The three still failing are M4 (maps), M7 (complex), and
+  concurrency.

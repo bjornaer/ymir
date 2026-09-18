@@ -230,12 +230,65 @@ func (v *VM) run() error {
 			v.push(v.pop().Copy())
 
 		case bytecode.OpOverwrite:
-			dst := v.pop().AsStruct()
 			src := v.pop().AsStruct()
+			dst := v.pop().AsStruct()
 			if dst == nil || src == nil {
 				return v.panicf("internal: overwriting a value that is not a struct")
 			}
 			copy(dst.Fields, src.Fields)
+
+		case bytecode.OpMakeArray:
+			n := int(in.A)
+			elems := make([]Value, n)
+			copy(elems, v.stack[len(v.stack)-n:])
+			v.stack = v.stack[:len(v.stack)-n]
+			v.push(MakeArray(elems))
+
+		case bytecode.OpIndex:
+			i := v.pop()
+			a := v.pop().AsArray()
+			if err := v.checkIndex(a, i); err != nil {
+				return err
+			}
+			v.push(a.Elems[i.N])
+
+		case bytecode.OpSetIndex:
+			x := v.pop()
+			i := v.pop()
+			a := v.pop().AsArray()
+			if err := v.checkIndex(a, i); err != nil {
+				return err
+			}
+			a.Elems[i.N] = x
+
+		case bytecode.OpLen:
+			x := v.pop()
+			if a := x.AsArray(); a != nil {
+				v.push(Int(int64(len(a.Elems))))
+			} else if x.Kind == KindString {
+				// A string is a sequence of bytes (chapter 02 §string).
+				v.push(Int(int64(len(x.String()))))
+			} else {
+				return v.panicf("internal: len of a %s", x.Display())
+			}
+
+		case bytecode.OpAppend:
+			x := v.pop()
+			a := v.pop().AsArray()
+			if a == nil {
+				return v.panicf("internal: append to a value that is not an array")
+			}
+			a.Elems = append(a.Elems, x)
+
+		case bytecode.OpRange:
+			r, err := v.doRange(int(in.A))
+			if err != nil {
+				return err
+			}
+			v.push(r)
+
+		case bytecode.OpClone:
+			v.push(v.pop().Clone())
 
 		case bytecode.OpCall:
 			callee := v.prog.Funcs[in.A]
@@ -298,6 +351,45 @@ func (v *VM) doPrint(argc int) error {
 		return err
 	}
 	return nil
+}
+
+// checkIndex panics on an index out of range. "Indexing out of range is a
+// panic. There is no unchecked variant in v1." (chapter 02 §array[T])
+func (v *VM) checkIndex(a *Array, i Value) error {
+	if a == nil || i.Kind != KindInt {
+		return v.panicf("internal: indexing a value that is not an array")
+	}
+	if i.N < 0 || i.N >= int64(len(a.Elems)) {
+		return v.panicf("index out of range [%d] with length %d", i.N, len(a.Elems))
+	}
+	return nil
+}
+
+// doRange builds range(end), range(start, end) or range(start, end, step):
+// start up to but excluding end, counting down when step is negative.
+//
+// ponytail: materializes the whole array, O(n) memory for a loop that needs
+// O(1). A counting loop in the compiler is the upgrade if it ever matters.
+func (v *VM) doRange(argc int) (Value, error) {
+	args := v.stack[len(v.stack)-argc:]
+	v.stack = v.stack[:len(v.stack)-argc]
+	start, end, step := int64(0), args[0].N, int64(1)
+	if argc >= 2 {
+		start, end = args[0].N, args[1].N
+	}
+	if argc == 3 {
+		step = args[2].N
+	}
+	if step == 0 {
+		// Unspecified by chapter 05, filed as Q18. An infinite loop is the
+		// silent alternative; a panic at least says what happened.
+		return Nil(), v.panicf("range step must not be zero")
+	}
+	var elems []Value
+	for i := start; (step > 0 && i < end) || (step < 0 && i > end); i += step {
+		elems = append(elems, Int(i))
+	}
+	return MakeArray(elems), nil
 }
 
 // ---------------------------------------------------------------------------

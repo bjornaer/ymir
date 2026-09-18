@@ -45,6 +45,12 @@ func (c *compiler) expr(e ast.Expr) {
 	case *ast.StructLit:
 		c.structLit(x)
 
+	case *ast.ArrayLit:
+		c.arrayLit(x)
+
+	case *ast.IndexExpr:
+		c.index(x)
+
 	case *ast.UnaryExpr:
 		c.unary(x)
 
@@ -300,6 +306,9 @@ func (c *compiler) call(x *ast.CallExpr) int {
 		builtin := ""
 		if o := c.info.ObjectOf(id); o != nil && o.Kind == check.Builtin {
 			builtin = id.Name
+		}
+		if n, ok := c.arrayBuiltin(builtin, x); ok {
+			return n
 		}
 		switch builtin {
 		case "Error":

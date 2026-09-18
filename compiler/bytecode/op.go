@@ -137,13 +137,33 @@ const (
 	// the literal wrote them. OpGetField pops a struct and pushes field A.
 	// OpSetField pops a value and then a struct, and stores field A.
 	// OpCopy pops a value and pushes a deep copy of it if it is a struct.
-	// OpOverwrite pops a target struct and then a value, and copies the
-	// value's fields into the target.
+	// OpOverwrite pops a value and then a target struct, and copies the
+	// value's fields into the target. The target is pushed first so that an
+	// assignment evaluates left to right (chapter 04 §Evaluation order).
 	OpMakeStruct
 	OpGetField
 	OpSetField
 	OpCopy
 	OpOverwrite
+
+	// --- arrays. Reference semantics (chapter 02 §array[T]): an array value
+	// points at shared storage, so these mutate what every reference sees.
+	//
+	// OpMakeArray pops A elements, first deepest, and pushes a new array.
+	// OpIndex pops an index and then an array, and pushes the element,
+	// panicking when the index is out of range. OpSetIndex pops a value, an
+	// index, and an array, and stores the element, with the same check.
+	// OpLen pops an array or string and pushes its length. OpAppend pops a
+	// value and then an array, and appends in place. OpRange pops A int
+	// arguments (1 to 3) and pushes the array range() denotes. OpClone is
+	// copy(): an array gets new storage.
+	OpMakeArray
+	OpIndex
+	OpSetIndex
+	OpLen
+	OpAppend
+	OpRange
+	OpClone
 
 	// OpHalt ends execution. Emitted at the end of the entry sequence.
 	OpHalt
@@ -209,6 +229,13 @@ var opNames = [...]string{
 	OpSetField:    "SetField",
 	OpCopy:        "Copy",
 	OpOverwrite:   "Overwrite",
+	OpMakeArray:   "MakeArray",
+	OpIndex:       "Index",
+	OpSetIndex:    "SetIndex",
+	OpLen:         "Len",
+	OpAppend:      "Append",
+	OpRange:       "Range",
+	OpClone:       "Clone",
 	OpHalt:        "Halt",
 }
 
@@ -226,7 +253,7 @@ func (o Op) HasOperand() bool {
 	case OpConst, OpGetLocal, OpSetLocal, OpGetGlobal, OpSetGlobal,
 		OpJump, OpJumpIfFalse, OpJumpIfTrue, OpCall, OpPrint,
 		OpMakeEnum, OpIsVariant, OpPayload, OpTryNil, OpRotate,
-		OpMakeStruct, OpGetField, OpSetField:
+		OpMakeStruct, OpGetField, OpSetField, OpMakeArray, OpRange:
 		return true
 	}
 	return false

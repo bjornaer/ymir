@@ -199,6 +199,10 @@ func TestEquality(t *testing.T) {
 		// Same name, different enum: identity is the variant, not its name.
 		{MakeEnum(closed, nil), MakeEnum(otherClosed, nil), false},
 		{MakeEnum(closed, nil), Nil(), false},
+		// Chapter 04: == on arrays is deep structural equality, not identity.
+		{MakeArray([]Value{Int(1), Int(2)}), MakeArray([]Value{Int(1), Int(2)}), true},
+		{MakeArray([]Value{Int(1)}), MakeArray([]Value{Int(1), Int(2)}), false},
+		{MakeArray(nil), MakeArray([]Value{}), true},
 	}
 	for _, tc := range tests {
 		if got := Equal(tc.a, tc.b); got != tc.want {

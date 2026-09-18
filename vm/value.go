@@ -30,6 +30,7 @@ const (
 	KindString
 	KindEnum
 	KindStruct
+	KindArray
 )
 
 // A Value is any Ymir value at runtime.
@@ -47,7 +48,15 @@ type Value struct {
 	N    int64   // KindInt, and 0/1 for KindBool
 	F    float64 // KindFloat, and the real part of KindComplex
 	G    float64 // the imaginary part of KindComplex
-	Ref  any     // KindString holds a string, KindEnum an *Enum, KindStruct a *Struct
+	Ref  any     // KindString holds a string, KindEnum an *Enum, KindStruct a *Struct,
+	// KindArray an *Array
+}
+
+// An Array is the storage a KindArray value points at. Arrays have reference
+// semantics (chapter 02 §array[T]): every copy of the Value shares it, and
+// append grows it in place so every reference sees the new element.
+type Array struct {
+	Elems []Value
 }
 
 // A Struct is the object a KindStruct value points at.
@@ -111,6 +120,32 @@ func (v Value) Copy() Value {
 		fields[i] = f.Copy()
 	}
 	return MakeStruct(s.Type, fields)
+}
+
+func MakeArray(elems []Value) Value {
+	return Value{Kind: KindArray, Ref: &Array{Elems: elems}}
+}
+
+// AsArray returns the storage a KindArray value holds, or nil for any other
+// kind.
+func (v Value) AsArray() *Array {
+	a, _ := v.Ref.(*Array)
+	return a
+}
+
+// Clone is copy(): an array gets new storage, and a struct is copied. Elements
+// are copied as values are — a struct element deeply, anything else shared —
+// so a struct is never owned by two arrays' storage.
+func (v Value) Clone() Value {
+	a := v.AsArray()
+	if a == nil {
+		return v.Copy()
+	}
+	elems := make([]Value, len(a.Elems))
+	for i, e := range a.Elems {
+		elems[i] = e.Copy()
+	}
+	return MakeArray(elems)
 }
 
 // AsEnum returns the enum a KindEnum value holds, or nil for any other kind.
@@ -238,9 +273,10 @@ func abs(f float64) float64 {
 // Equal implements `==`, which chapter 04 defines on any unrestricted type.
 //
 // Float and complex equality is IEEE, so nan != nan. Deep structural equality
-// for array and map arrives with those types in Phase 4. An enum is equal when
-// it is the same variant with equal payloads, a struct when it is the same type
-// with equal fields.
+// is chapter 04's rule for array, map, struct and enum: an array is equal when
+// its elements are, an enum when it is the same variant with equal payloads, a
+// struct when it is the same type with equal fields. Map equality arrives with
+// maps.
 func Equal(a, b Value) bool {
 	if a.Kind != b.Kind {
 		// Only nil compares across kinds, and the checker has already required
@@ -264,6 +300,8 @@ func Equal(a, b Value) bool {
 	case KindStruct:
 		x, y := a.AsStruct(), b.AsStruct()
 		return x.Type == y.Type && allEqual(x.Fields, y.Fields)
+	case KindArray:
+		return allEqual(a.AsArray().Elems, b.AsArray().Elems)
 	}
 	return false
 }

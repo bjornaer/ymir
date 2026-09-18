@@ -73,3 +73,23 @@ func TestCheckToleratesAnEmptyFile(t *testing.T) {
 		t.Errorf("a module with no declarations must check clean, got:\n%s", rendered)
 	}
 }
+
+func TestRangeLoopVariablesAreTyped(t *testing.T) {
+	// Chapter 05 §for: `for x in xs` over array[T] binds x: T. The variable
+	// used to be declared with the invalid type, which is assignable both
+	// ways, so any type error inside a range loop body went unreported.
+	_, errs := checkSrc(t, wrap(`    for x in [1, 2] {
+        s := x + "a"
+        print(s)
+    }`))
+	if errs == "" {
+		t.Fatal("int + string inside a range loop was accepted")
+	}
+
+	_, errs = checkSrc(t, wrap(`    for i in range(0, 3) {
+        print(i + 1)
+    }`))
+	if errs != "" {
+		t.Errorf("a well-typed range loop was rejected:\n%s", errs)
+	}
+}

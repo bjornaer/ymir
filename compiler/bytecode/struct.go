@@ -126,6 +126,13 @@ func (c *compiler) place(e ast.Expr) {
 			c.emit(OpGetField, int32(i), x.Sel.Pos())
 			return
 		}
+	case *ast.IndexExpr:
+		if c.indexable(x) {
+			c.place(x.X)
+			c.expr(x.Index)
+			c.emit(OpIndex, 0, x.Rbrack)
+			return
+		}
 	}
 	c.expr(e)
 }
@@ -162,8 +169,8 @@ func (c *compiler) assignField(lhs *ast.SelectorExpr, rhs ast.Expr, at token.Pos
 		return
 	}
 	if structOf(n.Fields[i].Type) != nil {
-		c.expr(rhs)
 		c.place(lhs)
+		c.expr(rhs)
 		c.emit(OpOverwrite, 0, at)
 		return
 	}
@@ -216,9 +223,11 @@ func (c *compiler) args(fn int, args []ast.Expr) {
 
 // checkMutParams reports a `mut` parameter the VM cannot yet honour.
 //
-// A mut struct is a reference by sharing its object. A mut int, array, or enum
-// would need a reference to the caller's *binding*, which does not exist yet;
-// compiling it as a copy would silently drop the caller's update.
+// A mut struct is a reference by sharing its object. A mut array shares its
+// storage, which covers element writes and append; rebinding it is refused
+// where it is written (assignIdent). A mut int or enum would need a reference
+// to the caller's *binding*, which does not exist yet; compiling it as a copy
+// would silently drop the caller's update.
 func (c *compiler) checkMutParams(d *ast.FuncDecl) {
 	ps := d.Params
 	if d.Recv != nil {
@@ -229,8 +238,11 @@ func (c *compiler) checkMutParams(d *ast.FuncDecl) {
 			continue
 		}
 		o := c.info.ObjectOf(p.Name)
-		if o == nil || structOf(o.Type) == nil {
-			c.unsupported(p.Name.Pos(), "a `mut` parameter that is not a struct")
+		if o == nil {
+			continue
+		}
+		if _, isArr := o.Type.(*types.Array); !isArr && structOf(o.Type) == nil {
+			c.unsupported(p.Name.Pos(), "a `mut` parameter that is not a struct or an array")
 		}
 	}
 }
