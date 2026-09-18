@@ -100,6 +100,8 @@ func TestNoJumpIsLeftUnpatched(t *testing.T) {
 		"module t\n\nfunc main() {\n    while true {\n        break\n    }\n}\n",
 		"module t\n\nfunc main() {\n    print(true && false)\n}\n",
 		"module t\n\nfunc main() {\n    print(true || false)\n}\n",
+		"module t\n\nenum E { A(int), B, }\n\nfunc main() {\n    match B {\n        A(n) => print(n),\n        B => print(0),\n    }\n}\n",
+		"module t\n\nfunc f() -> (int, ?error) {\n    return 1, nil\n}\n\nfunc g() -> (int, ?error) {\n    n := try f()\n    return n, nil\n}\n\nfunc main() {\n    n, err := g()\n    if err == nil {\n        print(n)\n    }\n}\n",
 	} {
 		prog, errs := compileSrc(t, src)
 		if errs != "" {

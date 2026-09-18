@@ -55,6 +55,9 @@ func (c *compiler) stmt(s ast.Stmt) {
 	case *ast.IncDecStmt:
 		c.incDec(x)
 
+	case *ast.MatchStmt:
+		c.matchStmt(x)
+
 	default:
 		c.unsupported(s.Pos(), describeStmt(s))
 	}
@@ -65,16 +68,31 @@ func (c *compiler) stmt(s ast.Stmt) {
 // (chapter 05 §Statement-level expressions) and an unhandled error result
 // (chapter 06), so anything reaching this point is a deliberate discard.
 func (c *compiler) exprStatement(e ast.Expr) {
-	call, ok := e.(*ast.CallExpr)
-	if !ok {
+	switch e.(type) {
+	case *ast.CallExpr, *ast.TryExpr:
+	default:
 		c.unsupported(e.Pos(), "this statement")
 		return
 	}
 
-	results := c.call(call)
+	results := c.values(e)
 	for i := 0; i < results; i++ {
-		c.emit(OpPop, 0, call.Rparen)
+		c.emit(OpPop, 0, e.End())
 	}
+}
+
+// values compiles an expression that may be multi-valued — a call or a `try`,
+// the only two that can be (chapter 04 §Calls) — and reports how many values
+// it left on the stack.
+func (c *compiler) values(e ast.Expr) int {
+	switch x := e.(type) {
+	case *ast.CallExpr:
+		return c.call(x)
+	case *ast.TryExpr:
+		return c.tryExpr(x)
+	}
+	c.expr(e)
+	return 1
 }
 
 // varDecl compiles `var x: T = e`, `var x := e`, and `var x: T`.
@@ -99,12 +117,10 @@ func (c *compiler) varDecl(x *ast.VarDecl) {
 func (c *compiler) assign(x *ast.AssignStmt) {
 	if x.Tok == token.DEFINE {
 		// Same as a var: the values are on the stack and become the slots.
-		if len(x.Lhs) != len(x.Rhs) {
-			c.unsupported(x.TokPos, "destructuring a multi-valued call")
-			return
-		}
-		for i := range x.Lhs {
-			c.expr(x.Rhs[i])
+		// Either one value per name, or one multi-valued call or `try`
+		// destructured across them; the checker has matched the counts.
+		for i := range x.Rhs {
+			c.values(x.Rhs[i])
 		}
 		for _, l := range x.Lhs {
 			id, ok := l.(*ast.Ident)
@@ -150,10 +166,13 @@ func (c *compiler) assign(x *ast.AssignStmt) {
 }
 
 func (c *compiler) returnStmt(x *ast.ReturnStmt) {
+	// `return f()` may forward a multi-valued call, so the count is what was
+	// pushed, not how many expressions were written.
+	n := 0
 	for _, r := range x.Results {
-		c.expr(r)
+		n += c.values(r)
 	}
-	c.emit(OpReturn, int32(len(x.Results)), x.Keyword)
+	c.emit(OpReturn, int32(n), x.Keyword)
 }
 
 // ifStmt compiles a conditional.

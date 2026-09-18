@@ -100,6 +100,30 @@ const (
 	// (chapter 04 calls that a wart to be removed once generics land).
 	OpPrint
 	OpPanic
+	OpStr // str(x): pops a value, pushes its rendering (R11 for enums)
+
+	// --- enums. A is an index into Program.Variants.
+	//
+	// OpMakeEnum pops the variant's payload, first element deepest, and pushes
+	// the enum value. OpIsVariant pops a value and pushes whether it is that
+	// variant, which is how a match arm tests its pattern. OpPayload pops an
+	// enum value and pushes payload element A, which binds a pattern name.
+	OpMakeEnum
+	OpIsVariant
+	OpPayload
+
+	// --- error propagation. `try` lowers to
+	//
+	//	<call>            ..., r1..rk, err
+	//	TryNil ok         nil: pop it, jump to ok
+	//	<zero values>     ..., err, z1..zn
+	//	Rotate n          ..., z1..zn, err
+	//	Return n+1
+	//	ok:
+	//
+	// OpRotate moves the value A below the top to the top.
+	OpTryNil
+	OpRotate
 
 	// OpHalt ends execution. Emitted at the end of the entry sequence.
 	OpHalt
@@ -154,6 +178,12 @@ var opNames = [...]string{
 	OpReturn:      "Return",
 	OpPrint:       "Print",
 	OpPanic:       "Panic",
+	OpStr:         "Str",
+	OpMakeEnum:    "MakeEnum",
+	OpIsVariant:   "IsVariant",
+	OpPayload:     "Payload",
+	OpTryNil:      "TryNil",
+	OpRotate:      "Rotate",
 	OpHalt:        "Halt",
 }
 
@@ -169,7 +199,8 @@ func (o Op) String() string {
 func (o Op) HasOperand() bool {
 	switch o {
 	case OpConst, OpGetLocal, OpSetLocal, OpGetGlobal, OpSetGlobal,
-		OpJump, OpJumpIfFalse, OpJumpIfTrue, OpCall, OpPrint:
+		OpJump, OpJumpIfFalse, OpJumpIfTrue, OpCall, OpPrint,
+		OpMakeEnum, OpIsVariant, OpPayload, OpTryNil, OpRotate:
 		return true
 	}
 	return false
@@ -178,5 +209,5 @@ func (o Op) HasOperand() bool {
 // IsJump reports whether A is a program counter rather than an index. The
 // compiler patches these after the target is known.
 func (o Op) IsJump() bool {
-	return o == OpJump || o == OpJumpIfFalse || o == OpJumpIfTrue
+	return o == OpJump || o == OpJumpIfFalse || o == OpJumpIfTrue || o == OpTryNil
 }

@@ -168,6 +168,39 @@ func (v *VM) run() error {
 			msg := v.pop()
 			return v.newPanic(msg.Display())
 
+		case bytecode.OpStr:
+			v.push(Str(v.pop().Display()))
+
+		case bytecode.OpMakeEnum:
+			variant := v.prog.Variants[in.A]
+			payload := make([]Value, variant.Arity)
+			copy(payload, v.stack[len(v.stack)-variant.Arity:])
+			v.stack = v.stack[:len(v.stack)-variant.Arity]
+			v.push(MakeEnum(variant, payload))
+
+		case bytecode.OpIsVariant:
+			e := v.pop().AsEnum()
+			v.push(Bool(e != nil && e.Variant == v.prog.Variants[in.A]))
+
+		case bytecode.OpPayload:
+			e := v.pop().AsEnum()
+			if e == nil || int(in.A) >= len(e.Payload) {
+				return v.panicf("internal: payload %d of a non-matching value", in.A)
+			}
+			v.push(e.Payload[in.A])
+
+		case bytecode.OpTryNil:
+			if v.stack[len(v.stack)-1].IsNil() {
+				v.pop()
+				f.pc = int(in.A)
+			}
+
+		case bytecode.OpRotate:
+			i := len(v.stack) - 1 - int(in.A)
+			x := v.stack[i]
+			copy(v.stack[i:], v.stack[i+1:])
+			v.stack[len(v.stack)-1] = x
+
 		case bytecode.OpCall:
 			callee := v.prog.Funcs[in.A]
 			// Arguments are already on the stack, in order, and become the

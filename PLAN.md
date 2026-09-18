@@ -5,7 +5,7 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-09-18
-- **Current phase:** Phase 4 — full classical language, **in progress** (M0 done).
+- **Current phase:** Phase 4 — full classical language, **in progress** (M0, M1 done).
 - **Blocking:** nothing. R1–R10 are resolved. Q6 blocks Phase 5; Q14 blocks the
   `quantum/` cases and Phase 7.
 
@@ -302,21 +302,23 @@ Inherits the run-cases Phase 3's corrected criterion left behind:
   been grown to at least ~150 cases covering every normative **MUST** in chapters 01–06.
 
 **Milestones.** One commit each, straight to `main`. Every milestone appends the cases
-it turns green to the `Phase 3 run-cases` list in `.github/workflows/conformance.yml`,
+it turns green to the `Run-cases that must pass` list in `.github/workflows/conformance.yml`,
 so CI ratchets and a green case cannot silently go red.
 
 - [x] **M0** — R11 (`str()` of an enum); `expr/array_bounds_panic` no longer passes on a
       compile error; PLAN corrections (2026-09-18)
-- [ ] **M1** — enum values and error values → `decl/main_returns_error`, `errors/*`
+- [x] **M1** — enum values and error values → `decl/main_returns_error`, `errors/*`,
+      `types/enum_str` (2026-09-18). Also turned M5's two cases green: see the log.
 - [ ] **M2** — structs and methods → `expr/method_call`
 - [ ] **M3** — arrays, indexing with bounds panics, `for`-in → `control/for_in_runtime_array`,
       `expr/array_bounds_panic`, `types/nullable_narrowing`
 - [ ] **M4** — maps, including the two-value form → `expr/map_two_value_form`
 - [ ] **M5** — `match` at runtime → `match/wildcard_satisfies_exhaustiveness`,
-      `control/terminating_statements`
+      `control/terminating_statements` *(both already green from M1, whose error cases
+      needed `match` on enums; M5 is what is left: nothing in the suite today)*
 - [ ] **M6** — tuples and closures
-- [ ] **M7** — `str()`, numeric conversions, complex arithmetic → `types/complex_literal`,
-      `types/enum_str`
+- [ ] **M7** — `str()`, numeric conversions, complex arithmetic → `types/complex_literal`
+      *(`types/enum_str` went green in M1; `str()` of every Phase 3 kind works)*
 - [ ] **M8** — phase close: full run, verification, PLAN update
 - [ ] **Suite growth** (parallel track) — one case per uncovered **MUST** in chapters
       01–06 (58 MUST/MUST NOT at M0), toward ~150 cases
@@ -1157,3 +1159,36 @@ error value is one.
 - Corrections: the suite had 88 cases, not 85; `types/narrowing_else_branch` was listed
   as Phase 4 but already passed; Q3 was marked as blocking Phase 2, which is closed.
 - Phase 4 milestones M1–M8 written above, plus a parallel suite-growth track.
+
+### 2026-09-18 — Phase 4 M1: enum values, error values, `try`, and `match`
+
+- **Enums exist at runtime.** Bare (`Closed`), unqualified with payload
+  (`NotFound(p)`), and qualified (`IOError.NotFound(p)`, `error.Msg(s)`) construction,
+  plus `Error(s)` as sugar for `error.Msg(s)`. Per R10 an enum is one more `Value` kind,
+  pointing at its variant in the program's `Variants` table plus its payload. Variant
+  identity is that pointer, so two enums sharing a variant name stay distinct in a
+  union's `match`. `==` on enums is same variant, equal payloads.
+- **Errors work end to end.** `err != nil` needed nothing new — nil is its own kind
+  (R10). `main() -> ?error` returning `Error("could not start")` writes exactly that
+  to stderr and exits 1 (R9, R11).
+- **`str()`** renders enums per R11, and since it shares `print`'s rendering, every
+  kind Phase 3 had works too. Numeric conversions are still M7.
+- **`try`** returns the error plus the zero value of every other result, typed per
+  result (`0`, `""`, `false`, `nil`). Struct/array/map zeros report "not implemented"
+  rather than faking `nil`; they arrive with those types.
+- **`match` is done, not minimal.** The pattern grammar is flat — `nil`, `_`, a
+  variant with names or `_` for its payload — so the case the error tests needed is
+  the whole statement. Scrutinee in a hidden slot, one test per arm, payload names
+  bound as arm-scoped locals. Running past the last arm panics as an internal error
+  rather than continuing: the checker proved exhaustiveness, so reaching it would be
+  a compiler bug. A value-producing `match` does not exist in the grammar.
+- Also: `a, b := f()` destructuring, `return f()` forwarding several results, and a
+  bare `try f()` statement. `a, b = f()` (plain `=`) is still unimplemented and says so.
+- **Surprising:** M5's two cases went green here, since they need nothing past enum
+  `match`. M5 has no case left in the suite; before it closes, someone should decide
+  whether it has any work left or should be folded away.
+- Suite: **79 passed, 7 failed, 3 skipped** (from 72 / 14 / 3). Turned green:
+  `decl/main_returns_error`, `errors/{error_set_subset,error_value_roundtrip,try_propagates}`,
+  `types/enum_str`, `match/wildcard_satisfies_exhaustiveness`,
+  `control/terminating_statements`. All seven are on CI's run-case list, and that step
+  is renamed from "Phase 3 run-cases" to "Run-cases that must pass".

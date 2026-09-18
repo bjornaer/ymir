@@ -158,6 +158,13 @@ func TestValueDisplay(t *testing.T) {
 		{Complex(1, 2), "1.0+2.0i"},
 		{Complex(1, -2), "1.0-2.0i"},
 		{Str("hi"), "hi"},
+		// R11: the bare variant name, payload in parentheses joined by ", ",
+		// and the predeclared error's Msg is its message alone.
+		{MakeEnum(closed, nil), "Closed"},
+		{MakeEnum(code, []Value{Int(4), Int(2)}), "Code(4, 2)"},
+		{MakeEnum(notFound, []Value{Str("/etc/x")}), "NotFound(/etc/x)"},
+		{MakeEnum(msg, []Value{Str("could not start")}), "could not start"},
+		{MakeEnum(notFound, []Value{MakeEnum(msg, []Value{Str("x")})}), "NotFound(x)"},
 	}
 	for _, tc := range tests {
 		if got := tc.v.Display(); got != tc.want {
@@ -186,6 +193,12 @@ func TestEquality(t *testing.T) {
 		{Nil(), Int(0), false},
 		{Int(1), Float(1), false}, // different kinds never compare equal
 		{nan, nan, false},
+		{MakeEnum(closed, nil), MakeEnum(closed, nil), true},
+		{MakeEnum(code, []Value{Int(4)}), MakeEnum(code, []Value{Int(4)}), true},
+		{MakeEnum(code, []Value{Int(4)}), MakeEnum(code, []Value{Int(5)}), false},
+		// Same name, different enum: identity is the variant, not its name.
+		{MakeEnum(closed, nil), MakeEnum(otherClosed, nil), false},
+		{MakeEnum(closed, nil), Nil(), false},
 	}
 	for _, tc := range tests {
 		if got := Equal(tc.a, tc.b); got != tc.want {
@@ -195,3 +208,13 @@ func TestEquality(t *testing.T) {
 }
 
 func zero() float64 { return 0 }
+
+// Variants for the enum tests. Identity is the pointer, as in a compiled
+// program's Variants table.
+var (
+	closed      = &bytecode.Variant{Enum: "IOError", Name: "Closed"}
+	otherClosed = &bytecode.Variant{Enum: "Door", Name: "Closed"}
+	code        = &bytecode.Variant{Enum: "IOError", Name: "Code", Arity: 2}
+	notFound    = &bytecode.Variant{Enum: "IOError", Name: "NotFound", Arity: 1}
+	msg         = &bytecode.Variant{Enum: "error", Name: "Msg", Arity: 1, IsError: true}
+)

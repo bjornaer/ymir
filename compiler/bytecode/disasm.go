@@ -96,8 +96,15 @@ func (c *Chunk) annotate(in Instr, p *Program) string {
 		}
 		return "  ; <no such function>"
 
-	case OpJump, OpJumpIfFalse, OpJumpIfTrue:
+	case OpJump, OpJumpIfFalse, OpJumpIfTrue, OpTryNil:
 		return fmt.Sprintf("  ; -> %04d", in.A)
+
+	case OpMakeEnum, OpIsVariant:
+		if p != nil && int(in.A) < len(p.Variants) {
+			v := p.Variants[in.A]
+			return "  ; " + v.Enum + "." + v.Name
+		}
+		return "  ; <no such variant>"
 
 	case OpPrint:
 		return "  ; args"

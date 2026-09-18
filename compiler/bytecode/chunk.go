@@ -126,6 +126,12 @@ type Program struct {
 	Funcs   []*Function
 	Globals []string // module-level var names, in slot order
 
+	// Variants is every enum variant the program constructs or matches,
+	// indexed by OpMakeEnum and OpIsVariant. A runtime enum value points at
+	// its entry, so variant identity is pointer identity — two enums sharing a
+	// variant name stay distinct, which a union's match depends on.
+	Variants []*Variant
+
 	// Main indexes Funcs, or is -1 when the module declares no main.
 	Main int
 
@@ -137,6 +143,18 @@ type Program struct {
 	// written. When true, a non-nil result is printed to stderr and the process
 	// exits 1.
 	MainReturnsError bool
+}
+
+// A Variant is one enum variant as the runtime sees it: enough to build a value,
+// to tell it apart from every other variant, and to render it (R11).
+type Variant struct {
+	Enum  string // the enum's name, for listings only; str() never qualifies
+	Name  string
+	Arity int
+
+	// IsError marks the predeclared error's Msg, whose str() is its message
+	// alone (R11) rather than Msg(message).
+	IsError bool
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }

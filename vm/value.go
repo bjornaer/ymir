@@ -14,6 +14,8 @@ package vm
 import (
 	"strconv"
 	"strings"
+
+	"github.com/bjornaer/ymir/compiler/bytecode"
 )
 
 // Kind tags a runtime value.
@@ -26,6 +28,7 @@ const (
 	KindFloat
 	KindComplex
 	KindString
+	KindEnum
 )
 
 // A Value is any Ymir value at runtime.
@@ -43,7 +46,20 @@ type Value struct {
 	N    int64   // KindInt, and 0/1 for KindBool
 	F    float64 // KindFloat, and the real part of KindComplex
 	G    float64 // the imaginary part of KindComplex
-	Ref  any     // KindString holds a string; heap values arrive in Phase 4
+	Ref  any     // KindString holds a string, KindEnum an *Enum
+}
+
+// An Enum is the payload of a KindEnum value: which variant, and its payload.
+//
+// The variant is a pointer into Program.Variants, so identity is pointer
+// identity and two enums sharing a variant name never compare equal. Error
+// values are enum values (R1); there is nothing else to represent.
+//
+// Immutable once built: nothing in the language mutates an enum in place, so
+// copying a Value that points at one is a copy of the value.
+type Enum struct {
+	Variant *bytecode.Variant
+	Payload []Value
 }
 
 // Constructors. Used by the VM and by tests; a Value is never built field-wise
@@ -54,6 +70,15 @@ func Int(n int64) Value     { return Value{Kind: KindInt, N: n} }
 func Float(f float64) Value { return Value{Kind: KindFloat, F: f} }
 func Str(s string) Value    { return Value{Kind: KindString, Ref: s} }
 
+func MakeEnum(v *bytecode.Variant, payload []Value) Value {
+	return Value{Kind: KindEnum, Ref: &Enum{Variant: v, Payload: payload}}
+}
+
+// AsEnum returns the enum a KindEnum value holds, or nil for any other kind.
+func (v Value) AsEnum() *Enum {
+	e, _ := v.Ref.(*Enum)
+	return e
+}
 func Complex(re, im float64) Value {
 	return Value{Kind: KindComplex, F: re, G: im}
 }
@@ -108,8 +133,28 @@ func (v Value) Display() string {
 	case KindString:
 		s, _ := v.Ref.(string)
 		return s
+	case KindEnum:
+		return v.AsEnum().display()
 	}
 	return "<value>"
+}
+
+// display renders an enum per resolved question R11: the bare variant name,
+// never qualified, with any payload in parentheses, each element by its own
+// str() and joined by ", ". The predeclared error's Msg renders as its message
+// alone, so `main` returning Error("could not start") writes exactly that.
+func (e *Enum) display() string {
+	if e.Variant.IsError && len(e.Payload) == 1 {
+		return e.Payload[0].Display()
+	}
+	if len(e.Payload) == 0 {
+		return e.Variant.Name
+	}
+	parts := make([]string, len(e.Payload))
+	for i, p := range e.Payload {
+		parts[i] = p.Display()
+	}
+	return e.Variant.Name + "(" + strings.Join(parts, ", ") + ")"
 }
 
 // formatFloat renders a float so that a whole number keeps a decimal point.
@@ -142,7 +187,8 @@ func abs(f float64) float64 {
 // Equal implements `==`, which chapter 04 defines on any unrestricted type.
 //
 // Float and complex equality is IEEE, so nan != nan. Deep structural equality
-// for array, map, struct and enum arrives with those types in Phase 4.
+// for array, map and struct arrives with those types in Phase 4; an enum is
+// equal when it is the same variant with equal payloads.
 func Equal(a, b Value) bool {
 	if a.Kind != b.Kind {
 		// Only nil compares across kinds, and the checker has already required
@@ -160,6 +206,17 @@ func Equal(a, b Value) bool {
 		return a.F == b.F && a.G == b.G
 	case KindString:
 		return a.String() == b.String()
+	case KindEnum:
+		x, y := a.AsEnum(), b.AsEnum()
+		if x.Variant != y.Variant {
+			return false
+		}
+		for i := range x.Payload {
+			if !Equal(x.Payload[i], y.Payload[i]) {
+				return false
+			}
+		}
+		return true
 	}
 	return false
 }

@@ -23,11 +23,12 @@ import (
 // legacy failure mode all over again.
 func Compile(file *ast.File, info *check.Info, name, src string) (*Program, *diag.List) {
 	c := &compiler{
-		info:    info,
-		errs:    diag.NewList(name, src),
-		program: &Program{File: name, Main: -1, Init: -1},
-		funcIdx: map[string]int{},
-		globals: map[string]int32{},
+		info:     info,
+		errs:     diag.NewList(name, src),
+		program:  &Program{File: name, Main: -1, Init: -1},
+		funcIdx:  map[string]int{},
+		globals:  map[string]int32{},
+		variants: map[variantKey]int32{},
 	}
 	c.run(file)
 	c.errs.Sort()
@@ -42,12 +43,18 @@ type compiler struct {
 	funcIdx map[string]int   // function name -> index into Program.Funcs
 	globals map[string]int32 // module-level var name -> global slot
 
+	variants map[variantKey]int32 // interned into Program.Variants
+
 	fn     *Function // the function being compiled
 	locals []local   // its locals, innermost last
 	scopes []int     // the number of locals at each open block's start
 	slots  int       // the high-water mark of locals, for Function.Slots
 	obj    map[*check.Object]int32
 	loops  []*loop // open loops, for `break` and `continue`
+
+	// results is the current function's result types, which `try` needs to
+	// return the zero value of every non-error result.
+	results []types.Type
 }
 
 // A local is one slot in the current frame.
@@ -148,6 +155,12 @@ func (c *compiler) function(d *ast.FuncDecl) {
 	c.slots = 0
 	c.obj = map[*check.Object]int32{}
 	c.loops = c.loops[:0]
+	c.results = nil
+	if o := c.info.ObjectOf(d.Name); o != nil {
+		if sig, ok := o.Type.(*types.Func); ok {
+			c.results = sig.Results
+		}
+	}
 
 	// Parameters occupy the first slots, in order.
 	for _, p := range d.Params {
@@ -183,9 +196,15 @@ func (c *compiler) endScope(at token.Position) {
 // declareLocal gives a name the next slot. Shadowing is legal in a nested scope
 // (chapter 03 §Variables), and works because lookup scans from the innermost.
 func (c *compiler) declareLocal(id *ast.Ident) int32 {
+	return c.addLocal(id.Name, c.info.ObjectOf(id))
+}
+
+// addLocal gives the next slot to a name, or to a hidden temporary when name
+// is "" — a match scrutinee, which no source name can reach.
+func (c *compiler) addLocal(name string, o *check.Object) int32 {
 	slot := int32(len(c.locals))
-	l := local{name: id.Name, slot: slot}
-	if o := c.info.ObjectOf(id); o != nil {
+	l := local{name: name, slot: slot}
+	if o != nil {
 		l.obj = o
 		c.obj[o] = slot
 	}

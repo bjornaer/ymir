@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/bjornaer/ymir/compiler/ast"
+	"github.com/bjornaer/ymir/compiler/check"
 	"github.com/bjornaer/ymir/compiler/token"
 	"github.com/bjornaer/ymir/compiler/types"
 )
@@ -51,6 +52,18 @@ func (c *compiler) expr(e ast.Expr) {
 		// (chapter 04 §Calls).
 		c.call(x)
 
+	case *ast.TryExpr:
+		// Single-valued here; the checker has rejected a multi-valued `try`
+		// nested in an expression (chapter 06 §Propagation).
+		c.tryExpr(x)
+
+	case *ast.SelectorExpr:
+		if e := c.qualifiedVariant(x); e != nil {
+			c.makeEnum(e, x.Sel.Name, nil, x.Sel.Pos())
+			return
+		}
+		c.unsupported(e.Pos(), describeExpr(e))
+
 	default:
 		c.unsupported(e.Pos(), describeExpr(e))
 	}
@@ -93,8 +106,13 @@ func (c *compiler) basicLit(x *ast.BasicLit) {
 	}
 }
 
-// ident loads a variable.
+// ident loads a variable, or builds a payload-free variant named without its
+// enum (`Closed`).
 func (c *compiler) ident(x *ast.Ident) {
+	if e := c.enumOf(x, check.EnumVariant); e != nil {
+		c.makeEnum(e, x.Name, nil, x.Pos())
+		return
+	}
 	if slot, ok := c.resolveLocal(x); ok {
 		c.emit(OpGetLocal, slot, x.Pos())
 		return
@@ -259,8 +277,37 @@ func (c *compiler) opFor(op token.Kind, t types.Type) (Op, bool) {
 
 // call compiles a call and reports how many values it leaves on the stack.
 func (c *compiler) call(x *ast.CallExpr) int {
+	if sel, ok := x.Fun.(*ast.SelectorExpr); ok {
+		// `IOError.NotFound(path)`, `error.Msg(s)`.
+		if e := c.qualifiedVariant(sel); e != nil {
+			c.makeEnum(e, sel.Sel.Name, x.Args, sel.Sel.Pos())
+			return 1
+		}
+	}
+
 	if id, ok := x.Fun.(*ast.Ident); ok {
-		switch id.Name {
+		if e := c.enumOf(id, check.EnumVariant); e != nil {
+			c.makeEnum(e, id.Name, x.Args, id.Pos())
+			return 1
+		}
+
+		// Only a name the checker resolved to the builtin is one: a module
+		// function named str shadows it (chapter 03 §Scope).
+		builtin := ""
+		if o := c.info.ObjectOf(id); o != nil && o.Kind == check.Builtin {
+			builtin = id.Name
+		}
+		switch builtin {
+		case "Error":
+			// "Error(s) is sugar for error.Msg(s)" (chapter 06).
+			c.makeEnum(types.ErrorEnum, "Msg", x.Args, id.Pos())
+			return 1
+
+		case "str":
+			c.expr(x.Args[0])
+			c.emit(OpStr, 0, id.Pos())
+			return 1
+
 		case "print":
 			for _, a := range x.Args {
 				c.expr(a)
