@@ -1,0 +1,10 @@
+#@ case expr/operands_must_be_identical_types
+#@ spec 04-expressions.md#operand-typing
+#@ compile-error
+#@ | mismatched types
+
+module operands_must_be_identical_types
+
+func main() {
+    print("count: " + 3)
+}

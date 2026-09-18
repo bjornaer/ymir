@@ -1,0 +1,12 @@
+#@ case decl/var_cannot_be_exported
+#@ spec 03-declarations.md#exports
+#@ compile-error
+#@ | cannot be exported
+
+module var_cannot_be_exported
+
+export var total: int = 0
+
+func main() {
+    print(total)
+}

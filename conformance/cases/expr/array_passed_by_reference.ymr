@@ -1,0 +1,22 @@
+#@ case expr/array_passed_by_reference
+#@ spec 03-declarations.md#parameter-passing
+#@ exit 0
+#@ stdout
+#@ | 99
+
+module array_passed_by_reference
+
+# The callee keeps the reference it was passed; a later store through the
+# caller's binding is visible through it, so no copy was made.
+var kept: array[int] = []
+
+func keep(xs: array[int]) {
+    kept = xs
+}
+
+func main() {
+    xs := [1, 2, 3]
+    keep(xs)
+    xs[0] = 99
+    print(kept[0])
+}

@@ -1,0 +1,12 @@
+#@ case decl/no_top_level_statements
+#@ spec 03-declarations.md#main
+#@ compile-error
+#@ | declaration
+
+module no_top_level_statements
+
+print("top level")
+
+func main() {
+    print("main")
+}

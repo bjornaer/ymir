@@ -1,0 +1,21 @@
+#@ case decl/multiple_return_values
+#@ spec 03-declarations.md#multiple-return-values
+#@ exit 0
+#@ stdout
+#@ | 3
+#@ | 2
+#@ | 3
+
+module multiple_return_values
+
+func divmod(a: int, b: int) -> (int, int) {
+    return a / b, a % b
+}
+
+func main() {
+    q, r := divmod(17, 5)
+    print(q)
+    print(r)
+    q2, _ := divmod(17, 5)
+    print(q2)
+}

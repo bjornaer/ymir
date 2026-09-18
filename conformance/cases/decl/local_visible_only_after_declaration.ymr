@@ -1,0 +1,12 @@
+#@ case decl/local_visible_only_after_declaration
+#@ spec 03-declarations.md#scope
+#@ compile-error
+#@ | undefined
+
+module local_visible_only_after_declaration
+
+func main() {
+    print(later)
+    later := 1
+    print(later)
+}

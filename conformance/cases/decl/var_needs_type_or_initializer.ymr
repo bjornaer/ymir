@@ -1,0 +1,11 @@
+#@ case decl/var_needs_type_or_initializer
+#@ spec 02-types.md#type-inference
+#@ compile-error
+#@ | after the variable name
+
+module var_needs_type_or_initializer
+
+func main() {
+    var x
+    print(1)
+}

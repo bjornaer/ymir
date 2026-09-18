@@ -1,0 +1,19 @@
+#@ case scope/function_parameters_shadow_module
+#@ spec 03-declarations.md#scope
+#@ exit 0
+#@ stdout
+#@ | 5
+#@ | 100
+
+module function_parameters_shadow_module
+
+var n: int = 100
+
+func show(n: int) {
+    print(n)
+}
+
+func main() {
+    show(5)
+    print(n)
+}

@@ -1,0 +1,14 @@
+#@ case decl/parameter_needs_annotation
+#@ spec 03-declarations.md#functions
+#@ compile-error
+#@ | type annotation
+
+module parameter_needs_annotation
+
+func f(a) -> int {
+    return 1
+}
+
+func main() {
+    print(f(1))
+}

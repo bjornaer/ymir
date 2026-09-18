@@ -1,0 +1,11 @@
+#@ case decl/assign_to_undeclared
+#@ spec 03-declarations.md#variables
+#@ compile-error
+#@ | count
+
+module assign_to_undeclared
+
+func main() {
+    count = 1
+    print(1)
+}

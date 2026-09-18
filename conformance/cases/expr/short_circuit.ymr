@@ -1,0 +1,23 @@
+#@ case expr/short_circuit
+#@ spec 04-expressions.md#short-circuit-evaluation
+#@ exit 0
+#@ stdout
+#@ | f
+#@ | done
+
+module short_circuit
+
+func t(name: string) -> bool {
+    print(name)
+    return true
+}
+
+func main() {
+    if false && t("never") {
+        print("no")
+    }
+    if true || t("never") {
+        print("f")
+    }
+    print("done")
+}

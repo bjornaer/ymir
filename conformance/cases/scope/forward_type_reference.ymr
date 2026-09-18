@@ -1,0 +1,23 @@
+#@ case scope/forward_type_reference
+#@ spec 03-declarations.md#scope
+#@ exit 0
+#@ stdout
+#@ | 3
+
+module forward_type_reference
+
+# A struct field may name a type declared later in the file.
+struct Line {
+    start: Point,
+    end: Point,
+}
+
+struct Point {
+    x: int,
+    y: int,
+}
+
+func main() {
+    l := Line{start: Point{x: 1, y: 2}, end: Point{x: 3, y: 4}}
+    print(l.end.x)
+}

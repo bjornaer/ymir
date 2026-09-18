@@ -1,0 +1,15 @@
+#@ case expr/nan_is_not_equal_to_itself
+#@ spec 04-expressions.md#operand-typing
+#@ exit 0
+#@ stdout
+#@ | false
+#@ | true
+
+module nan_is_not_equal_to_itself
+
+func main() {
+    zero := 0.0
+    nan := zero / zero
+    print(nan == nan)
+    print(nan != nan)
+}

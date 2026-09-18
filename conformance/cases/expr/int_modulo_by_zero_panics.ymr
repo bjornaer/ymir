@@ -1,0 +1,16 @@
+#@ case expr/int_modulo_by_zero_panics
+#@ spec 04-expressions.md#operand-typing
+#@ exit nonzero
+#@ stdout
+#@ | before
+
+module int_modulo_by_zero_panics
+
+func rem(a: int, b: int) -> int {
+    return a % b
+}
+
+func main() {
+    print("before")
+    print(rem(1, 0))
+}

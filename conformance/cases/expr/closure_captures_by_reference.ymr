@@ -1,0 +1,22 @@
+#@ case expr/closure_captures_by_reference
+#@ spec 03-declarations.md#functions-as-values-and-closures
+#@ exit 0
+#@ stdout
+#@ | 1
+#@ | 2
+
+module closure_captures_by_reference
+
+func counter() -> func() -> int {
+    count := 0
+    return func() -> int {
+        count = count + 1
+        return count
+    }
+}
+
+func main() {
+    c := counter()
+    print(c())
+    print(c())
+}

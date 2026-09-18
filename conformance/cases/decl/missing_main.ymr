@@ -1,0 +1,10 @@
+#@ case decl/missing_main
+#@ spec 03-declarations.md#program-structure
+#@ compile-error
+#@ | main
+
+module missing_main
+
+func helper() {
+    print("never")
+}

@@ -1,0 +1,12 @@
+#@ case expr/unary_minus_binds_looser_than_exponent
+#@ spec 04-expressions.md#precedence
+#@ exit 0
+#@ stdout
+#@ | -9
+
+module unary_minus_binds_looser_than_exponent
+
+func main() {
+    x := 3
+    print(-x ** 2)
+}

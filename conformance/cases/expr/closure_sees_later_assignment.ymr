@@ -1,0 +1,16 @@
+#@ case expr/closure_sees_later_assignment
+#@ spec 03-declarations.md#functions-as-values-and-closures
+#@ exit 0
+#@ stdout
+#@ | 2
+
+module closure_sees_later_assignment
+
+# Capture is by reference: an assignment after the closure is created is
+# visible through it.
+func main() {
+    x := 1
+    f := func() -> int { return x }
+    x = 2
+    print(f())
+}

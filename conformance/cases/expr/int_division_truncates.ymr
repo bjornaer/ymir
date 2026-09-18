@@ -1,0 +1,19 @@
+#@ case expr/int_division_truncates
+#@ spec 04-expressions.md#operand-typing
+#@ exit 0
+#@ stdout
+#@ | 3
+#@ | -3
+#@ | -1
+#@ | 1
+
+module int_division_truncates
+
+func main() {
+    a := 7
+    b := -7
+    print(a / 2)
+    print(b / 2)
+    print(b % 3)
+    print(a % -3)
+}

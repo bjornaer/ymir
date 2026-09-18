@@ -1,0 +1,11 @@
+#@ case expr/exponent_is_right_associative
+#@ spec 04-expressions.md#precedence
+#@ exit 0
+#@ stdout
+#@ | 512
+
+module exponent_is_right_associative
+
+func main() {
+    print(2 ** 3 ** 2)
+}

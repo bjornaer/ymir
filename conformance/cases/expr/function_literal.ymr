@@ -1,0 +1,12 @@
+#@ case expr/function_literal
+#@ spec 04-expressions.md#function-literals
+#@ exit 0
+#@ stdout
+#@ | 5
+
+module function_literal
+
+func main() {
+    add := func(a: int, b: int) -> int { return a + b }
+    print(add(2, 3))
+}

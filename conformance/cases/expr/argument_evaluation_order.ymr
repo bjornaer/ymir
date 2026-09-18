@@ -1,0 +1,23 @@
+#@ case expr/argument_evaluation_order
+#@ spec 04-expressions.md#evaluation-order
+#@ exit 0
+#@ stdout
+#@ | 1
+#@ | 2
+#@ | 3
+#@ | 6
+
+module argument_evaluation_order
+
+func v(n: int) -> int {
+    print(n)
+    return n
+}
+
+func sum3(a: int, b: int, c: int) -> int {
+    return a + b + c
+}
+
+func main() {
+    print(sum3(v(1), v(2), v(3)))
+}

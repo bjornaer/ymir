@@ -1,0 +1,12 @@
+#@ case decl/main_returns_nil
+#@ spec 03-declarations.md#main
+#@ exit 0
+#@ stdout
+#@ | ok
+
+module main_returns_nil
+
+func main() -> ?error {
+    print("ok")
+    return nil
+}

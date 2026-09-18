@@ -1,0 +1,26 @@
+#@ case expr/struct_passed_by_value
+#@ spec 03-declarations.md#parameter-passing
+#@ exit 0
+#@ stdout
+#@ | 2
+#@ | 0
+
+module struct_passed_by_value
+
+struct Point {
+    x: int,
+    y: int,
+}
+
+func zeroed(p: Point) -> Point {
+    q := p
+    q.x = 0
+    return q
+}
+
+func main() {
+    p := Point{x: 2, y: 3}
+    z := zeroed(p)
+    print(p.x)
+    print(z.x)
+}

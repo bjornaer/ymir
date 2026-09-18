@@ -1,0 +1,17 @@
+#@ case expr/precedence_and_associativity
+#@ spec 04-expressions.md#precedence
+#@ exit 0
+#@ stdout
+#@ | 7
+#@ | 3
+#@ | true
+#@ | true
+
+module precedence_and_associativity
+
+func main() {
+    print(1 + 2 * 3)
+    print(10 - 4 - 3)
+    print(2 < 3 == true)
+    print(true || false && false)
+}

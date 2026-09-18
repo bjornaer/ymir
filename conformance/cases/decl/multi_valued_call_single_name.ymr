@@ -1,0 +1,15 @@
+#@ case decl/multi_valued_call_single_name
+#@ spec 03-declarations.md#multiple-return-values
+#@ compile-error
+#@ | multi-valued call
+
+module multi_valued_call_single_name
+
+func divmod(a: int, b: int) -> (int, int) {
+    return a / b, a % b
+}
+
+func main() {
+    q := divmod(17, 5)
+    print(1)
+}

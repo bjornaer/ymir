@@ -1,0 +1,22 @@
+#@ case expr/mut_parameter
+#@ spec 03-declarations.md#parameter-passing
+#@ exit 0
+#@ stdout
+#@ | 6
+
+module mut_parameter
+
+struct Point {
+    x: int,
+    y: int,
+}
+
+func scale(p: mut Point, k: int) {
+    p.x = p.x * k
+}
+
+func main() {
+    p := Point{x: 2, y: 3}
+    scale(p, 3)
+    print(p.x)
+}

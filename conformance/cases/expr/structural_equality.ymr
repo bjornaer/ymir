@@ -1,0 +1,22 @@
+#@ case expr/structural_equality
+#@ spec 04-expressions.md#operand-typing
+#@ exit 0
+#@ stdout
+#@ | true
+#@ | false
+#@ | true
+#@ | false
+
+module structural_equality
+
+struct Point {
+    x: int,
+    y: int,
+}
+
+func main() {
+    print([1, 2] == [1, 2])
+    print([1, 2] == [2, 1])
+    print(Point{x: 1, y: 2} == Point{x: 1, y: 2})
+    print(Point{x: 1, y: 2} == Point{x: 1, y: 3})
+}

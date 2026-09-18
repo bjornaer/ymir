@@ -1,0 +1,16 @@
+#@ case decl/const_initializer_not_constant
+#@ spec 03-declarations.md#constants
+#@ compile-error
+#@ | constant expression
+
+module const_initializer_not_constant
+
+func f() -> int {
+    return 1
+}
+
+const X: int = f()
+
+func main() {
+    print(X)
+}

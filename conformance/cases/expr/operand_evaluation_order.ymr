@@ -1,0 +1,18 @@
+#@ case expr/operand_evaluation_order
+#@ spec 04-expressions.md#evaluation-order
+#@ exit 0
+#@ stdout
+#@ | a
+#@ | b
+#@ | 3
+
+module operand_evaluation_order
+
+func v(name: string, n: int) -> int {
+    print(name)
+    return n
+}
+
+func main() {
+    print(v("a", 1) + v("b", 2))
+}

@@ -1,0 +1,12 @@
+#@ case expr/string_index_is_a_byte
+#@ spec 04-expressions.md#indexing-and-selection
+#@ exit 0
+#@ stdout
+#@ | 98
+
+module string_index_is_a_byte
+
+func main() {
+    s := "abc"
+    print(s[1])
+}
