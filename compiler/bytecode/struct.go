@@ -127,10 +127,7 @@ func (c *compiler) place(e ast.Expr) {
 			return
 		}
 	case *ast.IndexExpr:
-		if c.indexable(x) {
-			c.place(x.X)
-			c.expr(x.Index)
-			c.emit(OpIndex, 0, x.Rbrack)
+		if c.indexPlace(x) {
 			return
 		}
 	}
@@ -223,9 +220,9 @@ func (c *compiler) args(fn int, args []ast.Expr) {
 
 // checkMutParams reports a `mut` parameter the VM cannot yet honour.
 //
-// A mut struct is a reference by sharing its object. A mut array shares its
-// storage, which covers element writes and append; rebinding it is refused
-// where it is written (assignIdent). A mut int or enum would need a reference
+// A mut struct is a reference by sharing its object. A mut array or map shares
+// its storage, which covers element writes, append and delete; rebinding it is
+// refused where it is written (assign). A mut int or enum would need a reference
 // to the caller's *binding*, which does not exist yet; compiling it as a copy
 // would silently drop the caller's update.
 func (c *compiler) checkMutParams(d *ast.FuncDecl) {
@@ -241,45 +238,57 @@ func (c *compiler) checkMutParams(d *ast.FuncDecl) {
 		if o == nil {
 			continue
 		}
-		if _, isArr := o.Type.(*types.Array); !isArr && structOf(o.Type) == nil {
-			c.unsupported(p.Name.Pos(), "a `mut` parameter that is not a struct or an array")
+		if !isStorage(o.Type) && structOf(o.Type) == nil {
+			c.unsupported(p.Name.Pos(), "a `mut` parameter that is not a struct, array or map")
 		}
 	}
 }
 
-// mentionsStruct reports whether rendering a value of type t could reach a
-// struct. str() of a struct is not specified (R11 covers enums only), so the
-// compiler refuses rather than inventing an output format.
-func mentionsStruct(t types.Type, seen map[*types.Named]bool) bool {
-	n, ok := types.Underlying(t).(*types.Named)
-	if !ok {
-		return false
-	}
-	if n.Kind == types.Struct {
+// unrenderable reports whether rendering a value of type t could reach a
+// struct, array or map. str() and print of those are not specified (R11 covers
+// enums only; open question Q16), so the compiler refuses rather than
+// inventing an output format.
+func unrenderable(t types.Type, seen map[*types.Named]bool) bool {
+	switch x := types.Underlying(t).(type) {
+	case *types.Array, *types.Map:
 		return true
-	}
-	if seen[n] {
-		return false
-	}
-	seen[n] = true
-	for _, v := range n.Variants {
-		for _, p := range v.Payload {
-			if mentionsStruct(p, seen) {
-				return true
+	case *types.Named:
+		if x.Kind == types.Struct {
+			return true
+		}
+		if seen[x] {
+			return false
+		}
+		seen[x] = true
+		for _, v := range x.Variants {
+			for _, p := range v.Payload {
+				if unrenderable(p, seen) {
+					return true
+				}
 			}
 		}
 	}
 	return false
 }
 
-func (c *compiler) refuseStructRendering(args []ast.Expr) bool {
+func (c *compiler) refuseUnrenderable(args []ast.Expr) bool {
 	for _, a := range args {
-		if mentionsStruct(c.typeOf(a), map[*types.Named]bool{}) {
+		if t := c.typeOf(a); unrenderable(t, map[*types.Named]bool{}) {
 			c.errs.AddHint(a.Pos(),
-				"rendering a struct is not specified",
-				"R11 defines str() for enums only; see PLAN.md open questions")
+				"rendering a "+t.String()+" is not specified",
+				"R11 defines str() for enums only; open question Q16 in PLAN.md")
 			return true
 		}
+	}
+	return false
+}
+
+// isStorage reports whether t is an array or a map: a reference to shared
+// storage (chapter 02 §array[T], §map[K, V]).
+func isStorage(t types.Type) bool {
+	switch t.(type) {
+	case *types.Array, *types.Map:
+		return true
 	}
 	return false
 }

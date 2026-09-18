@@ -27,28 +27,69 @@ func (c *compiler) arrayLit(x *ast.ArrayLit) {
 	c.emit(OpMakeArray, int32(len(x.Elements)), x.Pos())
 }
 
-// indexable reports whether an indexing expression is one this compiler
-// handles: an array. Strings and maps are indexed too, by other rules.
-func (c *compiler) indexable(x *ast.IndexExpr) bool {
-	_, ok := types.Underlying(c.typeOf(x.X)).(*types.Array)
-	return ok
-}
-
-// index compiles `xs[i]` in value position.
-func (c *compiler) index(x *ast.IndexExpr) {
-	if !c.indexable(x) {
-		c.unsupported(x.Pos(), "indexing a "+c.typeOf(x.X).String())
-		return
+// container returns what an indexing expression indexes: an array, a map, or
+// a string (chapter 04 §Indexing and selection). Anything else is nil.
+func (c *compiler) container(x *ast.IndexExpr) types.Type {
+	switch t := types.Underlying(c.typeOf(x.X)).(type) {
+	case *types.Array, *types.Map:
+		return t
+	case *types.Basic:
+		if t.Kind == types.KindString {
+			return t
+		}
 	}
-	c.place(x.X)
-	c.expr(x.Index)
-	c.emit(OpIndex, 0, x.Rbrack)
-	c.copyIfStruct(c.typeOf(x), x.Rbrack)
+	return nil
 }
 
-// assignIndex compiles `xs[i] = e`.
+// indexPlace loads an element without copying it: the base of a field write,
+// or a `mut` argument. A string's byte is never a place.
+func (c *compiler) indexPlace(x *ast.IndexExpr) bool {
+	switch c.container(x).(type) {
+	case *types.Array:
+		c.place(x.X)
+		c.expr(x.Index)
+		c.emit(OpIndex, 0, x.Rbrack)
+		return true
+	case *types.Map:
+		c.place(x.X)
+		c.expr(x.Index)
+		c.emit(OpMapGet, 0, x.Rbrack)
+		return true
+	}
+	return false
+}
+
+// index compiles `xs[i]`, `m[k]`, and `s[i]` in value position.
+//
+// A string index yields the byte as an int (chapter 02 §string); a single-value
+// map index panics on an absent key (chapter 02 §map[K, V]).
+func (c *compiler) index(x *ast.IndexExpr) {
+	switch c.container(x).(type) {
+	case nil:
+		c.unsupported(x.Pos(), "indexing a "+c.typeOf(x.X).String())
+	case *types.Basic:
+		c.expr(x.X)
+		c.expr(x.Index)
+		c.emit(OpIndex, 0, x.Rbrack)
+	default:
+		c.indexPlace(x)
+		c.copyIfStruct(c.typeOf(x), x.Rbrack)
+	}
+}
+
+// assignIndex compiles `xs[i] = e` and `m[k] = e`.
 func (c *compiler) assignIndex(lhs *ast.IndexExpr, rhs ast.Expr, at token.Position) {
-	if !c.indexable(lhs) {
+	switch c.container(lhs).(type) {
+	case *types.Map:
+		// The VM overwrites a struct already stored under the key, so the
+		// element keeps its identity as an array element does.
+		c.place(lhs.X)
+		c.expr(lhs.Index)
+		c.expr(rhs)
+		c.emit(OpMapSet, 0, at)
+		return
+	case *types.Array:
+	default:
 		c.unsupported(lhs.Pos(), "assigning to an element of a "+c.typeOf(lhs.X).String())
 		return
 	}
@@ -64,15 +105,19 @@ func (c *compiler) assignIndex(lhs *ast.IndexExpr, rhs ast.Expr, at token.Positi
 	c.emit(OpSetIndex, 0, at)
 }
 
-// arrayBuiltin compiles len, append, copy and range, reporting false for any
-// other name.
+// arrayBuiltin compiles len, append, copy, range, delete and chars, reporting
+// false for any other name.
 func (c *compiler) arrayBuiltin(name string, x *ast.CallExpr) (results int, ok bool) {
 	switch name {
 	case "len":
 		t := types.Underlying(c.typeOf(x.Args[0]))
-		if _, isArr := t.(*types.Array); !isArr && !types.Identical(t, types.String) {
-			c.unsupported(x.Pos(), "len of a "+t.String())
-			return 1, true
+		switch t.(type) {
+		case *types.Array, *types.Map:
+		default:
+			if !types.Identical(t, types.String) {
+				c.unsupported(x.Pos(), "len of a "+t.String())
+				return 1, true
+			}
 		}
 		c.place(x.Args[0])
 		c.emit(OpLen, 0, x.Fun.Pos())
@@ -88,7 +133,7 @@ func (c *compiler) arrayBuiltin(name string, x *ast.CallExpr) (results int, ok b
 
 	case "copy":
 		switch t := types.Underlying(c.typeOf(x.Args[0])).(type) {
-		case *types.Array:
+		case *types.Array, *types.Map:
 		case *types.Named:
 			if t.Kind != types.Struct {
 				// An enum is immutable, so a copy is the value itself.
@@ -106,6 +151,17 @@ func (c *compiler) arrayBuiltin(name string, x *ast.CallExpr) (results int, ok b
 		c.emit(OpClone, 0, x.Fun.Pos())
 		return 1, true
 
+	case "delete":
+		c.place(x.Args[0])
+		c.expr(x.Args[1])
+		c.emit(OpMapDelete, 0, x.Fun.Pos())
+		return 0, true
+
+	case "chars":
+		c.expr(x.Args[0])
+		c.emit(OpChars, 0, x.Fun.Pos())
+		return 1, true
+
 	case "range":
 		for _, a := range x.Args {
 			c.expr(a)
@@ -116,44 +172,69 @@ func (c *compiler) arrayBuiltin(name string, x *ast.CallExpr) (results int, ok b
 	return 0, false
 }
 
-// rangeStmt compiles `for x in xs` over an array:
+// rangeStmt compiles the range form of `for` (chapter 05 §for):
 //
-//	<xs>          hidden local a
+//	for x in xs          over array[T]
+//	for k, v in m        over map[K, V]
+//
+// Each is lowered to a loop over one or more hidden arrays of equal length, the
+// i-th name bound to the i-th array's element:
+//
+//	<sources>     hidden locals s0, s1...
 //	Const 0       hidden local i
-//	top:  i < len(a), else -> end
-//	      x := a[i]  (copied if a struct), <body>
+//	top:  i < len(s0), else -> end
+//	      name_j := s_j[i]  (copied if a struct), <body>
 //	next: i = i + 1; Jump top
 //	end:
 //
-// `range(...)` is an array like any other, so it needs no case of its own.
+// A map yields its keys and its values as two arrays taken when the loop
+// starts (OpMapEntries). `range(...)` is an array like any other.
 func (c *compiler) rangeStmt(x *ast.RangeStmt) {
-	if _, ok := types.Underlying(c.typeOf(x.X)).(*types.Array); !ok || len(x.Names) != 1 {
+	over := types.Underlying(c.typeOf(x.X))
+	sources := 0
+	switch over.(type) {
+	case *types.Array:
+		sources = 1
+	case *types.Map:
+		sources = 2
+	}
+	if sources == 0 || len(x.Names) != sources {
+		// Two names over enumerate(...) need tuples (M6); a string and one
+		// name over a map are unpinned (Q20).
 		c.unsupported(x.Pos(), "this form of `for`-in")
 		return
 	}
 
 	c.beginScope()
 	c.expr(x.X)
-	arr := c.addLocal("", nil)
+	if sources == 2 {
+		c.emit(OpMapEntries, 0, x.Keyword)
+	}
+	src := make([]int32, sources)
+	for j := range src {
+		src[j] = c.addLocal("", nil)
+	}
 	c.constant(Const{Kind: ConstInt}, x.Keyword)
 	i := c.addLocal("", nil)
 
 	top := c.fn.Chunk.Len()
 	c.emit(OpGetLocal, i, x.Keyword)
-	c.emit(OpGetLocal, arr, x.Keyword)
+	c.emit(OpGetLocal, src[0], x.Keyword)
 	c.emit(OpLen, 0, x.Keyword)
 	c.emit(OpLtInt, 0, x.Keyword)
 	toEnd := c.emit(OpJumpIfFalse, -1, x.Keyword)
 
 	c.loops = append(c.loops, &loop{start: top, locals: len(c.locals)})
 	c.beginScope()
-	c.emit(OpGetLocal, arr, x.Keyword)
-	c.emit(OpGetLocal, i, x.Keyword)
-	c.emit(OpIndex, 0, x.Keyword)
-	if o := c.info.ObjectOf(x.Names[0]); o != nil {
-		c.copyIfStruct(o.Type, x.Keyword)
+	for j, name := range x.Names {
+		c.emit(OpGetLocal, src[j], x.Keyword)
+		c.emit(OpGetLocal, i, x.Keyword)
+		c.emit(OpIndex, 0, x.Keyword)
+		if o := c.info.ObjectOf(name); o != nil {
+			c.copyIfStruct(o.Type, x.Keyword)
+		}
+		c.declareLocal(name)
 	}
-	c.declareLocal(x.Names[0])
 	c.block(x.Body)
 	c.endScope(x.Body.Rbrace)
 	l := c.loops[len(c.loops)-1]
@@ -175,4 +256,44 @@ func (c *compiler) rangeStmt(x *ast.RangeStmt) {
 		c.fn.Chunk.Patch(pc, end)
 	}
 	c.endScope(x.Body.Rbrace)
+}
+
+// mapLit compiles `{k: v, ...}`, including the empty `{}` whose type comes
+// from the annotation it is assigned to.
+func (c *compiler) mapLit(x *ast.MapLit) {
+	if _, ok := c.typeOf(x).(*types.Map); !ok {
+		c.errs.Addf(x.Pos(), "internal: a map literal the checker did not type as a map")
+		return
+	}
+	for _, e := range x.Entries {
+		c.expr(e.Key)
+		c.expr(e.Value)
+	}
+	c.emit(OpMakeMap, int32(len(x.Entries)), x.Pos())
+}
+
+// mapLookup compiles the two-value form `v, ok := m[k]`, reporting false when
+// the expression is not a map index. An absent key yields the zero value of V
+// (chapter 04 §Indexing and selection: "ok is false if absent").
+func (c *compiler) mapLookup(e ast.Expr) bool {
+	x, ok := e.(*ast.IndexExpr)
+	if !ok {
+		return false
+	}
+	m, ok := c.container(x).(*types.Map)
+	if !ok {
+		return false
+	}
+	if !types.HasZeroValue(m.Value) {
+		c.errs.AddHint(x.Pos(),
+			"the two-value form on a map of "+m.Value.String()+" is not specified",
+			m.Value.String()+" has no zero value to yield for an absent key; open question Q22 in PLAN.md")
+		return true
+	}
+	c.place(x.X)
+	c.expr(x.Index)
+	c.zero(m.Value, x.Rbrack)
+	c.emit(OpMapLookup, 0, x.Rbrack)
+	c.copyIfStruct(m.Value, x.Rbrack)
+	return true
 }

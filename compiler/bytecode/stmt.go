@@ -3,7 +3,6 @@ package bytecode
 import (
 	"github.com/bjornaer/ymir/compiler/ast"
 	"github.com/bjornaer/ymir/compiler/token"
-	"github.com/bjornaer/ymir/compiler/types"
 )
 
 // Statements.
@@ -131,8 +130,12 @@ func (c *compiler) assign(x *ast.AssignStmt) {
 		// Same as a var: the values are on the stack and become the slots.
 		// Either one value per name, or one multi-valued call or `try`
 		// destructured across them; the checker has matched the counts.
-		for i := range x.Rhs {
-			c.values(x.Rhs[i])
+		if len(x.Lhs) == 2 && len(x.Rhs) == 1 && c.mapLookup(x.Rhs[0]) {
+			// `v, ok := m[k]`, the two-value form.
+		} else {
+			for i := range x.Rhs {
+				c.values(x.Rhs[i])
+			}
 		}
 		for _, l := range x.Lhs {
 			id, ok := l.(*ast.Ident)
@@ -168,11 +171,11 @@ func (c *compiler) assign(x *ast.AssignStmt) {
 		return
 	}
 	if o := c.info.ObjectOf(id); o != nil && o.Borrowed {
-		if _, isArr := o.Type.(*types.Array); isArr {
-			// The caller's storage is shared, so element writes and append
-			// reach it; rebinding the caller's variable needs a reference to
-			// the binding itself, which does not exist yet.
-			c.unsupported(x.TokPos, "reassigning a `mut` array parameter")
+		if isStorage(o.Type) {
+			// The caller's storage is shared, so element writes, append and
+			// delete reach it; rebinding the caller's variable needs a
+			// reference to the binding itself, which does not exist yet.
+			c.unsupported(x.TokPos, "reassigning a `mut` "+o.Type.String()+" parameter")
 			return
 		}
 	}

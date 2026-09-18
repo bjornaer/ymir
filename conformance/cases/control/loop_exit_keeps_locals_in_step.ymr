@@ -1,0 +1,42 @@
+#@ case control/loop_exit_keeps_locals_in_step
+#@ spec 05-statements.md#break-and-continue
+#@ exit 0
+#@ stdout
+#@ | 3 4
+#@ | 80
+
+module loop_exit_keeps_locals_in_step
+
+# A break or continue leaves the loop body in the middle of a block, and the
+# bindings declared there must go with it. Until 2026-09-18 they did not: each
+# `dead` stayed on the VM's stack, and `b` and `c` read stale values (this
+# printed "2 0").
+func main() {
+    a := 1
+    while true {
+        dead := 2
+        break
+    }
+    b := 3
+    i := 0
+    while i < 2 {
+        i = i + 1
+        dead := 5
+        continue
+    }
+    c := 4
+    print(b, c)
+
+    total := 0
+    for v in range(0, 10) {
+        if v == 2 {
+            continue
+        }
+        w := v * 10
+        if v == 5 {
+            break
+        }
+        total = total + w
+    }
+    print(total + a - 1)
+}

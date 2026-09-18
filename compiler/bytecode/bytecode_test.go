@@ -27,7 +27,7 @@ func TestOperandClassification(t *testing.T) {
 		OpConst, OpGetLocal, OpSetLocal, OpGetGlobal, OpSetGlobal,
 		OpJump, OpJumpIfFalse, OpJumpIfTrue, OpCall, OpPrint,
 		OpMakeEnum, OpIsVariant, OpPayload, OpTryNil, OpRotate,
-		OpMakeStruct, OpGetField, OpSetField, OpMakeArray, OpRange,
+		OpMakeStruct, OpGetField, OpSetField, OpMakeArray, OpRange, OpMakeMap,
 	}
 	want := map[Op]bool{}
 	for _, op := range withOperand {

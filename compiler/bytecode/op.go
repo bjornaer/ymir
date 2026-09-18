@@ -165,6 +165,26 @@ const (
 	OpRange
 	OpClone
 
+	// --- maps. Reference semantics, like arrays (chapter 02 §map[K, V]).
+	//
+	// OpMakeMap pops A key/value pairs, first deepest, and pushes a new map.
+	// OpMapGet pops a key and a map and pushes the value, panicking when the
+	// key is absent. OpMapLookup is the two-value form: it pops a zero value,
+	// a key and a map, and pushes the value (or the zero) and whether it was
+	// present. OpMapSet pops a value, a key and a map. OpMapDelete pops a key
+	// and a map. OpMapEntries pops a map and pushes two arrays, its keys and
+	// its values, in one order — which is how `for k, v in m` iterates.
+	OpMakeMap
+	OpMapGet
+	OpMapLookup
+	OpMapSet
+	OpMapDelete
+	OpMapEntries
+
+	// OpChars pops a string and pushes chars(s), an array of its Unicode
+	// scalar values as ints (chapter 02 §string).
+	OpChars
+
 	// OpHalt ends execution. Emitted at the end of the entry sequence.
 	OpHalt
 )
@@ -236,6 +256,13 @@ var opNames = [...]string{
 	OpAppend:      "Append",
 	OpRange:       "Range",
 	OpClone:       "Clone",
+	OpMakeMap:     "MakeMap",
+	OpMapGet:      "MapGet",
+	OpMapLookup:   "MapLookup",
+	OpMapSet:      "MapSet",
+	OpMapDelete:   "MapDelete",
+	OpMapEntries:  "MapEntries",
+	OpChars:       "Chars",
 	OpHalt:        "Halt",
 }
 
@@ -253,7 +280,7 @@ func (o Op) HasOperand() bool {
 	case OpConst, OpGetLocal, OpSetLocal, OpGetGlobal, OpSetGlobal,
 		OpJump, OpJumpIfFalse, OpJumpIfTrue, OpCall, OpPrint,
 		OpMakeEnum, OpIsVariant, OpPayload, OpTryNil, OpRotate,
-		OpMakeStruct, OpGetField, OpSetField, OpMakeArray, OpRange:
+		OpMakeStruct, OpGetField, OpSetField, OpMakeArray, OpRange, OpMakeMap:
 		return true
 	}
 	return false

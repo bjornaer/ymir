@@ -48,6 +48,9 @@ func (c *compiler) expr(e ast.Expr) {
 	case *ast.ArrayLit:
 		c.arrayLit(x)
 
+	case *ast.MapLit:
+		c.mapLit(x)
+
 	case *ast.IndexExpr:
 		c.index(x)
 
@@ -317,7 +320,7 @@ func (c *compiler) call(x *ast.CallExpr) int {
 			return 1
 
 		case "str":
-			if c.refuseStructRendering(x.Args) {
+			if c.refuseUnrenderable(x.Args) {
 				return 1
 			}
 			c.expr(x.Args[0])
@@ -325,7 +328,7 @@ func (c *compiler) call(x *ast.CallExpr) int {
 			return 1
 
 		case "print":
-			if c.refuseStructRendering(x.Args) {
+			if c.refuseUnrenderable(x.Args) {
 				return 0
 			}
 			for _, a := range x.Args {

@@ -9,7 +9,7 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-09-18
-- **Current phase:** Phase 4 — full classical language, **in progress** (M0–M3 done; M5 mostly done).
+- **Current phase:** Phase 4 — full classical language, **in progress** (M0–M4 done; M5 mostly done).
 - **Blocking:** nothing. R1–R10 are resolved. Q6 blocks Phase 5; Q14 blocks the
   `quantum/` cases and Phase 7.
 
@@ -316,7 +316,7 @@ so CI ratchets and a green case cannot silently go red.
 - [x] **M2** — structs and methods → `expr/method_call` (2026-09-18)
 - [x] **M3** — arrays, indexing with bounds panics, `for`-in → `control/for_in_runtime_array`,
       `expr/array_bounds_panic`, `types/nullable_narrowing` (2026-09-18)
-- [ ] **M4** — maps, including the two-value form → `expr/map_two_value_form`
+- [x] **M4** — maps, including the two-value form → `expr/map_two_value_form` (2026-09-18)
 - [~] **M5** — `match` at runtime → `match/wildcard_satisfies_exhaustiveness`,
       `control/terminating_statements` *(both green since M1, which implemented every
       pattern chapter 05 §Patterns has: `nil`, `_`, bare, payload-binding, and qualified
@@ -434,11 +434,13 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | Q12 | Are `as` and `default` reserved words or contextual identifiers? | Phase 6 | open, found in Phase 1 |
 | Q14 | Where do the built-in quantum gates live? Not universe scope | Phase 7 | open, found in Phase 2 |
 | Q15 | Order of module-level `var` initializers | — | open, found in Phase 3 |
-| Q16 | What does `str()` / `print` of a struct produce? | M7 | open, found in Phase 4 M2; the compiler refuses it |
+| Q16 | What does `str()` / `print` of a struct, array or map produce? | M7 | open, found in Phase 4 M2 (arrays and maps added in M4); the compiler refuses all three |
 | Q17 | In what order are a struct literal's field values evaluated? | — | open, found in Phase 4 M2; implemented as source order |
 | Q18 | What does `range(a, b, 0)` do? | — | open, found in Phase 4 M3; implemented as a panic |
 | Q19 | Is `range(n)` (one argument) legal? | — | open, found in Phase 4 M3; the checker accepts it, chapter 05 shows only 2 and 3 args; implemented as `range(0, n)` |
 | Q20 | Is `copy()` of a nested array deep? Element type of `for c in s` over a string? One-name `for` over a map? | — | open, found in Phase 4 M3; copy is one level (struct elements copied, inner arrays shared); the other two report "not implemented" |
+| Q21 | What does mutating a map during `for k, v in m` do? | — | open, found in Phase 4 M4; implemented as iterating a snapshot taken when the loop starts |
+| Q22 | What does `v` hold in `v, ok := m[k]` when `k` is absent and `V` has no zero value (an enum)? | — | open, found in Phase 4 M4; the compiler refuses it |
 | R11 | What does `str()` of an enum produce? | — | **resolved: bare variant name** |
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
@@ -1299,3 +1301,47 @@ error value is one.
   `ymir run`; whether a non-`mut` parameter is assignable; ch07 vs ch02 on `chan`'s zero
   value; `for x in s` over a string; "no `break` out of a `match`"; no way to assert
   stderr of a run case.
+
+### 2026-09-18 — Phase 4 M4: maps, string bytes, and the M3 regression case
+
+- **Maps run, with reference semantics** (chapter 02 §map[K, V]):
+  - literals, including an empty `{}` typed by its annotation;
+  - `m[k]`, which panics on an absent key (`key z not in map`, exit 2);
+  - the two-value `v, ok := m[k]`, which yields `V`'s zero value when the key is absent;
+  - `m[k] = v`, `delete`, `len`, and `copy()` (new storage);
+  - deep structural `==`, per chapter 04;
+  - an empty zero value, which turned `types/primitive_zero_values` green.
+- **Keys compare by value, as `==` does.** A struct key (primitives only, per the
+  checker) is encoded field by field, so two equal structs find one entry. `-0.0` and
+  `0.0` are one key. `ponytail:` a NaN inside a struct key compares equal to another
+  NaN; a primitive NaN key behaves as IEEE says.
+- **Struct values in maps follow the M2 model.** Reading one copies it,
+  `m[k].x = 1` writes through, and storing over an existing struct overwrites it in
+  place.
+- **`for k, v in m`.** The spec says iteration order is unspecified and implementations
+  SHOULD randomize it. The loop walks a snapshot of the entries built by ranging over a
+  Go map, which is randomized per range, so the SHOULD is met for free and no program
+  can come to depend on an order. Deleting during the loop is therefore safe. What
+  mutation during iteration *means* is unpinned: filed as Q21.
+- **`mut` map parameters are allowed** on the same terms as arrays in M3: `delete` and
+  element writes reach the caller through shared storage (the checker requires `mut`
+  to `delete` from a parameter), and rebinding the parameter reports "not
+  implemented".
+- **Strings are bytes** (chapter 02 §string): `s[i]` is the byte as an `int`, with
+  the same out-of-range panic as arrays, and `chars(s)` is `array[int]` of Unicode
+  scalar values. Both were pinned by existing cases.
+- **Rendering arrays and maps is refused, like structs (Q16 widened).** Before this,
+  `print([1, 2])` compiled and printed `<value>`, which was silently invented output.
+- **New conformance case `control/loop_exit_keeps_locals_in_step`** pins the M3
+  `break`/`continue` stack fix. Checked against the pre-fix binary, where it prints
+  `2 0`.
+- **Filed:** Q21 (mutating a map while ranging over it), Q22 (the two-value form's `v`
+  when `V` has no zero value, e.g. an enum; refused for now).
+- Suite: **207 passed, 23 failed, 3 skipped** (from 197 / 32 / 3, with one case added).
+  Turned green and removed from `expected_failures.txt`:
+  - `control/for_over_map`, `expr/field_and_index_assignment`, `expr/map_two_value_form`;
+  - `expr/string_index_is_a_byte`, `types/string_is_bytes`;
+  - `types/map_absent_key_panics`, `types/map_key_struct_of_primitives`,
+    `types/map_reference_semantics`, `types/primitive_zero_values`.
+- Still failing and *not* M5's: `match/payload_binding` and
+  `match/pattern_discards_position` fail only on `int(float)`, which is M7.

@@ -223,6 +223,9 @@ func (c *compiler) zero(t types.Type, pos token.Position) {
 	case *types.Array:
 		c.emit(OpMakeArray, 0, pos) // empty; a fresh one each time
 		return
+	case *types.Map:
+		c.emit(OpMakeMap, 0, pos)
+		return
 	case *types.Basic:
 		switch x.Kind {
 		case types.KindInt:

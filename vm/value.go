@@ -31,6 +31,7 @@ const (
 	KindEnum
 	KindStruct
 	KindArray
+	KindMap
 )
 
 // A Value is any Ymir value at runtime.
@@ -49,7 +50,7 @@ type Value struct {
 	F    float64 // KindFloat, and the real part of KindComplex
 	G    float64 // the imaginary part of KindComplex
 	Ref  any     // KindString holds a string, KindEnum an *Enum, KindStruct a *Struct,
-	// KindArray an *Array
+	// KindArray an *Array, KindMap a *Map
 }
 
 // An Array is the storage a KindArray value points at. Arrays have reference
@@ -133,10 +134,17 @@ func (v Value) AsArray() *Array {
 	return a
 }
 
-// Clone is copy(): an array gets new storage, and a struct is copied. Elements
+// Clone is copy(): an array or map gets new storage, and a struct is copied. Elements
 // are copied as values are — a struct element deeply, anything else shared —
 // so a struct is never owned by two arrays' storage.
 func (v Value) Clone() Value {
+	if m := v.AsMap(); m != nil {
+		n := NewMap()
+		for h, e := range m.entries {
+			n.entries[h] = mapEntry{key: e.key.Copy(), val: e.val.Copy()}
+		}
+		return MakeMap(n)
+	}
 	a := v.AsArray()
 	if a == nil {
 		return v.Copy()
@@ -146,6 +154,109 @@ func (v Value) Clone() Value {
 		elems[i] = e.Copy()
 	}
 	return MakeArray(elems)
+}
+
+// A Map is the storage a KindMap value points at. Reference semantics, like
+// Array (chapter 02 §map[K, V]).
+//
+// Entries are keyed by keyOf, not by the Value: a struct key is a pointer, and
+// two equal structs must find the same entry.
+type Map struct {
+	entries map[any]mapEntry
+}
+
+type mapEntry struct{ key, val Value }
+
+func NewMap() *Map { return &Map{entries: map[any]mapEntry{}} }
+
+func (m *Map) Len() int { return len(m.entries) }
+
+func (m *Map) Get(k Value) (Value, bool) {
+	e, ok := m.entries[keyOf(k)]
+	return e.val, ok
+}
+
+// Set stores v under k. A struct already stored there is overwritten in place,
+// so a map element keeps its identity the way an array element does.
+func (m *Map) Set(k, v Value) {
+	h := keyOf(k)
+	if old, ok := m.entries[h]; ok {
+		if dst, src := old.val.AsStruct(), v.AsStruct(); dst != nil && src != nil {
+			copy(dst.Fields, src.Fields)
+			return
+		}
+	}
+	m.entries[h] = mapEntry{key: k, val: v}
+}
+
+func (m *Map) Delete(k Value) { delete(m.entries, keyOf(k)) }
+
+// Entries returns the keys and the values, in one order.
+//
+// Chapter 02: "Iteration order is unspecified and implementations SHOULD
+// randomize it." Ranging over a Go map is randomized per range, so this
+// inherits that for free — a program cannot come to depend on an order.
+func (m *Map) Entries() (keys, vals []Value) {
+	for _, e := range m.entries {
+		keys = append(keys, e.key)
+		vals = append(vals, e.val)
+	}
+	return keys, vals
+}
+
+// keyOf maps a key to a comparable Go value with the same equality as `==`.
+//
+// A map key is a primitive or a struct of primitives (chapter 02 §map[K, V],
+// enforced by the checker). A primitive Value is already comparable — a
+// string's Ref holds the string itself. A struct is encoded field by field.
+// -0.0 and 0.0 are one key, as `==` says they are equal.
+//
+// ponytail: a NaN in a struct key encodes equal to another NaN, where `==`
+// says it is not; a primitive NaN key behaves as IEEE says. Encode NaNs
+// uniquely if anyone ever keys a map by a struct holding one.
+func keyOf(v Value) any {
+	switch v.Kind {
+	case KindFloat, KindComplex:
+		if v.F == 0 {
+			v.F = 0
+		}
+		if v.G == 0 {
+			v.G = 0
+		}
+		return v
+	case KindStruct:
+		s := v.AsStruct()
+		var b strings.Builder
+		b.WriteString(s.Type.Name)
+		for _, f := range s.Fields {
+			b.WriteByte('|')
+			b.WriteString(strconv.Itoa(int(f.Kind)))
+			b.WriteByte(':')
+			b.WriteString(strconv.Quote(keyText(f)))
+		}
+		return b.String()
+	}
+	return v
+}
+
+// keyText renders a primitive losslessly for keyOf.
+func keyText(v Value) string {
+	f := keyOf(v).(Value)
+	switch f.Kind {
+	case KindFloat:
+		return strconv.FormatFloat(f.F, 'g', -1, 64)
+	case KindComplex:
+		return strconv.FormatFloat(f.F, 'g', -1, 64) + "," + strconv.FormatFloat(f.G, 'g', -1, 64)
+	}
+	return f.Display()
+}
+
+func MakeMap(m *Map) Value { return Value{Kind: KindMap, Ref: m} }
+
+// AsMap returns the storage a KindMap value holds, or nil for any other kind.
+func (v Value) AsMap() *Map {
+	m, _ := v.Ref.(*Map)
+	return m
 }
 
 // AsEnum returns the enum a KindEnum value holds, or nil for any other kind.
@@ -275,8 +386,8 @@ func abs(f float64) float64 {
 // Float and complex equality is IEEE, so nan != nan. Deep structural equality
 // is chapter 04's rule for array, map, struct and enum: an array is equal when
 // its elements are, an enum when it is the same variant with equal payloads, a
-// struct when it is the same type with equal fields. Map equality arrives with
-// maps.
+// struct when it is the same type with equal fields, a map when it has the same
+// keys with equal values.
 func Equal(a, b Value) bool {
 	if a.Kind != b.Kind {
 		// Only nil compares across kinds, and the checker has already required
@@ -302,6 +413,18 @@ func Equal(a, b Value) bool {
 		return x.Type == y.Type && allEqual(x.Fields, y.Fields)
 	case KindArray:
 		return allEqual(a.AsArray().Elems, b.AsArray().Elems)
+	case KindMap:
+		x, y := a.AsMap(), b.AsMap()
+		if x.Len() != y.Len() {
+			return false
+		}
+		for h, e := range x.entries {
+			f, ok := y.entries[h]
+			if !ok || !Equal(e.val, f.val) {
+				return false
+			}
+		}
+		return true
 	}
 	return false
 }

@@ -246,7 +246,17 @@ func (v *VM) run() error {
 
 		case bytecode.OpIndex:
 			i := v.pop()
-			a := v.pop().AsArray()
+			x := v.pop()
+			if x.Kind == KindString {
+				// The i-th byte, as an int (chapter 02 §string).
+				s := x.String()
+				if i.N < 0 || i.N >= int64(len(s)) {
+					return v.panicf("index out of range [%d] with length %d", i.N, len(s))
+				}
+				v.push(Int(int64(s[i.N])))
+				break
+			}
+			a := x.AsArray()
 			if err := v.checkIndex(a, i); err != nil {
 				return err
 			}
@@ -265,6 +275,8 @@ func (v *VM) run() error {
 			x := v.pop()
 			if a := x.AsArray(); a != nil {
 				v.push(Int(int64(len(a.Elems))))
+			} else if m := x.AsMap(); m != nil {
+				v.push(Int(int64(m.Len())))
 			} else if x.Kind == KindString {
 				// A string is a sequence of bytes (chapter 02 §string).
 				v.push(Int(int64(len(x.String()))))
@@ -289,6 +301,59 @@ func (v *VM) run() error {
 
 		case bytecode.OpClone:
 			v.push(v.pop().Clone())
+
+		case bytecode.OpMakeMap:
+			n := int(in.A)
+			m := NewMap()
+			pairs := v.stack[len(v.stack)-2*n:]
+			for j := 0; j < n; j++ {
+				m.Set(pairs[2*j], pairs[2*j+1])
+			}
+			v.stack = v.stack[:len(v.stack)-2*n]
+			v.push(MakeMap(m))
+
+		case bytecode.OpMapGet:
+			k := v.pop()
+			m := v.pop().AsMap()
+			x, ok := m.Get(k)
+			if !ok {
+				// "Single-value indexing m[k] on an absent key is a panic."
+				return v.panicf("key %s not in map", keyText(k))
+			}
+			v.push(x)
+
+		case bytecode.OpMapLookup:
+			zero := v.pop()
+			k := v.pop()
+			m := v.pop().AsMap()
+			x, ok := m.Get(k)
+			if !ok {
+				x = zero
+			}
+			v.push(x)
+			v.push(Bool(ok))
+
+		case bytecode.OpMapSet:
+			x := v.pop()
+			k := v.pop()
+			v.pop().AsMap().Set(k, x)
+
+		case bytecode.OpMapDelete:
+			k := v.pop()
+			v.pop().AsMap().Delete(k)
+
+		case bytecode.OpMapEntries:
+			keys, vals := v.pop().AsMap().Entries()
+			v.push(MakeArray(keys))
+			v.push(MakeArray(vals))
+
+		case bytecode.OpChars:
+			rs := []rune(v.pop().String())
+			elems := make([]Value, len(rs))
+			for j, r := range rs {
+				elems[j] = Int(int64(r))
+			}
+			v.push(MakeArray(elems))
 
 		case bytecode.OpCall:
 			callee := v.prog.Funcs[in.A]
