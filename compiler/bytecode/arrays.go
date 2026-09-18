@@ -15,6 +15,10 @@ import (
 // assigned by overwrite, exactly like a struct field.
 
 func (c *compiler) arrayLit(x *ast.ArrayLit) {
+	if _, ok := c.typeOf(x).(*types.Matrix); ok {
+		c.matrixLit(x)
+		return
+	}
 	if _, ok := c.typeOf(x).(*types.Array); !ok {
 		// A rectangular float or complex literal is a matrix (chapter 04
 		// §Composite literals), which is not an array.

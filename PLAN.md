@@ -9,7 +9,7 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-09-18
-- **Current phase:** Phase 4 — full classical language, **in progress** (M0–M6 done).
+- **Current phase:** Phase 4 — full classical language, **in progress** (M0–M7 done; M8, the phase close, is next).
 - **Blocking:** nothing. R1–R10 are resolved. Q6 blocks Phase 5; Q14 blocks the
   `quantum/` cases and Phase 7.
 
@@ -325,8 +325,8 @@ so CI ratchets and a green case cannot silently go red.
       nil arm. `match/payload_binding` and `match/pattern_discards_position` still fail,
       but only on `int(float)`, which is M7. Left for Phase 7: `match` on `bit`.
 - [x] **M6** — tuples, closures, function values, and every assignment form (2026-09-18)
-- [ ] **M7** — `str()`, numeric conversions, complex arithmetic → `types/complex_literal`
-      *(`types/enum_str` went green in M1; `str()` of every Phase 3 kind works)*
+- [x] **M7** — `str()`, numeric conversions, complex arithmetic, matrices, constants →
+      `types/complex_literal` and every other non-concurrency case (2026-09-18)
 - [ ] **M8** — phase close: full run, verification, PLAN update
 - [ ] **Suite growth** (parallel track) — one case per uncovered **MUST** in chapters
       01–06 (58 MUST/MUST NOT at M0), toward ~150 cases
@@ -434,7 +434,7 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | Q12 | Are `as` and `default` reserved words or contextual identifiers? | Phase 6 | open, found in Phase 1 |
 | Q14 | Where do the built-in quantum gates live? Not universe scope | Phase 7 | open, found in Phase 2 |
 | Q15 | Order of module-level `var` initializers | — | open, found in Phase 3 |
-| Q16 | What does `str()` / `print` of a struct, array, map, tuple, function, channel or matrix produce? | M7 | open, found in Phase 4 M2 (widened in M4 and M6); the compiler refuses them all |
+| Q16 | What does `str()` / `print` of a struct, array, map, tuple, function, channel or matrix produce? | — | open, **awaiting the user**; found in Phase 4 M2 (widened in M4 and M6); the compiler refuses them all |
 | Q17 | In what order are a struct literal's field values evaluated? | — | open, found in Phase 4 M2; implemented as source order |
 | Q18 | What does `range(a, b, 0)` do? | — | open, found in Phase 4 M3; implemented as a panic |
 | Q19 | Is `range(n)` (one argument) legal? | — | open, found in Phase 4 M3; the checker accepts it, chapter 05 shows only 2 and 3 args; implemented as `range(0, n)` |
@@ -443,6 +443,9 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | Q22 | What does `v` hold in `v, ok := m[k]` when `k` is absent and `V` has no zero value (an enum)? | — | open, found in Phase 4 M4; the compiler refuses it |
 | Q23 | Does a closure capture a loop variable per iteration or once per loop? | — | open, found in Phase 4 M6; per iteration for `for x in xs` (each iteration declares a fresh binding), once for a C-style `for i := ...` init |
 | Q24 | In `a[i], i = x, y`, when are the targets' own operands evaluated? | — | open, found in Phase 4 M6; implemented as Go does: target operands left to right, then every right-hand value, then stores left to right |
+| Q25 | Are `int(z)` / `float(z)` of a complex, which the checker accepts, legal? | — | open, found in Phase 4 M7; chapter 02 lists only float(int), int(float), complex(int or float); the compiler refuses complex sources |
+| Q26 | What does `==` on a matrix mean? | — | open, found in Phase 4 M7; chapter 04 defines `==` for array, map, struct, enum, chan and func but not matrix; the compiler refuses it |
+| Q27 | How does `print`/`str()` render a float beyond what cases pin (`3.5`, `4.0`)? | — | open, found in Phase 4 M7; implemented as Go's shortest round-trip form plus `.0` for whole numbers, so exponents appear (`1e+19`) and infinities/NaN print as `+Inf`/`NaN` |
 | R11 | What does `str()` of an enum produce? | — | **resolved: bare variant name** |
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
@@ -1396,3 +1399,45 @@ error value is one.
   - `types/{function_values,tuple_positional_access}`.
 
   What remains is M7 (conversions, complex, matrix literals), plus concurrency.
+
+### 2026-09-18 — Phase 4 M7: numbers, matrices, constants — every non-concurrency case passes
+
+- **Numeric conversion** (chapter 02):
+  - `int(float)` truncates toward zero and panics on NaN, an infinity, or anything
+    outside [-2^63, 2^63), with the chapter 06 exit.
+  - `float(int)`, and `complex(int or float)`. A same-type conversion is the value.
+  - `real()` and `imag()`.
+  - The checker also accepts `int` or `float` *of a complex*, which the spec's list
+    does not define. The compiler refuses it and names Q25.
+- **Complex arithmetic** `+ - * / **` and negation, IEEE like float, with no trap.
+  Equality already worked. The imaginary literal needed nothing beyond `real()`/`imag()`.
+- **Matrices.** A rectangular nested float or complex literal is a `matrix`, stored
+  row-major. `+ - *` are element-wise and `@` is matrix multiplication, and each panics
+  on a shape mismatch (chapter 02: a panic "otherwise"). The zero value is 0×0.
+  - `==` on a matrix is refused: chapter 04 never defines it (Q26).
+  - Indexing a matrix is still unspecified, as found in Phase 2.
+  - With printing refused too (Q16), no Ymir program can observe a matrix's
+    elements yet, so the ops are unit-tested on raw bytecode.
+  - Also noticed, not fixed: the checker does not reject `@` on literal-shaped
+    operands whose shapes are statically known. They panic at runtime instead.
+- **Constants now work at runtime.** Found while reading `types/complex_literal`:
+  naming any `const` in executable code was an **internal compiler error** (`N resolved
+  by the checker but not by the compiler`). No case read a constant; every `const` case
+  was a compile-error case. The checker already folds every constant, so it now exports
+  those values in `check.Info.Constants` and the compiler emits them where they are
+  named. There is no storage and no initializer order to get wrong. New case
+  `decl/const_is_readable_at_runtime`, checked to fail on the old binary.
+- **`str()` of every primitive** is `print`'s rendering, as before. Float formatting
+  beyond what cases pin is unspecified: filed as Q27, and left unchanged.
+- **Q16 is waiting on the user.** Printing composites stays refused at compile time.
+- **Phase 4's first criterion is met: every non-`concurrency`, non-`quantum` case
+  passes.** Suite: **230 passed, 3 failed, 3 skipped** (from 218 / 14 / 3, with one
+  case added). The three failures are `concurrency/*` (Phase 5); the three skips are
+  `quantum/*` (Phase 7). Turned green and removed from `expected_failures.txt`:
+  - `lexical/imaginary_literal`;
+  - `match/{pattern_discards_position,payload_binding}`;
+  - `types/{complex_arithmetic,complex_conversion,complex_literal}`;
+  - `types/int_conversion_truncates`;
+  - `types/{int_of_infinity_panics,int_of_nan_panics,int_of_out_of_range_panics}`;
+  - `types/nested_literal_rectangular_is_matrix`.
+- For M8: `ymir version` still reports "phase 3: bytecode and VM".

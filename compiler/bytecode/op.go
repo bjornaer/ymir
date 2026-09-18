@@ -219,6 +219,33 @@ const (
 	// §Assignment: "x evaluated once").
 	OpDup
 
+	// --- numeric conversion (chapter 02 §Numeric conversion). OpIntOfFloat
+	// truncates toward zero and panics on NaN, an infinity, or a value out of
+	// int range. OpFloatOfInt is exact below 2^53. OpToComplex takes an int
+	// or a float. OpReal and OpImag take a complex apart.
+	OpIntOfFloat
+	OpFloatOfInt
+	OpToComplex
+	OpReal
+	OpImag
+
+	// --- complex arithmetic, IEEE like float: no trap.
+	OpAddComplex
+	OpSubComplex
+	OpMulComplex
+	OpDivComplex
+	OpPowComplex
+	OpNegComplex
+
+	// --- matrices (chapter 02 §matrix[T]). OpMakeMatrix pops a column count,
+	// then A*cols elements in row-major order. The element-wise opcodes and
+	// OpMatMul (`@`) panic on a shape mismatch.
+	OpMakeMatrix
+	OpAddMatrix
+	OpSubMatrix
+	OpMulMatrix
+	OpMatMul
+
 	// OpHalt ends execution. Emitted at the end of the entry sequence.
 	OpHalt
 )
@@ -310,6 +337,22 @@ var opNames = [...]string{
 	OpTupleGet:    "TupleGet",
 	OpEnumerate:   "Enumerate",
 	OpDup:         "Dup",
+	OpIntOfFloat:  "IntOfFloat",
+	OpFloatOfInt:  "FloatOfInt",
+	OpToComplex:   "ToComplex",
+	OpReal:        "Real",
+	OpImag:        "Imag",
+	OpAddComplex:  "AddComplex",
+	OpSubComplex:  "SubComplex",
+	OpMulComplex:  "MulComplex",
+	OpDivComplex:  "DivComplex",
+	OpPowComplex:  "PowComplex",
+	OpNegComplex:  "NegComplex",
+	OpMakeMatrix:  "MakeMatrix",
+	OpAddMatrix:   "AddMatrix",
+	OpSubMatrix:   "SubMatrix",
+	OpMulMatrix:   "MulMatrix",
+	OpMatMul:      "MatMul",
 	OpHalt:        "Halt",
 }
 
@@ -329,7 +372,7 @@ func (o Op) HasOperand() bool {
 		OpMakeEnum, OpIsVariant, OpPayload, OpTryNil, OpRotate,
 		OpMakeStruct, OpGetField, OpSetField, OpMakeArray, OpRange, OpMakeMap,
 		OpSetBoxed, OpGetUpval, OpSetUpval, OpGetUpvalBox, OpClosure, OpFuncRef,
-		OpCallValue, OpMakeTuple, OpTupleGet, OpDup:
+		OpCallValue, OpMakeTuple, OpTupleGet, OpDup, OpMakeMatrix:
 		return true
 	}
 	return false

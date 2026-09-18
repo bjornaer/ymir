@@ -1,0 +1,30 @@
+#@ case decl/const_is_readable_at_runtime
+#@ spec 03-declarations.md#constants
+#@ exit 0
+#@ stdout
+#@ | 30
+#@ | 6.5
+#@ | true
+#@ | ymir
+#@ | 3
+
+module const_is_readable_at_runtime
+
+# A constant is a value wherever it is named, in every primitive type, and a
+# constant may be defined in terms of another. Until 2026-09-18 naming one at
+# runtime was an internal compiler error; every const case was a compile error.
+const MAX_QUBITS: int = 30
+const HALF: float = 3.25
+const TWICE: float = HALF * 2.0
+const Z: complex = 1.0 + 2.0i
+const ON: bool = true
+const NAME: string = "ymir"
+const NEXT: int = MAX_QUBITS / 10
+
+func main() {
+    print(MAX_QUBITS)
+    print(TWICE)
+    print(ON && imag(Z) == 2.0)
+    print(NAME)
+    print(NEXT)
+}

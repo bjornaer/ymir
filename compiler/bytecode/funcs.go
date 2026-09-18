@@ -120,6 +120,10 @@ func (c *compiler) loadVar(x *ast.Ident) {
 				c.emit(OpFuncRef, int32(idx), x.Pos())
 				return
 			}
+		case check.Const:
+			if v, ok := c.info.Constants[o]; ok && c.constValue(v, x) {
+				return
+			}
 		}
 		if i, ok := c.upvals[o]; ok {
 			c.emit(OpGetUpval, i, x.Pos())

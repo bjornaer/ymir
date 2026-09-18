@@ -452,6 +452,9 @@ func (v *VM) run() error {
 			// Arithmetic, comparison and logic live in arith.go, which reports
 			// whether it recognized the opcode.
 			handled, err := v.arith(in.Op)
+			if !handled && err == nil {
+				handled, err = v.numeric(in)
+			}
 			if err != nil {
 				return err
 			}

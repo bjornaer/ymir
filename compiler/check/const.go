@@ -43,6 +43,23 @@ type constVal struct {
 	s    string
 }
 
+// value returns the constant as the Go value Info.Constants documents.
+func (v constVal) value() any {
+	switch v.kind {
+	case constInt:
+		return v.i
+	case constFloat:
+		return v.f
+	case constComplex:
+		return complex(v.re, v.im)
+	case constBool:
+		return v.b
+	case constString:
+		return v.s
+	}
+	return nil
+}
+
 // constOf evaluates e if it is constant.
 //
 // It reports overflow and division by zero, because those are compile errors

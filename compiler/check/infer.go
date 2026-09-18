@@ -143,6 +143,7 @@ func (c *checker) constDeclBody(scope *Scope, x *ast.ConstDecl) {
 	}
 	if o != nil {
 		c.constVals[o] = v
+		c.info.Constants[o] = v.value()
 	}
 }
 

@@ -143,6 +143,8 @@ func (c *compiler) unary(x *ast.UnaryExpr) {
 			c.emit(OpNegInt, 0, x.OpPos)
 		case types.Identical(t, types.Float):
 			c.emit(OpNegFloat, 0, x.OpPos)
+		case types.Identical(t, types.Complex):
+			c.emit(OpNegComplex, 0, x.OpPos)
 		default:
 			c.unsupported(x.OpPos, "negating a "+t.String())
 		}
@@ -179,6 +181,17 @@ func (c *compiler) binary(x *ast.BinaryExpr) {
 	switch x.Op {
 	// Equality is not typed: chapter 04 defines it on any unrestricted type,
 	// so it dispatches on the value's kind at runtime.
+	case token.EQL, token.NEQ:
+		if isMatrix(t) {
+			// Chapter 04 gives == its meaning on array, map, struct, enum,
+			// chan and func, and leaves matrix out (open question Q26).
+			c.errs.AddHint(x.OpPos,
+				"`"+x.Op.String()+"` on a matrix is not specified",
+				"chapter 04 §Operand typing does not say what matrix equality is; open question Q26 in PLAN.md")
+			return
+		}
+	}
+	switch x.Op {
 	case token.EQL:
 		c.emit(OpEq, 0, x.OpPos)
 		return
@@ -264,6 +277,33 @@ func (c *compiler) opFor(op token.Kind, t types.Type) (Op, bool) {
 			return OpGeFloat, true
 		}
 
+	case types.Identical(t, types.Complex):
+		// Not ordered: the checker rejects < and friends (chapter 04).
+		switch op {
+		case token.ADD:
+			return OpAddComplex, true
+		case token.SUB:
+			return OpSubComplex, true
+		case token.MUL:
+			return OpMulComplex, true
+		case token.QUO:
+			return OpDivComplex, true
+		case token.POW:
+			return OpPowComplex, true
+		}
+
+	case isMatrix(t):
+		switch op {
+		case token.ADD:
+			return OpAddMatrix, true
+		case token.SUB:
+			return OpSubMatrix, true
+		case token.MUL:
+			return OpMulMatrix, true
+		case token.AT:
+			return OpMatMul, true
+		}
+
 	case types.Identical(t, types.String):
 		switch op {
 		case token.ADD:
@@ -306,6 +346,13 @@ func (c *compiler) call(x *ast.CallExpr) int {
 			c.makeEnum(e, id.Name, x.Args, id.Pos())
 			return 1
 		}
+		if o := c.info.ObjectOf(id); o != nil && o.Kind == check.TypeName {
+			switch id.Name {
+			case "int", "float", "complex":
+				c.conversion(id.Name, x)
+				return 1
+			}
+		}
 
 		// Only a name the checker resolved to the builtin is one: a module
 		// function named str shadows it (chapter 03 §Scope).
@@ -320,6 +367,15 @@ func (c *compiler) call(x *ast.CallExpr) int {
 		case "Error":
 			// "Error(s) is sugar for error.Msg(s)" (chapter 06).
 			c.makeEnum(types.ErrorEnum, "Msg", x.Args, id.Pos())
+			return 1
+
+		case "real", "imag":
+			c.expr(x.Args[0])
+			op := OpReal
+			if builtin == "imag" {
+				op = OpImag
+			}
+			c.emit(op, 0, id.Pos())
 			return 1
 
 		case "str":
@@ -422,4 +478,9 @@ func describeExpr(e ast.Expr) string {
 		return "a function literal"
 	}
 	return "this expression"
+}
+
+func isMatrix(t types.Type) bool {
+	_, ok := t.(*types.Matrix)
+	return ok
 }

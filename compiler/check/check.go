@@ -103,13 +103,19 @@ type Info struct {
 	// Uses maps an identifier at a use site to the object it resolves to. An
 	// identifier is in exactly one of Defs and Uses, never both.
 	Uses map[*ast.Ident]*Object
+
+	// Constants is the folded value of every `const`: an int64, float64,
+	// complex128, bool or string. A constant needs no storage at runtime;
+	// the compiler emits its value wherever it is named.
+	Constants map[*Object]any
 }
 
 func newInfo() *Info {
 	return &Info{
-		Types: map[ast.Expr]types.Type{},
-		Defs:  map[*ast.Ident]*Object{},
-		Uses:  map[*ast.Ident]*Object{},
+		Types:     map[ast.Expr]types.Type{},
+		Defs:      map[*ast.Ident]*Object{},
+		Uses:      map[*ast.Ident]*Object{},
+		Constants: map[*Object]any{},
 	}
 }
 

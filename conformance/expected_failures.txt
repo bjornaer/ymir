@@ -3,14 +3,3 @@
 concurrency/channel_roundtrip
 concurrency/close_closed_channel_panics
 concurrency/send_on_closed_channel_panics
-lexical/imaginary_literal
-match/pattern_discards_position
-match/payload_binding
-types/complex_arithmetic
-types/complex_conversion
-types/complex_literal
-types/int_conversion_truncates
-types/int_of_infinity_panics
-types/int_of_nan_panics
-types/int_of_out_of_range_panics
-types/nested_literal_rectangular_is_matrix

@@ -126,15 +126,15 @@ func TestUnimplementedConstructsReportRatherThanVanish(t *testing.T) {
 	// to nothing and the program silently did nothing. A construct the checker
 	// accepts but the compiler cannot yet handle must say so, with a position.
 	//
-	// A matrix literal is the probe because matrices are not compiled yet. As each
+	// `spawn` is the probe because concurrency is Phase 5. As each
 	// milestone lands, this test needs a construct that is still pending —
 	// which is the point: when nothing is left to probe, the compiler has caught
 	// up with the checker.
-	_, errs := compileSrc(t, "module t\n\nfunc main() {\n    m := [[1.0, 2.0], [3.0, 4.0]]\n    print(1)\n}\n")
+	_, errs := compileSrc(t, "module t\n\nfunc work() {\n}\n\nfunc main() {\n    spawn work()\n}\n")
 	if errs == "" {
-		t.Fatal("a matrix literal compiled silently; matrices are not implemented yet")
+		t.Fatal("spawn compiled silently; concurrency is not implemented yet")
 	}
-	for _, want := range []string{"not implemented yet", "t.ymr:4"} {
+	for _, want := range []string{"not implemented yet", "t.ymr:7"} {
 		if !strings.Contains(errs, want) {
 			t.Errorf("diagnostics do not contain %q:\n%s", want, errs)
 		}
@@ -168,6 +168,8 @@ func TestUnspecifiedOrUnsupportedStructUsesReport(t *testing.T) {
 		"module t\n\nstruct P { x: int, }\n\nfunc main() {\n    p := P{x: 1}\n    print(p)\n}\n":                                                                                               "rendering a P",
 		"module t\n\nfunc inc(n: mut int) {\n    n = n + 1\n}\n\nfunc main() {\n    k := 1\n    inc(k)\n}\n":                                                                                   "`mut` parameter",
 		"module t\n\nenum E { A, }\n\nfunc main() {\n    var m: map[string, E] = {}\n    v, ok := m[\"x\"]\n    if ok {\n        match v {\n            A => print(1),\n        }\n    }\n}\n": "two-value form on a map of E is not specified",
+		"module t\n\nfunc main() {\n    a := [[1.0]]\n    print(a == a)\n}\n":                                                                                                                  "`==` on a matrix is not specified",
+		"module t\n\nfunc main() {\n    print(int(1.0 + 2.0i))\n}\n":                                                                                                                           "int(complex) is not specified",
 		"module t\n\nfunc f(xs: mut array[int]) {\n    xs = [1]\n}\n\nfunc main() {\n    var ys: array[int]\n    f(ys)\n}\n":                                                                   "reassigning a `mut` array[int] parameter",
 	} {
 		_, errs := compileSrc(t, src)

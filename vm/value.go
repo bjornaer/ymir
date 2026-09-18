@@ -35,6 +35,7 @@ const (
 	KindFunc
 	KindTuple
 	KindCell // a captured binding's box; never a user-visible value
+	KindMatrix
 )
 
 // A Value is any Ymir value at runtime.
