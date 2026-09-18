@@ -1,0 +1,23 @@
+#@ case quantum/try_with_live_linear
+#@ spec 06-errors.md#rules
+#@ compile-error
+#@ | try
+
+module try_with_live_linear
+
+enum IOError { NotFound(string), }
+
+func readFile(path: string) -> (string, ?IOError) {
+    return "", nil
+}
+
+func load() -> (string, ?IOError) {
+    q := qubit()
+    data := try readFile("/x")
+    discard(q)
+    return data, nil
+}
+
+func main() {
+    _, _ = load()
+}

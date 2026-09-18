@@ -110,6 +110,66 @@ func load(p: string) -> ?IOError {
     return nil
 }
 `))
+
+	// ...so it cannot be used as a value. This was silently accepted: the
+	// expression typed as invalid, which suppresses every later diagnostic.
+	mustReport(t, errProg(`func touch(p: string) -> ?IOError {
+    return nil
+}
+
+func load(p: string) -> ?IOError {
+    print(try touch(p))
+    return nil
+}
+`), "yields no value")
+
+	// Where several remain, try inherits chapter 04's restriction on
+	// multi-valued calls. Case errors/try_multi_valued_nested.
+	const split = `func split(s: string) -> (string, string, ?ParseError) {
+    return s, s, nil
+}
+
+`
+	mustReport(t, errProg(split+`func f() -> ?ParseError {
+    print(try split("a b"))
+    return nil
+}
+`), "multi-valued try")
+	mustCheckClean(t, errProg(split+`func f() -> ?ParseError {
+    a, b := try split("a b")
+    print(a + b)
+    return nil
+}
+`))
+}
+
+func TestTryMustNotAbandonALinearValue(t *testing.T) {
+	// "try MUST NOT appear ... where a linear binding is live and unconsumed,
+	// since the early return would abandon it." Case quantum/try_with_live_linear.
+	mustReport(t, errProg(`func load() -> (string, ?IOError) {
+    q := qubit()
+    data := try readFile("/x")
+    discard(q)
+    return data, nil
+}
+`), "while q is live")
+
+	// Consumed before the try: nothing is abandoned.
+	mustCheckClean(t, errProg(`func load() -> (string, ?IOError) {
+    q := qubit()
+    discard(q)
+    data := try readFile("/x")
+    return data, nil
+}
+`))
+
+	// A mut parameter is borrowed: the caller still owns it, so an early
+	// return abandons nothing.
+	mustCheckClean(t, errProg(`func load(q: mut qubit) -> (string, ?IOError) {
+    data := try readFile("/x")
+    return data, nil
+}
+`))
 }
 
 func TestUnhandledErrorResult(t *testing.T) {

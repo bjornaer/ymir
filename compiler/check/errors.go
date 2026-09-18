@@ -1,6 +1,8 @@
 package check
 
 import (
+	"sort"
+
 	"github.com/bjornaer/ymir/compiler/ast"
 	"github.com/bjornaer/ymir/compiler/types"
 )
@@ -57,7 +59,30 @@ func (c *checker) tryResults(scope *Scope, x *ast.TryExpr) []types.Type {
 	}
 
 	c.checkTryEnclosing(x, callee)
+	c.checkTryAbandonsNoLinear(scope, x)
 	return rs[:len(rs)-1]
+}
+
+// checkTryAbandonsNoLinear enforces the last rule of chapter 06 §Rules: `try`
+// MUST NOT appear "where a linear binding is live and unconsumed, since the
+// early return would abandon it." It runs after the call is typed, so a linear
+// argument the call itself consumes is not reported.
+func (c *checker) checkTryAbandonsNoLinear(scope *Scope, x *ast.TryExpr) {
+	var live []*Object
+	for s := scope; s != nil && s.kind != ModuleScope && s.kind != UniverseScope; s = s.parent {
+		for _, o := range s.names {
+			if _, used := c.consumed[o]; isLinearBinding(o) && !used {
+				live = append(live, o)
+			}
+		}
+	}
+	if len(live) == 0 {
+		return
+	}
+	sort.Slice(live, func(i, j int) bool { return live[i].Pos.Offset < live[j].Pos.Offset })
+	c.hint(x.Keyword,
+		"try could return early while "+live[0].Name+" is live, abandoning a linear value",
+		"consume "+live[0].Name+" before the try, or check the error explicitly and consume it on that path")
 }
 
 // checkTryEnclosing checks `try` against the function it would return from.

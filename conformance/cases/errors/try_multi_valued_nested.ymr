@@ -1,0 +1,21 @@
+#@ case errors/try_multi_valued_nested
+#@ spec 06-errors.md#propagation-the-try-expression
+#@ compile-error
+#@ | multi-valued
+
+module try_multi_valued_nested
+
+enum ParseError { UnexpectedEOF, }
+
+func split(s: string) -> (string, string, ?ParseError) {
+    return s, s, nil
+}
+
+func f() -> ?ParseError {
+    print(try split("a b"))
+    return nil
+}
+
+func main() {
+    _ = f()
+}

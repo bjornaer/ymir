@@ -560,6 +560,12 @@ func (c *checker) exprStatement(scope *Scope, e ast.Expr) {
 		c.checkDroppedLinear(call, rs)
 		return
 	}
+	if t, ok := e.(*ast.TryExpr); ok {
+		// "Where no non-error result remains ... try e produces no value and
+		// may stand alone as a statement." (chapter 06)
+		c.info.Types[e] = firstOrInvalid(c.tryResults(scope, t))
+		return
+	}
 	c.expr(scope, e)
 }
 

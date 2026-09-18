@@ -115,7 +115,22 @@ func (c *checker) exprInternal(scope *Scope, e ast.Expr, want types.Type) types.
 
 	case *ast.TryExpr:
 		rs := c.tryResults(scope, x)
-		return firstOrInvalid(rs)
+		switch len(rs) {
+		case 1:
+			return rs[0]
+		case 0:
+			c.hint(e.Pos(),
+				"try "+calleeName(x.Call.(*ast.CallExpr).Fun)+"(...) yields no value, so it cannot be used as one",
+				"write the try as a statement on its own line")
+			return types.Invalid
+		default:
+			// Chapter 06: where several results remain, `try e` "inherits the
+			// restriction on multi-valued calls from chapter 04".
+			c.hint(e.Pos(),
+				"multi-valued try in expression position: it yields "+plural(len(rs), "value"),
+				"destructure it first: a, b := try ...")
+			return types.Invalid
+		}
 
 	case *ast.IndexExpr:
 		return c.indexExpr(scope, x)

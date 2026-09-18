@@ -161,6 +161,8 @@ var expected = map[string][]want{
 	"decl/local_visible_only_after_declaration": {{9, 11, []string{"undefined"}}},
 	"decl/multi_valued_call_single_name":        {{13, 10, []string{"multi-valued call"}}},
 	"expr/operands_must_be_identical_types":     {{9, 21, []string{"mismatched types"}}},
+	"errors/try_multi_valued_nested":            {{15, 11, []string{"multi-valued"}}},
+	"quantum/try_with_live_linear":              {{16, 13, []string{"try"}}},
 }
 
 func TestConformanceCasesCheck(t *testing.T) {
