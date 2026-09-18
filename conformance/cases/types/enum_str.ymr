@@ -1,0 +1,23 @@
+#@ case types/enum_str
+#@ spec 02-types.md#enums
+#@ exit 0
+#@ stdout
+#@ | Closed
+#@ | NotFound(/etc/x)
+#@ | Code(4, 2)
+#@ | could not start
+
+module enum_str
+
+enum IOError {
+    NotFound(string),
+    Code(int, int),
+    Closed,
+}
+
+func main() {
+    print(str(Closed))
+    print(str(NotFound("/etc/x")))
+    print(str(IOError.Code(4, 2)))
+    print(str(Error("could not start")))
+}

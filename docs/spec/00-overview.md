@@ -338,6 +338,25 @@ the same thing must be kept in agreement is precisely the shape of legacy's dual
 bug. Unboxing is available later as an optimization behind frozen semantics, which is the
 same argument D4 makes for deferring a native backend.
 
+### R11 — What does `str()` of an enum produce? → **the variant name** (2026-09-18)
+
+`str(v)` of an enum value is the bare variant name, never qualified: `Point`, not
+`Shape.Point`. A variant with a payload renders its payload in parentheses, each element
+by its own `str()`, separated by `", "`: `Rect(3, 4)`, `NotFound(/etc/x)`. A string payload
+is not quoted.
+
+The predeclared `error` is the one exception: `str(error.Msg(s))` is `s`. Chapter 03 writes
+`str(err)` to stderr when `main` returns an error, and `Msg(could not start)` there would
+be noise wrapping the only thing the user needs.
+
+*Why unqualified:* an error set such as `?(IOError | ParseError)` is matched by variant
+name, and the variant name is what the programmer wrote at the construction site. Two
+enums that share a variant name are already ambiguous at construction (chapter 02) and must
+be qualified there; `str()` output is for humans, not for round-tripping.
+
+*Invalidates:* nothing. Chapter 06 said every enum has an auto-derived `str()` and never
+said what it produced. Case `types/enum_str` pins it.
+
 ## Open questions
 
 Unresolved. Do not treat any of these as decided.

@@ -251,6 +251,10 @@ Enum values are inspected **only** by `match` (chapter 05). There is no field ac
 no cast, and no "is this variant" predicate. `match` **MUST** be exhaustive, which is
 the mechanism that makes a forgotten measurement outcome or error case a compile error.
 
+`str()` of an enum value is its bare variant name, never qualified, with any payload in
+parentheses, each element rendered by its own `str()` and separated by `", "`: `str(Point)`
+is `Point` (resolved question R11).
+
 Enums are unrestricted unless a payload is linear, in which case the enum is linear.
 
 An enum has **no zero value** and **no `nil`**. `var s: Shape` without an initializer

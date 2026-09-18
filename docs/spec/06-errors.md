@@ -264,7 +264,9 @@ There is no structured cause chain. To add context, construct a new error:
 return zeroConfig, Error("loading config: " + str(err))
 ```
 
-Every enum has an auto-derived `str()`. Note that wrapping into `error` **loses the
+Every enum has an auto-derived `str()`: the bare variant name, with any payload in
+parentheses (`NotFound(/etc/x)`), except that `str(error.Msg(s))` is just `s`. See
+resolved question R11. Note that wrapping into `error` **loses the
 set**: the caller sees `error`, not `IOError | ParseError`. Prefer propagating the set
 where the caller might act on the variants, and wrap only at the boundary where nobody
 will.
