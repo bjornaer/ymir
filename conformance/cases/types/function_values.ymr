@@ -1,0 +1,26 @@
+#@ case types/function_values
+#@ spec 02-types.md#func---
+#@ exit 0
+#@ stdout
+#@ | 5
+#@ | 12
+
+module function_values
+
+func add(a: int, b: int) -> int {
+    return a + b
+}
+
+func mul(a: int, b: int) -> int {
+    return a * b
+}
+
+func apply(f: func(int, int) -> int, a: int, b: int) -> int {
+    return f(a, b)
+}
+
+func main() {
+    var op: func(int, int) -> int = add
+    print(op(2, 3))
+    print(apply(mul, 3, 4))
+}

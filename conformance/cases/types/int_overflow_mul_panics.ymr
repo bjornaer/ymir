@@ -1,0 +1,16 @@
+#@ case types/int_overflow_mul_panics
+#@ spec 02-types.md#integer-overflow
+#@ exit nonzero
+#@ stdout
+#@ | before
+
+module int_overflow_mul_panics
+
+func double(n: int) -> int {
+    return n * 2
+}
+
+func main() {
+    print("before")
+    print(double(4611686018427387904))
+}

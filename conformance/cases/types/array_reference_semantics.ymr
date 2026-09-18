@@ -1,0 +1,18 @@
+#@ case types/array_reference_semantics
+#@ spec 02-types.md#arrayt
+#@ exit 0
+#@ stdout
+#@ | 99
+#@ | 2
+
+module array_reference_semantics
+
+func main() {
+    xs := [1, 2, 3]
+    ys := xs
+    ys[0] = 99
+    print(xs[0])
+    zs := copy(xs)
+    zs[1] = 0
+    print(xs[1])
+}

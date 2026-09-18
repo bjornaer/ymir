@@ -1,0 +1,19 @@
+#@ case types/int_overflow_add_panics
+#@ spec 02-types.md#integer-overflow
+#@ exit nonzero
+#@ stdout
+#@ | before
+
+module int_overflow_add_panics
+
+# The operand is a parameter, so this is not a constant expression and the
+# overflow can only be caught at run time. Wrapping would print a negative
+# number and saturating would print the maximum; both are wrong.
+func inc(n: int) -> int {
+    return n + 1
+}
+
+func main() {
+    print("before")
+    print(inc(9223372036854775807))
+}

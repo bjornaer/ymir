@@ -1,0 +1,15 @@
+#@ case types/union_not_assignable_to_member
+#@ spec 02-types.md#union-types
+#@ compile-error
+#@ | IOError
+
+module union_not_assignable_to_member
+
+enum IOError    { NotFound(string), }
+enum ParseError { UnexpectedEOF, }
+
+func main() {
+    var u: IOError | ParseError = ParseError.UnexpectedEOF
+    var f: IOError = u
+    print(str(f))
+}

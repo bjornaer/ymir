@@ -1,0 +1,14 @@
+#@ case types/tuple_positional_access
+#@ spec 02-types.md#tuplet1-t2-
+#@ exit 0
+#@ stdout
+#@ | 1
+#@ | one
+
+module tuple_positional_access
+
+func main() {
+    var p: tuple[int, string] = (1, "one")
+    print(p.0)
+    print(p.1)
+}

@@ -1,0 +1,11 @@
+#@ case types/func_has_no_zero_value
+#@ spec 02-types.md#zero-values-and-definite-assignment
+#@ compile-error
+#@ | no zero value
+
+module func_has_no_zero_value
+
+func main() {
+    var f: func(int) -> int
+    print(f(1))
+}

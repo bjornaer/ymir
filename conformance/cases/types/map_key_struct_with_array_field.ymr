@@ -1,0 +1,15 @@
+#@ case types/map_key_struct_with_array_field
+#@ spec 02-types.md#mapk-v
+#@ compile-error
+#@ | hashable
+
+module map_key_struct_with_array_field
+
+struct Bag {
+    items: array[int],
+}
+
+func main() {
+    var counts: map[Bag, int]
+    print(len(counts))
+}

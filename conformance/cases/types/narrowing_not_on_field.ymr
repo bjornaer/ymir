@@ -1,0 +1,18 @@
+#@ case types/narrowing_not_on_field
+#@ spec 02-types.md#rules
+#@ compile-error
+#@ | narrowed
+
+module narrowing_not_on_field
+
+# Narrowing applies to a binding, not to a field.
+struct Box {
+    n: ?int,
+}
+
+func main() {
+    b := Box{n: 7}
+    if b.n != nil {
+        print(b.n + 1)
+    }
+}

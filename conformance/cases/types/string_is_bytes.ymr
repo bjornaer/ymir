@@ -1,0 +1,19 @@
+#@ case types/string_is_bytes
+#@ spec 02-types.md#string
+#@ exit 0
+#@ stdout
+#@ | 6
+#@ | 104
+#@ | 195
+#@ | 5
+
+module string_is_bytes
+
+# len and indexing are by byte; chars yields Unicode scalar values.
+func main() {
+    s := "h\u{e9}llo"
+    print(len(s))
+    print(s[0])
+    print(s[1])
+    print(len(chars(s)))
+}

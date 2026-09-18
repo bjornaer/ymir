@@ -1,0 +1,14 @@
+#@ case types/int_of_nan_panics
+#@ spec 02-types.md#numeric-conversion
+#@ exit nonzero
+#@ stdout
+#@ | before
+
+module int_of_nan_panics
+
+func main() {
+    zero := 0.0
+    nan := zero / zero
+    print("before")
+    print(int(nan))
+}

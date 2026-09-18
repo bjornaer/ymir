@@ -1,0 +1,18 @@
+#@ case types/nested_literal_rectangular_is_matrix
+#@ spec 04-expressions.md#composite-literals
+#@ exit 0
+#@ stdout
+#@ | ok
+
+module nested_literal_rectangular_is_matrix
+
+# A rectangular nested float literal is a matrix[float] when nothing else is
+# expected; this must type-check with no annotation on m.
+func takes(m: matrix[float]) {
+    print("ok")
+}
+
+func main() {
+    m := [[1.0, 2.0], [3.0, 4.0]]
+    takes(m)
+}

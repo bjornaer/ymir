@@ -1,0 +1,19 @@
+#@ case types/narrowing_not_through_and
+#@ spec 02-types.md#rules
+#@ compile-error
+#@ | narrowed
+
+module narrowing_not_through_and
+
+# Narrowing applies only when the whole condition is `x != nil`, never to an
+# element of a && chain.
+func find() -> ?int {
+    return 7
+}
+
+func main() {
+    v := find()
+    if v != nil && true {
+        print(v + 1)
+    }
+}

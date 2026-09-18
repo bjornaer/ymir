@@ -1,0 +1,19 @@
+#@ case types/complex_arithmetic
+#@ spec 02-types.md#primitive-types
+#@ exit 0
+#@ stdout
+#@ | 5
+#@ | 5
+#@ | 4
+#@ | -2
+
+module complex_arithmetic
+
+func main() {
+    z := (1.0 + 2.0i) * (3.0 - 1.0i)
+    print(int(real(z)))
+    print(int(imag(z)))
+    w := (1.0 + 2.0i) + (3.0 - 4.0i)
+    print(int(real(w)))
+    print(int(imag(w)))
+}

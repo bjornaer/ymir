@@ -1,0 +1,16 @@
+#@ case types/nullable_is_idempotent
+#@ spec 02-types.md#rules
+#@ exit 0
+#@ stdout
+#@ | 5
+
+module nullable_is_idempotent
+
+# ??int is ?int, so the two are assignable both ways.
+func main() {
+    var a: ??int = 5
+    var b: ?int = a
+    if b != nil {
+        print(b)
+    }
+}

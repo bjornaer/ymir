@@ -1,0 +1,13 @@
+#@ case types/map_absent_key_panics
+#@ spec 02-types.md#mapk-v
+#@ exit nonzero
+#@ stdout
+#@ | before
+
+module map_absent_key_panics
+
+func main() {
+    m := {"a": 1}
+    print("before")
+    print(m["z"])
+}

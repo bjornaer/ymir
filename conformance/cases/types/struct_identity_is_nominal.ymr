@@ -1,0 +1,19 @@
+#@ case types/struct_identity_is_nominal
+#@ spec 02-types.md#assignability
+#@ compile-error
+#@ | Celsius
+
+module struct_identity_is_nominal
+
+struct Celsius {
+    degrees: float,
+}
+
+struct Fahrenheit {
+    degrees: float,
+}
+
+func main() {
+    var c: Celsius = Fahrenheit{degrees: 1.0}
+    print(c.degrees)
+}

@@ -1,0 +1,13 @@
+#@ case types/int_of_out_of_range_panics
+#@ spec 02-types.md#numeric-conversion
+#@ exit nonzero
+#@ stdout
+#@ | before
+
+module int_of_out_of_range_panics
+
+func main() {
+    big := 1e19
+    print("before")
+    print(int(big))
+}

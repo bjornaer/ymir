@@ -1,0 +1,16 @@
+#@ case types/nullable_not_assignable_to_plain
+#@ spec 02-types.md#rules
+#@ compile-error
+#@ | ?int
+
+module nullable_not_assignable_to_plain
+
+func find() -> ?int {
+    return 3
+}
+
+func main() {
+    x := find()
+    var y: int = x
+    print(y)
+}

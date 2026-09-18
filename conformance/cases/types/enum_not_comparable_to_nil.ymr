@@ -1,0 +1,18 @@
+#@ case types/enum_not_comparable_to_nil
+#@ spec 02-types.md#enums
+#@ compile-error
+#@ | nil
+
+module enum_not_comparable_to_nil
+
+enum Shape {
+    Circle(float),
+    Point,
+}
+
+func main() {
+    var s: Shape = Point
+    if s == nil {
+        print("never")
+    }
+}

@@ -1,0 +1,23 @@
+#@ case types/mut_receiver_mutates
+#@ spec 02-types.md#structs
+#@ exit 0
+#@ stdout
+#@ | 6
+
+module mut_receiver_mutates
+
+struct Point {
+    x: int,
+    y: int,
+}
+
+func (p: mut Point) scale(k: int) {
+    p.x = p.x * k
+    p.y = p.y * k
+}
+
+func main() {
+    p := Point{x: 2, y: 3}
+    p.scale(3)
+    print(p.x)
+}

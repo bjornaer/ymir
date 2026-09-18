@@ -1,0 +1,15 @@
+#@ case types/append_mutates_in_place
+#@ spec 02-types.md#arrayt
+#@ exit 0
+#@ stdout
+#@ | 4
+#@ | 4
+
+module append_mutates_in_place
+
+func main() {
+    var xs: array[int] = [1, 2, 3]
+    append(xs, 4)
+    print(len(xs))
+    print(xs[3])
+}

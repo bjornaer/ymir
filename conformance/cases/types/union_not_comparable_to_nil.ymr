@@ -1,0 +1,19 @@
+#@ case types/union_not_comparable_to_nil
+#@ spec 02-types.md#rules
+#@ compile-error
+#@ | nil
+
+module union_not_comparable_to_nil
+
+enum IOError    { NotFound(string), }
+enum ParseError { UnexpectedEOF, }
+
+func check(e: IOError | ParseError) {
+    if e == nil {
+        print("never")
+    }
+}
+
+func main() {
+    check(ParseError.UnexpectedEOF)
+}

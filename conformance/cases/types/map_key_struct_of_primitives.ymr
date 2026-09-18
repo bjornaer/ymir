@@ -1,0 +1,17 @@
+#@ case types/map_key_struct_of_primitives
+#@ spec 02-types.md#mapk-v
+#@ exit 0
+#@ stdout
+#@ | origin
+
+module map_key_struct_of_primitives
+
+struct Point {
+    x: int,
+    y: int,
+}
+
+func main() {
+    var names: map[Point, string] = {Point{x: 0, y: 0}: "origin"}
+    print(names[Point{x: 0, y: 0}])
+}

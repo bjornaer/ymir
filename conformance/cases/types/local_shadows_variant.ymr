@@ -1,0 +1,18 @@
+#@ case types/local_shadows_variant
+#@ spec 02-types.md#enums
+#@ exit 0
+#@ stdout
+#@ | 5
+
+module local_shadows_variant
+
+# An ordinary binding in scope wins over a variant of the same name.
+enum Shape {
+    Circle(float),
+    Point,
+}
+
+func main() {
+    Circle := 5
+    print(Circle)
+}

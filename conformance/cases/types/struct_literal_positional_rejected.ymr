@@ -1,0 +1,16 @@
+#@ case types/struct_literal_positional_rejected
+#@ spec 02-types.md#structs
+#@ compile-error
+#@ | field name
+
+module struct_literal_positional_rejected
+
+struct Point {
+    x: float,
+    y: float,
+}
+
+func main() {
+    p := Point{1.0, 2.0}
+    print(p.x)
+}

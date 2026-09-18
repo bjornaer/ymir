@@ -1,0 +1,11 @@
+#@ case types/nil_not_assignable_to_plain
+#@ spec 02-types.md#rules
+#@ compile-error
+#@ | nil
+
+module nil_not_assignable_to_plain
+
+func main() {
+    var n: int = nil
+    print(n)
+}

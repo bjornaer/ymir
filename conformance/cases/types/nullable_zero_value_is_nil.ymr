@@ -1,0 +1,14 @@
+#@ case types/nullable_zero_value_is_nil
+#@ spec 02-types.md#zero-values-and-definite-assignment
+#@ exit 0
+#@ stdout
+#@ | nil
+
+module nullable_zero_value_is_nil
+
+func main() {
+    var x: ?int
+    if x == nil {
+        print("nil")
+    }
+}

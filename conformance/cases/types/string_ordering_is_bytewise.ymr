@@ -1,0 +1,15 @@
+#@ case types/string_ordering_is_bytewise
+#@ spec 02-types.md#string
+#@ exit 0
+#@ stdout
+#@ | true
+#@ | true
+#@ | true
+
+module string_ordering_is_bytewise
+
+func main() {
+    print("abc" < "abd")
+    print("Z" < "a")
+    print("a" + "b" == "ab")
+}

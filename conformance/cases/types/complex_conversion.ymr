@@ -1,0 +1,16 @@
+#@ case types/complex_conversion
+#@ spec 02-types.md#numeric-conversion
+#@ exit 0
+#@ stdout
+#@ | true
+#@ | true
+#@ | true
+
+module complex_conversion
+
+func main() {
+    z := complex(2)
+    print(real(z) == 2.0)
+    print(imag(z) == 0.0)
+    print(real(complex(1.5)) == 1.5)
+}

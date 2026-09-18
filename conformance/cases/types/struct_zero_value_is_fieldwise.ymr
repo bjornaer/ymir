@@ -1,0 +1,19 @@
+#@ case types/struct_zero_value_is_fieldwise
+#@ spec 02-types.md#zero-values-and-definite-assignment
+#@ exit 0
+#@ stdout
+#@ | 0
+#@ | 0
+
+module struct_zero_value_is_fieldwise
+
+struct Counter {
+    hits: int,
+    label: string,
+}
+
+func main() {
+    var c: Counter
+    print(c.hits)
+    print(len(c.label))
+}

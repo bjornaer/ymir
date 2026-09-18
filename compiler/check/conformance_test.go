@@ -143,7 +143,19 @@ var expected = map[string][]want{
 	// M9 — returns on every path.
 
 	// Phase 4 suite growth — one case per MUST in chapters 01–06.
-	"lexical/quantum_keyword_reserved": {{11, 5, []string{"measure is a reserved word"}}},
+	"lexical/quantum_keyword_reserved":         {{11, 5, []string{"measure is a reserved word"}}},
+	"types/empty_map_literal_needs_annotation": {{9, 10, []string{"cannot infer"}}},
+	"types/enum_not_comparable_to_nil":         {{15, 10, []string{"nil"}}},
+	"types/func_has_no_zero_value":             {{9, 9, []string{"no zero value"}}},
+	"types/map_key_struct_with_array_field":    {{13, 21, []string{"hashable"}}},
+	"types/narrowing_not_on_field":             {{16, 19, []string{"narrowed"}}},
+	"types/narrowing_not_through_and":          {{17, 17, []string{"narrowed"}}},
+	"types/nil_not_assignable_to_plain":        {{9, 18, []string{"nil"}}},
+	"types/nullable_not_assignable_to_plain":   {{14, 18, []string{"?int"}}},
+	"types/struct_identity_is_nominal":         {{17, 22, []string{"Celsius"}}},
+	"types/union_has_no_zero_value":            {{12, 9, []string{"no zero value"}}},
+	"types/union_not_assignable_to_member":     {{13, 22, []string{"IOError"}}},
+	"types/union_not_comparable_to_nil":        {{12, 10, []string{"nil"}}},
 }
 
 func TestConformanceCasesCheck(t *testing.T) {

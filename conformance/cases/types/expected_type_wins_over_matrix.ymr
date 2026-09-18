@@ -1,0 +1,12 @@
+#@ case types/expected_type_wins_over_matrix
+#@ spec 04-expressions.md#composite-literals
+#@ exit 0
+#@ stdout
+#@ | 2
+
+module expected_type_wins_over_matrix
+
+func main() {
+    var xs: array[array[float]] = [[1.0, 2.0], [3.0, 4.0]]
+    print(len(xs[1]))
+}

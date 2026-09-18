@@ -1,0 +1,14 @@
+#@ case types/union_has_no_zero_value
+#@ spec 02-types.md#zero-values-and-definite-assignment
+#@ compile-error
+#@ | no zero value
+
+module union_has_no_zero_value
+
+enum IOError    { NotFound(string), }
+enum ParseError { UnexpectedEOF, }
+
+func main() {
+    var e: IOError | ParseError
+    print(str(e))
+}

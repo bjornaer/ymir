@@ -1,0 +1,14 @@
+#@ case types/nested_literal_ragged_is_array
+#@ spec 04-expressions.md#composite-literals
+#@ exit 0
+#@ stdout
+#@ | 1
+#@ | 2
+
+module nested_literal_ragged_is_array
+
+func main() {
+    xs := [[1.0], [2.0, 3.0]]
+    print(len(xs[0]))
+    print(len(xs[1]))
+}

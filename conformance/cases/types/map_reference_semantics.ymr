@@ -1,0 +1,18 @@
+#@ case types/map_reference_semantics
+#@ spec 02-types.md#mapk-v
+#@ exit 0
+#@ stdout
+#@ | 5
+#@ | false
+
+module map_reference_semantics
+
+func main() {
+    m := {"a": 1}
+    n := m
+    n["a"] = 5
+    print(m["a"])
+    delete(m, "a")
+    _, ok := n["a"]
+    print(ok)
+}

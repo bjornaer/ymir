@@ -1,0 +1,14 @@
+#@ case types/int_of_infinity_panics
+#@ spec 02-types.md#numeric-conversion
+#@ exit nonzero
+#@ stdout
+#@ | before
+
+module int_of_infinity_panics
+
+func main() {
+    zero := 0.0
+    inf := 1.0 / zero
+    print("before")
+    print(int(inf))
+}

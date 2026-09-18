@@ -1,0 +1,27 @@
+#@ case types/union_is_a_set
+#@ spec 02-types.md#union-types
+#@ exit 0
+#@ stdout
+#@ | ok
+#@ | ok
+
+module union_is_a_set
+
+# B | A is A | B, and A | A is A.
+enum IOError    { NotFound(string), }
+enum ParseError { UnexpectedEOF, }
+
+func takesReversed(e: ParseError | IOError) {
+    print("ok")
+}
+
+func takesDuplicated(e: IOError | IOError) {
+    print("ok")
+}
+
+func main() {
+    var e: IOError | ParseError = IOError.NotFound("x")
+    takesReversed(e)
+    var i: IOError = IOError.NotFound("y")
+    takesDuplicated(i)
+}

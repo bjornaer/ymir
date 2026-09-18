@@ -1,0 +1,20 @@
+#@ case types/enum_structural_equality
+#@ spec 04-expressions.md#operand-typing
+#@ exit 0
+#@ stdout
+#@ | true
+#@ | false
+#@ | false
+
+module enum_structural_equality
+
+enum Shape {
+    Circle(float),
+    Point,
+}
+
+func main() {
+    print(Circle(1.0) == Circle(1.0))
+    print(Circle(1.0) == Circle(2.0))
+    print(Circle(1.0) == Point)
+}

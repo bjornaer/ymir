@@ -1,0 +1,16 @@
+#@ case types/int_overflow_sub_panics
+#@ spec 02-types.md#integer-overflow
+#@ exit nonzero
+#@ stdout
+#@ | before
+
+module int_overflow_sub_panics
+
+func dec(n: int) -> int {
+    return n - 1
+}
+
+func main() {
+    print("before")
+    print(dec(-9223372036854775807 - 1))
+}

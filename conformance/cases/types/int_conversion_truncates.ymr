@@ -1,0 +1,17 @@
+#@ case types/int_conversion_truncates
+#@ spec 02-types.md#numeric-conversion
+#@ exit 0
+#@ stdout
+#@ | 2
+#@ | -2
+#@ | true
+#@ | true
+
+module int_conversion_truncates
+
+func main() {
+    print(int(2.9))
+    print(int(-2.9))
+    print(float(3) == 3.0)
+    print(float(-7) == -7.0)
+}

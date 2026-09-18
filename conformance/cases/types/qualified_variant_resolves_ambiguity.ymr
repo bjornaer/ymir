@@ -1,0 +1,21 @@
+#@ case types/qualified_variant_resolves_ambiguity
+#@ spec 02-types.md#enums
+#@ exit 0
+#@ stdout
+#@ | Point
+#@ | Point
+
+module qualified_variant_resolves_ambiguity
+
+enum Shape {
+    Point,
+}
+
+enum Marker {
+    Point,
+}
+
+func main() {
+    print(str(Shape.Point))
+    print(str(Marker.Point))
+}
