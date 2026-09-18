@@ -4,8 +4,8 @@
 where the project stands and what happens next. Update the *Status* and *Session log*
 sections whenever you do meaningful work.
 
-- **Last updated:** 2026-09-02
-- **Current phase:** Phase 3 — **complete**. Phase 4 (full classical language) not started.
+- **Last updated:** 2026-09-18
+- **Current phase:** Phase 4 — full classical language, **in progress** (M0 done).
 - **Blocking:** nothing. R1–R10 are resolved. Q6 blocks Phase 5; Q14 blocks the
   `quantum/` cases and Phase 7.
 
@@ -270,7 +270,7 @@ criterion, which already requires every non-`concurrency`, non-`quantum` case to
 - [x] **M7** — strings, `panic` with a stack trace, exit codes (2026-09-02)
 - [x] **M8** — CI runs the suite; phase close and the Phase 4 brief (2026-09-02)
 
-### Phase 4 — Full classical language  ← START HERE
+### Phase 4 — Full classical language  ← IN PROGRESS
 
 **What Phase 3 left you.** A working pipeline: `compiler/bytecode` compiles a checked
 tree reading types out of `check.Info`, and `vm/` executes it. `ymir run` type-checks
@@ -283,21 +283,43 @@ non-zero rather than compiling to nothing.
 `decl/main_returns_error` cannot be green without them: an error value *is* an enum
 value. Then structs and methods, then arrays and maps, then `match`.
 
-**Decide early:** what `str()` of an enum renders. Chapter 06 says "every enum has an
-auto-derived `str()`" and never says what it produces, and R9 writes `str(err)` to
-stderr, so the entry point's failure output depends on the answer.
+**Decided (R11, 2026-09-18):** `str()` of an enum is the bare variant name, payload in
+parentheses; `str(error.Msg(s))` is `s`. Case `types/enum_str`.
 
 Structs, enums, `match`, arrays, maps, tuples, closures, methods, errors, complex
 arithmetic and the numeric conversions.
 
-Inherits the nine run-cases Phase 3's corrected criterion left behind:
+Inherits the run-cases Phase 3's corrected criterion left behind:
 `decl/main_returns_error`,
-`types/complex_literal`, `types/nullable_narrowing`, `types/narrowing_else_branch`,
+`types/complex_literal`, `types/nullable_narrowing`,
 `expr/method_call`, `expr/map_two_value_form`, `expr/array_bounds_panic`,
-`control/for_in_runtime_array`, `control/terminating_statements`.
+`control/for_in_runtime_array`, `control/terminating_statements`, plus
+`errors/{error_set_subset,error_value_roundtrip,try_propagates}`,
+`match/wildcard_satisfies_exhaustiveness` and `types/enum_str`.
+*(`types/narrowing_else_branch` was listed here and already passes under Phase 3.)*
 
 - **Done when:** every non-`concurrency`, non-`quantum` case passes, and the suite has
   been grown to at least ~150 cases covering every normative **MUST** in chapters 01–06.
+
+**Milestones.** One commit each, straight to `main`. Every milestone appends the cases
+it turns green to the `Phase 3 run-cases` list in `.github/workflows/conformance.yml`,
+so CI ratchets and a green case cannot silently go red.
+
+- [x] **M0** — R11 (`str()` of an enum); `expr/array_bounds_panic` no longer passes on a
+      compile error; PLAN corrections (2026-09-18)
+- [ ] **M1** — enum values and error values → `decl/main_returns_error`, `errors/*`
+- [ ] **M2** — structs and methods → `expr/method_call`
+- [ ] **M3** — arrays, indexing with bounds panics, `for`-in → `control/for_in_runtime_array`,
+      `expr/array_bounds_panic`, `types/nullable_narrowing`
+- [ ] **M4** — maps, including the two-value form → `expr/map_two_value_form`
+- [ ] **M5** — `match` at runtime → `match/wildcard_satisfies_exhaustiveness`,
+      `control/terminating_statements`
+- [ ] **M6** — tuples and closures
+- [ ] **M7** — `str()`, numeric conversions, complex arithmetic → `types/complex_literal`,
+      `types/enum_str`
+- [ ] **M8** — phase close: full run, verification, PLAN update
+- [ ] **Suite growth** (parallel track) — one case per uncovered **MUST** in chapters
+      01–06 (58 MUST/MUST NOT at M0), toward ~150 cases
 
 ### Phase 5 — Concurrency  🚧 BLOCKED on the data-race question (chapter 07)
 
@@ -390,7 +412,7 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | R1 | How do user types occupy the `error` position? | — | **resolved: error sets** |
 | R2 | Error propagation operator | — | **resolved: `try`** |
 | Q2 | Is `Result[T,E]` in the stdlib alongside `(T, error)`? | Phase 6 | open, largely mooted by R1 |
-| Q3 | User-facing generics in v1? | Phase 2 | open |
+| Q3 | User-facing generics in v1? | Phase 6 (stdlib shape) | open; Phase 2 shipped without |
 | R9 | Does `main` return `int` or `error`? | — | **resolved: `main()` or `main() -> ?error`** |
 | R10 | How does the VM represent a value? `?int` is not a bare int64 | — | **resolved: one uniform tagged `Value`** |
 | R5 | Integer overflow: wrap, trap, or saturate? | — | **resolved: traps** |
@@ -402,10 +424,11 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | Q12 | Are `as` and `default` reserved words or contextual identifiers? | Phase 6 | open, found in Phase 1 |
 | Q14 | Where do the built-in quantum gates live? Not universe scope | Phase 7 | open, found in Phase 2 |
 | Q15 | Order of module-level `var` initializers | — | open, found in Phase 3 |
+| R11 | What does `str()` of an enum produce? | — | **resolved: bare variant name** |
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
 
-R1–R10 are recorded in `docs/spec/00-overview.md` under *Resolved questions*, with the
+R1–R11 are recorded in `docs/spec/00-overview.md` under *Resolved questions*, with the
 reasoning and the rejected alternatives. Do not reopen them without reading that.
 
 ## 7. Standing rules
@@ -1118,3 +1141,19 @@ being 0 made the arithmetic come out right anyway.
 
 **Next:** Phase 4. Start with enum values; the most cases depend on them, and an
 error value is one.
+
+---
+
+### 2026-09-18 — Phase 4 M0: R11, a false green, and the plan
+
+- **R11** recorded (separate spec commit): `str()` of an enum is the bare variant name,
+  payload in parentheses; `str(error.Msg(s))` is `s`, so `main` returning
+  `Error("could not start")` writes exactly that. New case `types/enum_str`.
+- **`expr/array_bounds_panic` was a false green.** It asserted only `exit nonzero`, and
+  exited 1 because the compiler reported "an array literal is not implemented yet". It
+  now also asserts `stdout` of `before`, printed ahead of the bad index, so only a
+  program that actually ran can pass. It was the only `exit nonzero` case passing that
+  way. Suite: 72 passed, 14 failed, 3 skipped (89 cases).
+- Corrections: the suite had 88 cases, not 85; `types/narrowing_else_branch` was listed
+  as Phase 4 but already passed; Q3 was marked as blocking Phase 2, which is closed.
+- Phase 4 milestones M1–M8 written above, plus a parallel suite-growth track.

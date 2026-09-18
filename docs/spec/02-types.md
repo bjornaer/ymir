@@ -113,7 +113,7 @@ append(xs, 4)    # mutates xs in place
 
 Indexing out of range is a **panic**. There is no unchecked variant in v1.
 *(Legacy's LLVM backend returned zero for an out-of-bounds read. Case
-`array/bounds_panic` asserts a panic.)*
+`expr/array_bounds_panic` asserts a panic.)*
 
 ### `map[K, V]`
 

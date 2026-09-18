@@ -1,10 +1,15 @@
 #@ case expr/array_bounds_panic
 #@ spec 02-types.md#arrayt
 #@ exit nonzero
+#@ stdout
+#@ | before
 
 module array_bounds_panic
 
+# "before" proves the program ran: a compile-time failure also exits non-zero,
+# and until 2026-09-18 this case passed on "array literal is not implemented".
 func main() {
     xs := [1, 2, 3]
+    print("before")
     print(xs[10])
 }
