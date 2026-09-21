@@ -504,10 +504,10 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
 
-All 27 of R1–R27 are recorded in `docs/spec/00-overview.md` under *Resolved questions*,
+All 30 of R1–R30 are recorded in `docs/spec/00-overview.md` under *Resolved questions*,
 with the reasoning and the rejected alternatives, and each names the case that pins it.
 Do not reopen them without reading that. The open rows above are exactly the open
-questions that file lists: Q2, Q3, Q6, Q7, Q12, Q14, Q15, Q28.
+questions that file lists: Q2, Q3, Q7, Q12, Q14, Q29.
 
 ## 7. Standing rules
 
