@@ -565,6 +565,19 @@ making those types non-sendable so sharing is impossible. **Blocks Phase 5.**
 `main` returning does not wait for spawned tasks. Go's choice here is widely regarded as
 its worst concurrency decision.
 
+### Q28 — What happens when a value contains itself?
+
+A struct has value semantics, but a struct *field* of array type shares storage, so
+`append(n.kids, n)` on `struct Node { kids: array[Node] }` builds a value that contains
+itself. Chapter 02 §Rendering and chapter 04's deep `==` are both defined recursively
+over such a value and never terminate.
+
+The implementation panics — `cannot render a value that contains itself` — which is loud
+and is not undefined behaviour, but it is not in chapter 06's list of what panics, and a
+cycle is not obviously a bug in the program the way an out-of-range index is. The
+alternatives are rendering a back-reference marker, as Python does, or forbidding the
+shape in the type system. Found while closing Phase 4. **Blocks nothing.**
+
 ### Q15 — In what order do module-level `var` initializers run?
 
 Chapter 03 makes module-scope declarations visible regardless of textual order, so

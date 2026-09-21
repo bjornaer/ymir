@@ -438,8 +438,18 @@ func (c *compiler) forStmt(x *ast.ForStmt) {
 	// "The init clause's bindings are scoped to the loop" (chapter 05 §for), so
 	// the whole statement is one scope.
 	c.beginScope()
+	before := len(c.locals)
 	if x.Init != nil {
 		c.stmt(x.Init)
+	}
+	// The init clause's bindings are what each iteration gets its own copy of
+	// (R19). Only a captured one is boxed, and only a boxed one can be
+	// observed to differ per iteration, so only those are re-boxed.
+	var perIteration []int32
+	for _, l := range c.locals[before:] {
+		if l.obj != nil && c.boxed[l.obj] {
+			perIteration = append(perIteration, l.slot)
+		}
 	}
 
 	start := c.fn.Chunk.Len()
@@ -458,6 +468,15 @@ func (c *compiler) forStmt(x *ast.ForStmt) {
 	post := int32(c.fn.Chunk.Len())
 	for _, pc := range l.continues {
 		c.fn.Chunk.Patch(pc, post)
+	}
+	// Each iteration ends by copying its bindings into fresh cells, so the
+	// closures it made keep this iteration's values and the post statement
+	// advances the next iteration's binding (R19, Go 1.22's rule).
+	for _, slot := range perIteration {
+		c.emit(OpGetLocal, slot, x.Keyword)
+		c.emit(OpUnbox, 0, x.Keyword)
+		c.emit(OpBox, 0, x.Keyword)
+		c.emit(OpSetLocal, slot, x.Keyword)
 	}
 	if x.Post != nil {
 		c.stmt(x.Post)

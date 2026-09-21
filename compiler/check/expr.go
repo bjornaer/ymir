@@ -60,6 +60,13 @@ func (c *checker) multiExpr(scope *Scope, e ast.Expr) (values []types.Type, know
 		// is the only index that yields two values.
 		rs := c.indexResults(scope, x)
 		c.info.Types[e] = rs[0]
+		if len(rs) == 2 && !types.IsInvalid(rs[0]) && !types.HasZeroValue(rs[0]) {
+			// There would be nothing to put in v when the key is absent
+			// (resolved question R18).
+			c.hint(x.Pos(),
+				"the two-value form needs a zero value for "+rs[0].String()+", which has none",
+				"check membership another way, or make the value type ?"+rs[0].String())
+		}
 		return rs, true
 	}
 	return []types.Type{c.expr(scope, e)}, true

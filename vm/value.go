@@ -12,6 +12,7 @@
 package vm
 
 import (
+	"math"
 	"strconv"
 	"strings"
 
@@ -358,14 +359,106 @@ func (v Value) Display() string {
 	case KindFloat:
 		return formatFloat(v.F)
 	case KindComplex:
-		return formatFloat(v.F) + signOf(v.G) + formatFloat(abs(v.G)) + "i"
+		// The sign comes from the imaginary part's sign bit, so -0.0 renders
+		// as `-0.0i` rather than `+-0.0i`.
+		return formatFloat(v.F) + signOf(v.G) + formatFloat(math.Abs(v.G)) + "i"
 	case KindString:
 		s, _ := v.Ref.(string)
 		return s
 	case KindEnum:
 		return v.AsEnum().display()
+	case KindStruct:
+		s := v.AsStruct()
+		var b strings.Builder
+		b.WriteString(s.Type.Name)
+		b.WriteByte('{')
+		for i, f := range s.Fields {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString(s.Type.Fields[i])
+			b.WriteString(": ")
+			b.WriteString(f.element())
+		}
+		b.WriteByte('}')
+		return b.String()
+	case KindArray:
+		return "[" + joinElements(v.AsArray().Elems) + "]"
+	case KindTuple:
+		elems := v.AsTuple().Elems
+		if len(elems) == 1 {
+			// A one-element tuple is written `(a,)`, and renders that way.
+			return "(" + elems[0].element() + ",)"
+		}
+		return "(" + joinElements(elems) + ")"
+	case KindMap:
+		m := v.AsMap()
+		keys, vals := m.Entries()
+		parts := make([]string, len(keys))
+		for i := range keys {
+			parts[i] = keys[i].element() + ": " + vals[i].element()
+		}
+		return "{" + strings.Join(parts, ", ") + "}"
+	case KindMatrix:
+		m := v.AsMatrix()
+		rows := make([]string, m.Rows)
+		for i := range rows {
+			rows[i] = "[" + joinElements(m.Elems[i*m.Cols:(i+1)*m.Cols]) + "]"
+		}
+		return "[" + strings.Join(rows, ", ") + "]"
 	}
+	// A function or a channel has no rendering, and the checker rejects
+	// printing one (chapter 02 §Rendering), so reaching here is a bug.
 	return "<value>"
+}
+
+// element renders a value in element position — inside a struct, array, map,
+// tuple or matrix — where a string is quoted so the output reads back as the
+// same literal (chapter 02 §Rendering, resolved question R12). Everything else,
+// an enum included, renders by its own str().
+func (v Value) element() string {
+	if v.Kind == KindString {
+		return quote(v.String())
+	}
+	return v.Display()
+}
+
+func joinElements(vs []Value) string {
+	parts := make([]string, len(vs))
+	for i, v := range vs {
+		parts[i] = v.element()
+	}
+	return strings.Join(parts, ", ")
+}
+
+// quote writes a string as an Ymir string literal, using chapter 01's escapes.
+func quote(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '\\':
+			b.WriteString(`\\`)
+		case '"':
+			b.WriteString(`\"`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		case 0:
+			b.WriteString(`\0`)
+		default:
+			if r < 0x20 || r == 0x7f {
+				b.WriteString(`\u{` + strconv.FormatInt(int64(r), 16) + "}")
+				continue
+			}
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
 }
 
 // display renders an enum per resolved question R11: the bare variant name,
@@ -412,17 +505,10 @@ func formatFloat(f float64) string {
 }
 
 func signOf(f float64) string {
-	if f < 0 {
+	if math.Signbit(f) {
 		return "-"
 	}
 	return "+"
-}
-
-func abs(f float64) float64 {
-	if f < 0 {
-		return -f
-	}
-	return f
 }
 
 // Equal implements `==`, which chapter 04 defines on any unrestricted type.
@@ -463,6 +549,11 @@ func Equal(a, b Value) bool {
 		// Reference identity (chapter 04). A declared function is one
 		// Closure per program (VM.funcRef), so `f == f` holds.
 		return a.AsFunc() == b.AsFunc()
+	case KindMatrix:
+		// "Equal shape and equal elements; different shapes are unequal"
+		// (chapter 04 §Operand typing, resolved question R22).
+		x, y := a.AsMatrix(), b.AsMatrix()
+		return x.Rows == y.Rows && x.Cols == y.Cols && allEqual(x.Elems, y.Elems)
 	case KindMap:
 		x, y := a.AsMap(), b.AsMap()
 		if x.Len() != y.Len() {
@@ -475,6 +566,50 @@ func Equal(a, b Value) bool {
 			}
 		}
 		return true
+	}
+	return false
+}
+
+// cyclic reports whether a value contains itself, directly or through the
+// arrays and maps it holds.
+//
+// Structs have value semantics, but a struct field of array type shares
+// storage, so `append(n.kids, n)` builds a value that contains itself.
+// Rendering or comparing one would recurse forever, which crashes the process
+// rather than failing as a program: the VM panics instead (see OpPrint). What
+// the language *should* do here is open question Q28.
+func cyclic(v Value) bool { return findCycle(v, map[any]bool{}) }
+
+func findCycle(v Value, path map[any]bool) bool {
+	var kids []Value
+	switch v.Kind {
+	case KindArray:
+		kids = v.AsArray().Elems
+	case KindStruct:
+		kids = v.AsStruct().Fields
+	case KindTuple:
+		kids = v.AsTuple().Elems
+	case KindEnum:
+		kids = v.AsEnum().Payload
+	case KindMap:
+		keys, vals := v.AsMap().Entries()
+		kids = append(keys, vals...)
+	case KindMatrix:
+		return false // elements are floats or complexes
+	default:
+		return false
+	}
+	if v.Ref != nil {
+		if path[v.Ref] {
+			return true
+		}
+		path[v.Ref] = true
+		defer delete(path, v.Ref)
+	}
+	for _, k := range kids {
+		if findCycle(k, path) {
+			return true
+		}
 	}
 	return false
 }

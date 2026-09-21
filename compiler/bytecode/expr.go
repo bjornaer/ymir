@@ -181,17 +181,6 @@ func (c *compiler) binary(x *ast.BinaryExpr) {
 	switch x.Op {
 	// Equality is not typed: chapter 04 defines it on any unrestricted type,
 	// so it dispatches on the value's kind at runtime.
-	case token.EQL, token.NEQ:
-		if isMatrix(t) {
-			// Chapter 04 gives == its meaning on array, map, struct, enum,
-			// chan and func, and leaves matrix out (open question Q26).
-			c.errs.AddHint(x.OpPos,
-				"`"+x.Op.String()+"` on a matrix is not specified",
-				"chapter 04 §Operand typing does not say what matrix equality is; open question Q26 in PLAN.md")
-			return
-		}
-	}
-	switch x.Op {
 	case token.EQL:
 		c.emit(OpEq, 0, x.OpPos)
 		return
@@ -379,17 +368,11 @@ func (c *compiler) call(x *ast.CallExpr) int {
 			return 1
 
 		case "str":
-			if c.refuseUnrenderable(x.Args) {
-				return 1
-			}
 			c.expr(x.Args[0])
 			c.emit(OpStr, 0, id.Pos())
 			return 1
 
 		case "print":
-			if c.refuseUnrenderable(x.Args) {
-				return 0
-			}
 			for _, a := range x.Args {
 				c.expr(a)
 			}

@@ -1,10 +1,13 @@
 package vm
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/bjornaer/ymir/compiler/bytecode"
+	"github.com/bjornaer/ymir/compiler/check"
+	"github.com/bjornaer/ymir/compiler/parser"
 )
 
 // runProgram executes a hand-built program and returns its stdout.
@@ -222,3 +225,78 @@ var (
 	notFound    = &bytecode.Variant{Enum: "IOError", Name: "NotFound", Arity: 1}
 	msg         = &bytecode.Variant{Enum: "error", Name: "Msg", Arity: 1, IsError: true}
 )
+
+func TestCompositeRendering(t *testing.T) {
+	// Chapter 02 §Rendering (R12): composites render literal-like, and a
+	// string in element position is quoted so the output reads back as the
+	// same literal. A top-level string is not.
+	pt := &bytecode.Struct{Name: "P", Fields: []string{"x", "s"}}
+	m := NewMap()
+	m.Set(Str("a"), Int(1))
+	for _, tc := range []struct {
+		v    Value
+		want string
+	}{
+		{Str("a, b"), "a, b"},
+		{MakeArray([]Value{Int(1), Int(2)}), "[1, 2]"},
+		{MakeArray([]Value{Str("a"), Str("b, c")}), `["a", "b, c"]`},
+		{MakeArray(nil), "[]"},
+		{MakeStruct(pt, []Value{Int(1), Str("q")}), `P{x: 1, s: "q"}`},
+		{MakeMap(m), `{"a": 1}`},
+		{MakeTuple([]Value{Int(1), Str("x")}), `(1, "x")`},
+		{MakeTuple([]Value{Int(2)}), "(2,)"},
+		{MakeMatrix(&Matrix{Rows: 2, Cols: 1, Elems: []Value{Float(1), Float(2.5)}}), "[[1.0], [2.5]]"},
+		// An enum payload keeps R11's unquoted form, even inside a composite.
+		{MakeArray([]Value{MakeEnum(notFound, []Value{Str("/x")})}), "[NotFound(/x)]"},
+		{MakeEnum(notFound, []Value{MakeArray([]Value{Str("a")})}), `NotFound(["a"])`},
+		{MakeArray([]Value{Str("say \"hi\"\n\t\\"), Str("\x01"), Str("é")}), `["say \"hi\"\n\t\\", "\u{1}", "é"]`},
+		{MakeArray([]Value{Nil(), Bool(true)}), "[nil, true]"},
+	} {
+		if got := tc.v.Display(); got != tc.want {
+			t.Errorf("Display() = %s, want %s", got, tc.want)
+		}
+	}
+}
+
+func TestComplexSignUsesTheSignBit(t *testing.T) {
+	// R23: -0.0 imaginary renders as `-0.0i`, not `+-0.0i`.
+	negZero := Float(0)
+	negZero.F = -negZero.F
+	if got := Complex(1, negZero.F).Display(); got != "1.0-0.0i" {
+		t.Errorf("Display() = %s, want 1.0-0.0i", got)
+	}
+}
+
+func TestCyclicValuesPanicRatherThanCrash(t *testing.T) {
+	// A struct field of array type shares storage, so a value can contain
+	// itself. Rendering or comparing one recursed until the process died;
+	// it is a panic now (open question Q28).
+	src := `module t
+
+struct Node { kids: array[Node], }
+
+func main() {
+    n := Node{kids: []}
+    append(n.kids, n)
+    print("built")
+    print(n)
+}
+`
+	file, _ := parser.ParseFile("t.ymr", src)
+	info, errs := check.Check(file, "t.ymr", src)
+	if !errs.Empty() {
+		t.Fatalf("check:\n%s", errs.Render())
+	}
+	prog, errs := bytecode.Compile(file, info, "t.ymr", src)
+	if !errs.Empty() {
+		t.Fatalf("compile:\n%s", errs.Render())
+	}
+	out, _, err := runProgram(t, prog)
+	var p *Panic
+	if !errors.As(err, &p) || !strings.Contains(p.Msg, "contains itself") {
+		t.Fatalf("err = %v, want a panic about a self-containing value", err)
+	}
+	if out != "built\n" {
+		t.Errorf("stdout = %q, want %q", out, "built\n")
+	}
+}

@@ -181,6 +181,10 @@ const (
 	OpMapDelete
 	OpMapEntries
 
+	// OpBytes pops a string and pushes an array of its bytes as ints, which is
+	// what `for b in s` iterates (chapter 05 §for).
+	OpBytes
+
 	// OpChars pops a string and pushes chars(s), an array of its Unicode
 	// scalar values as ints (chapter 02 §string).
 	OpChars
@@ -323,6 +327,7 @@ var opNames = [...]string{
 	OpMapSet:      "MapSet",
 	OpMapDelete:   "MapDelete",
 	OpMapEntries:  "MapEntries",
+	OpBytes:       "Bytes",
 	OpChars:       "Chars",
 	OpBox:         "Box",
 	OpUnbox:       "Unbox",

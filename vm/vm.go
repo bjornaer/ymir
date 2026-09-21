@@ -175,7 +175,11 @@ func (v *VM) run() error {
 			return v.newPanic(msg.Display())
 
 		case bytecode.OpStr:
-			v.push(Str(v.pop().Display()))
+			x := v.pop()
+			if cyclic(x) {
+				return v.newPanic("cannot render a value that contains itself")
+			}
+			v.push(Str(x.Display()))
 
 		case bytecode.OpMakeEnum:
 			variant := v.prog.Variants[in.A]
@@ -353,6 +357,14 @@ func (v *VM) run() error {
 			v.push(MakeArray(keys))
 			v.push(MakeArray(vals))
 
+		case bytecode.OpBytes:
+			b := v.pop().String()
+			elems := make([]Value, len(b))
+			for j := 0; j < len(b); j++ {
+				elems[j] = Int(int64(b[j]))
+			}
+			v.push(MakeArray(elems))
+
 		case bytecode.OpChars:
 			rs := []rune(v.pop().String())
 			elems := make([]Value, len(rs))
@@ -485,6 +497,9 @@ func (v *VM) doPrint(argc int) error {
 	args := v.stack[len(v.stack)-argc:]
 	parts := make([]string, argc)
 	for i, a := range args {
+		if cyclic(a) {
+			return v.newPanic("cannot render a value that contains itself")
+		}
 		parts[i] = a.Display()
 	}
 	v.stack = v.stack[:len(v.stack)-argc]

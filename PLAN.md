@@ -1,17 +1,14 @@
-**Milestones.** One commit each, straight to `main`. Every milestone deletes the cases it
-turns green from `conformance/expected_failures.txt`; CI fails on any failure not listed
-there and on any listed case that passes, so the suite only ratchets forward.
-
 # Ymir — Migration Plan
 
 **Read this first if you are picking up cold.** It is the single source of truth for
 where the project stands and what happens next. Update the *Status* and *Session log*
 sections whenever you do meaningful work.
 
-- **Last updated:** 2026-09-18
-- **Current phase:** Phase 4 — full classical language, **in progress** (M0–M7 done; M8, the phase close, is next).
-- **Blocking:** nothing. R1–R10 are resolved. Q6 blocks Phase 5; Q14 blocks the
-  `quantum/` cases and Phase 7.
+- **Last updated:** 2026-09-21
+- **Current phase:** Phase 4 — full classical language, **complete**. Phase 5 (concurrency) is next.
+- **Blocking:** **Q6 blocks Phase 5**, which is the next phase: what happens when two
+  tasks share an `array` or a `map` is still unspecified. Q14 blocks the `quantum/`
+  cases and Phase 7. R1–R27 are resolved; Q15 and Q28 are open but block nothing.
 
 ---
 
@@ -305,9 +302,9 @@ Inherits the run-cases Phase 3's corrected criterion left behind:
 - **Done when:** every non-`concurrency`, non-`quantum` case passes, and the suite has
   been grown to at least ~150 cases covering every normative **MUST** in chapters 01–06.
 
-**Milestones.** One commit each, straight to `main`. Every milestone appends the cases
-it turns green to the `Run-cases that must pass` list in `.github/workflows/conformance.yml`,
-so CI ratchets and a green case cannot silently go red.
+**Milestones.** One commit each, straight to `main`. Every milestone deletes the cases it
+turns green from `conformance/expected_failures.txt`; CI fails on any failure not listed
+there and on any listed case that passes, so the suite only ratchets forward.
 
 - [x] **M0** — R11 (`str()` of an enum); `expr/array_bounds_panic` no longer passes on a
       compile error; PLAN corrections (2026-09-18)
@@ -327,17 +324,36 @@ so CI ratchets and a green case cannot silently go red.
 - [x] **M6** — tuples, closures, function values, and every assignment form (2026-09-18)
 - [x] **M7** — `str()`, numeric conversions, complex arithmetic, matrices, constants →
       `types/complex_literal` and every other non-concurrency case (2026-09-18)
-- [ ] **M8** — phase close: full run, verification, PLAN update
+- [x] **M8** — R12–R27 implemented, phase close (2026-09-21)
 - [ ] **Suite growth** (parallel track) — one case per uncovered **MUST** in chapters
       01–06 (58 MUST/MUST NOT at M0), toward ~150 cases
 
-### Phase 5 — Concurrency  🚧 BLOCKED on the data-race question (chapter 07)
+### Phase 5 — Concurrency  ← NEXT, 🚧 BLOCKED on the data-race question (chapter 07)
 
 `spawn`, `chan[T]`, `select`, `close`, ranging over a channel.
 
-- Resolve first: shared `array`/`map` across tasks is currently *unspecified* behavior,
-  the one hole in "no undefined behavior in safe code." Decide between a VM race
-  detector and making those types non-sendable.
+**What Phase 4 left you.** Everything classical runs, and the three `concurrency/` cases
+are the only non-quantum ones failing. `spawn`, a channel send, a receive and `select`
+each report "not implemented yet" with a position, so the gaps are visible from the
+compiler rather than from this file. `make_chan` type-checks; nothing builds a channel
+at runtime yet.
+
+**Resolve first: Q6.** Shared `array`/`map` across tasks is *unspecified*, the one hole
+in "no undefined behaviour in safe code". Decide between a race detector in the VM and
+making those types non-sendable. Q7 (structured concurrency instead of a detached
+`spawn`) is worth deciding at the same time, since both change what `spawn` means.
+
+**Where to start.** `make_chan`, send and receive on an unbuffered channel, then
+`spawn`. D4 chose Go so that goroutines host the concurrency model 1:1: a task is a
+goroutine running its own VM over the shared program, and a channel is a Go channel of
+`Value`. The three failing cases are the first target, in this order:
+`concurrency/channel_roundtrip`, then the two panic cases
+(`send_on_closed_channel_panics`, `close_closed_channel_panics`).
+
+*Watch:* chapter 07 was written before R26 and still describes a channel's zero value in
+places other than §Channels; a `chan[T]` is never `nil`. `select` has a `default` case,
+which is open question Q12's other half.
+
 - **Done when:** the `concurrency/` category passes, plus a stress case run under
   repetition without flaking.
 
@@ -450,6 +466,7 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | R25 | Can a non-`mut` parameter, its fields or elements be assigned? | — | **resolved: no** |
 | R26 | Does `chan[T]` have a zero value? | — | **resolved: no; chapter 02 wins over 07** |
 | R27 | `break`/`continue` inside a `match` arm | — | **resolved: act on the enclosing loop** |
+| Q28 | What happens when a value contains itself (a struct with an `array` field of its own type)? | — | open, found in Phase 4 M8; rendering or comparing one is a runtime panic, where it used to crash the process |
 | R11 | What does `str()` of an enum produce? | — | **resolved: bare variant name** |
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
@@ -1445,3 +1462,69 @@ error value is one.
   - `types/{int_of_infinity_panics,int_of_nan_panics,int_of_out_of_range_panics}`;
   - `types/nested_literal_rectangular_is_matrix`.
 - For M8: `ymir version` still reports "phase 3: bytecode and VM".
+
+### 2026-09-21 — Phase 4 M8: sixteen decisions recorded, implemented, and the phase closes
+
+Two commits: the spec, then the implementation.
+
+- **R12–R27 recorded** in `docs/spec/00-overview.md` and written into the normative
+  chapters, each with the case that pins it. The user decided every open Phase 4 gap;
+  R12 (rendering composites), R19 (a fresh loop binding per iteration, every form),
+  R21 (`int`/`float` of a complex), R22 (matrix `==`), R25 (nothing reached through a
+  non-`mut` parameter is assignable) and R26 (`chan` has no zero value) each changed
+  behaviour rather than merely describing it.
+- **R25 was not what the brief assumed.** The checker rejected assigning a non-`mut`
+  parameter's *fields* but allowed writes to its *elements*, on the reasoning that
+  arrays and maps have reference semantics. Chapter 04 says an index assignment is legal
+  only "where the base is mutable", and `append`/`delete` already required `mut`, so the
+  decision is what chapter 04 already implied; it is still a behaviour change, and no
+  case relied on the old behaviour. `++` was checked for neither mutability nor type.
+- **The rules the checker now owns rather than the compiler:** rendering a function or
+  channel, `int`/`float` of a complex, the two-value map form without a zero value, and
+  a statically-known matrix shape mismatch. `ymir check` reports all of them.
+- **Found while closing: a value can contain itself**, through a struct field of array
+  type, and rendering or comparing one recursed until the Go runtime killed the process.
+  Now a panic. Filed as **Q28** rather than decided.
+- **The harness got stricter, twice.** A `compile-error` case now fails if the program
+  wrote to stdout, and stderr is matched with the case's own path removed: diagnostics
+  print the path, so a case asserting a word that appears in its own file name would
+  accept *any* error. 37 existing cases were in that position; all still pass, so their
+  messages genuinely contain the text. New `stderr-contains` directive, used to
+  strengthen `expr/array_bounds_panic`, `decl/main_returns_error` and
+  `errors/panic_exit_code`.
+- `ymir version` no longer says "phase 3". A stray "Milestones." paragraph that had been
+  sitting above this file's title is back in the Phase 4 section, with the CI wording
+  corrected.
+- Suite: **261 passed, 3 failed, 3 skipped** (from 230 / 3 / 3, with 33 cases added).
+  The three failures are `concurrency/*`; the three skips are `quantum/*`.
+
+---
+
+## Phase 4 is complete
+
+**261 passed, 3 failed, 3 skipped** over 267 cases, from Phase 3's 73 / 12 / 3 over 88.
+Every case outside `concurrency/` and `quantum/` passes. The three failures are the
+channel cases Phase 5 will take; the three skips are Phase 7's.
+
+The classical language runs end to end: enums and error values with `try`, structs and
+methods, arrays, maps, tuples, closures and function values, `match`, every assignment
+form, numeric conversions, complex arithmetic, matrices, and constants.
+
+**Resolved during the phase:** R11 (`str()` of an enum), then R12–R27 — sixteen
+decisions covering composite rendering, evaluation order, `range`, `copy`, loop
+bindings, map iteration, matrix equality, float rendering, the module-root rule, `mut`
+parameters, `chan`'s zero value and `break` inside a `match`.
+
+**Found and fixed rather than papered over:** a `break`/`continue` stack miscompile from
+Phase 3 that made later locals read dead slots; range-loop variables typed `invalid`, so
+type errors inside a `for`-in body went unreported; `const` unusable at runtime; `++`
+unchecked; `print` of an array silently writing `<value>`; and a self-containing value
+crashing the process.
+
+**Left open, deliberately:** Q15, the order of module-level `var` initializers — the
+user was not asked about it, and it still runs in declaration order, so a `var` that
+names one declared below it reads a zero value. Q28, what a self-containing value should
+do. Neither blocks Phase 5.
+
+**Next:** Phase 5, which is blocked on Q6 (data races on shared `array`/`map`) and
+should decide Q7 at the same time.

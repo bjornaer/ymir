@@ -386,7 +386,14 @@ func (c *checker) stmt(scope *Scope, s ast.Stmt) {
 		c.assign(scope, x)
 
 	case *ast.IncDecStmt:
-		c.expr(scope, x.X)
+		// "x++ is equivalent to x += 1" (chapter 05 §Assignment), so the
+		// target must be assignable and must be an int.
+		t := c.expr(scope, x.X)
+		c.requireAssignableTarget(scope, x.X, token.Kind(x.Tok).String())
+		if !types.IsInvalid(t) && !types.Identical(t, types.Int) {
+			c.errorf(x.TokPos, "invalid operation: %s is defined only on int, got %s",
+				token.Kind(x.Tok), t)
+		}
 
 	case *ast.IfStmt:
 		c.condition(scope, x.Cond, "if")
@@ -670,11 +677,16 @@ func (c *checker) rhsValues(scope *Scope, s *ast.AssignStmt) []types.Type {
 // rootOf walks a selector chain down to the binding it starts from.
 func rootOf(e ast.Expr) ast.Expr {
 	for {
-		sel, ok := e.(*ast.SelectorExpr)
-		if !ok {
+		switch x := e.(type) {
+		case *ast.SelectorExpr:
+			e = x.X
+		case *ast.IndexExpr:
+			e = x.X
+		case *ast.ParenExpr:
+			e = x.X
+		default:
 			return e
 		}
-		e = sel.X
 	}
 }
 
@@ -725,12 +737,24 @@ func (c *checker) assignTarget(scope *Scope, l ast.Expr, value types.Type, s *as
 		c.assignableTo(l.Pos(), value, target, "an assignment")
 	}
 
-	if sel, ok := l.(*ast.SelectorExpr); ok {
-		// "Assignment to an index or field is legal where the base is
-		// mutable" (chapter 04). A struct has value semantics, so writing a
-		// field through a non-mut parameter writes to a copy. array and map
-		// have reference semantics, so indexing through one is fine.
-		c.requireMutable(rootOf(sel), "assign to "+sel.Sel.Name)
+	c.requireAssignableTarget(scope, l, "assign")
+}
+
+// requireAssignableTarget reports a target that may not be written: a constant,
+// a non-variable, or anything reached through a binding that is not mutable —
+// which includes every field and element of a non-`mut` parameter (chapter 03
+// §Parameter passing, resolved question R25).
+func (c *checker) requireAssignableTarget(scope *Scope, l ast.Expr, what string) {
+	switch t := l.(type) {
+	case *ast.SelectorExpr:
+		// "Assignment to an index or field is legal where the base is mutable"
+		// (chapter 04). Everything reached through a non-`mut` parameter is
+		// immutable, arrays and maps included: without `mut` the callee may
+		// read the caller's storage but not write through the parameter
+		// (chapter 03 §Parameter passing, resolved question R25).
+		c.requireMutable(rootOf(t), what+" "+t.Sel.Name)
+	case *ast.IndexExpr:
+		c.requireMutable(rootOf(t), what+" an element of "+calleeName(rootOf(t)))
 	}
 
 	if id, ok := l.(*ast.Ident); ok {
@@ -768,11 +792,11 @@ func (c *checker) declareLocal(scope *Scope, id *ast.Ident, t types.Type) {
 
 // rangeVars types the variables of `for a, b in x` (chapter 05 §for):
 // `for x in xs` over array[T] binds T; `for i, x in enumerate(xs)` ranges over
-// array[tuple[int, T]] and binds the pair; `for k, v in m` binds K and V.
+// array[tuple[int, T]] and binds the pair; `for k, v in m` binds K and V, and
+// `for k in m` binds K; `for b in s` over a string binds an int byte.
 //
-// A form chapter 05 does not pin — a string, one name over a map, two names
-// over a plain array — stays Invalid, which checks leniently. That is the
-// pre-existing behaviour for every form, kept where the spec gives no answer.
+// A form chapter 05 does not pin — two names over a plain array, any form over
+// something that is not iterable — stays Invalid, which checks leniently.
 func rangeVars(over types.Type, names int) []types.Type {
 	out := make([]types.Type, names)
 	for i := range out {
@@ -786,8 +810,16 @@ func rangeVars(over types.Type, names int) []types.Type {
 			copy(out, t.Elems)
 		}
 	case *types.Map:
-		if names == 2 {
+		switch names {
+		case 1:
+			out[0] = x.Key // "for k in m yields its keys" (R16)
+		case 2:
 			out[0], out[1] = x.Key, x.Value
+		}
+	case *types.Basic:
+		// "for b in s yields its bytes as int, consistent with s[i]" (R16).
+		if x.Kind == types.KindString && names == 1 {
+			out[0] = types.Int
 		}
 	}
 	return out

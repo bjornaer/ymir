@@ -184,6 +184,8 @@ func (c *compiler) arrayBuiltin(name string, x *ast.CallExpr) (results int, ok b
 // rangeStmt compiles the range form of `for` (chapter 05 §for):
 //
 //	for x in xs                  over array[T]
+//	for b in s                   over a string, byte by byte
+//	for k in m                   over map[K, V], keys only
 //	for i, x in enumerate(xs)    over array[tuple[int, T]], spread across the names
 //	for k, v in m                over map[K, V]
 //
@@ -203,6 +205,7 @@ func (c *compiler) rangeStmt(x *ast.RangeStmt) {
 	over := types.Underlying(c.typeOf(x.X))
 	sources := 0
 	unpack := false // each element is a tuple spread across the names
+	isString := false
 	switch t := over.(type) {
 	case *types.Array:
 		sources = 1
@@ -211,18 +214,33 @@ func (c *compiler) rangeStmt(x *ast.RangeStmt) {
 			unpack = true
 		}
 	case *types.Map:
-		sources = 2
+		// Two names bind key and value; one binds the key (R16). Either way
+		// the loop walks a snapshot taken now (R17).
+		sources = len(x.Names)
+		if sources != 1 && sources != 2 {
+			sources = 2
+		}
+	case *types.Basic:
+		if t.Kind == types.KindString {
+			// "for b in s yields its bytes as int, consistent with s[i]" (R16).
+			sources, isString = 1, true
+		}
 	}
 	if sources == 0 || (len(x.Names) != sources && !unpack) {
-		// A string, and one name over a map, are unpinned (Q20).
 		c.unsupported(x.Pos(), "this form of `for`-in")
 		return
 	}
 
 	c.beginScope()
 	c.expr(x.X)
-	if sources == 2 {
+	if isString {
+		c.emit(OpBytes, 0, x.Keyword)
+	}
+	if _, isMap := over.(*types.Map); isMap {
 		c.emit(OpMapEntries, 0, x.Keyword)
+		if sources == 1 {
+			c.emit(OpPop, 0, x.Keyword) // the values; only the keys are bound
+		}
 	}
 	src := make([]int32, sources)
 	for j := range src {

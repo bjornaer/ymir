@@ -160,17 +160,15 @@ func TestLineTableTracksTheSource(t *testing.T) {
 	}
 }
 
-func TestUnspecifiedOrUnsupportedStructUsesReport(t *testing.T) {
-	// Rendering a struct is unspecified (R11 covers enums only), and a mut
-	// parameter that is not a struct needs a reference to a binding, which
-	// does not exist yet. Both must say so rather than compile to a guess.
+func TestUnsupportedFormsReport(t *testing.T) {
+	// What is left for the compiler to refuse after R12-R27: a `mut`
+	// parameter that is not a struct, array or map needs a reference to the
+	// caller's binding, which the VM does not have, and rebinding a `mut`
+	// array or map parameter needs the same. Each must say so rather than
+	// compile to a guess.
 	for src, want := range map[string]string{
-		"module t\n\nstruct P { x: int, }\n\nfunc main() {\n    p := P{x: 1}\n    print(p)\n}\n":                                                                                               "rendering a P",
-		"module t\n\nfunc inc(n: mut int) {\n    n = n + 1\n}\n\nfunc main() {\n    k := 1\n    inc(k)\n}\n":                                                                                   "`mut` parameter",
-		"module t\n\nenum E { A, }\n\nfunc main() {\n    var m: map[string, E] = {}\n    v, ok := m[\"x\"]\n    if ok {\n        match v {\n            A => print(1),\n        }\n    }\n}\n": "two-value form on a map of E is not specified",
-		"module t\n\nfunc main() {\n    a := [[1.0]]\n    print(a == a)\n}\n":                                                                                                                  "`==` on a matrix is not specified",
-		"module t\n\nfunc main() {\n    print(int(1.0 + 2.0i))\n}\n":                                                                                                                           "int(complex) is not specified",
-		"module t\n\nfunc f(xs: mut array[int]) {\n    xs = [1]\n}\n\nfunc main() {\n    var ys: array[int]\n    f(ys)\n}\n":                                                                   "reassigning a `mut` array[int] parameter",
+		"module t\n\nfunc inc(n: mut int) {\n    n = n + 1\n}\n\nfunc main() {\n    k := 1\n    inc(k)\n}\n":                 "`mut` parameter",
+		"module t\n\nfunc f(xs: mut array[int]) {\n    xs = [1]\n}\n\nfunc main() {\n    var ys: array[int]\n    f(ys)\n}\n": "reassigning a `mut` array[int] parameter",
 	} {
 		_, errs := compileSrc(t, src)
 		if !strings.Contains(errs, want) {

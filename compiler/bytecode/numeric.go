@@ -29,9 +29,9 @@ func (c *compiler) conversion(name string, x *ast.CallExpr) {
 	case types.Identical(from, c.conversionTarget(name)):
 		// int(int), float(float), complex(complex): the value itself.
 	default:
-		c.errs.AddHint(x.Pos(),
-			name+"("+from.String()+") is not specified",
-			"chapter 02 §Numeric conversion defines float(int), int(float) and complex(int or float); use real() or imag() for a complex; open question Q25 in PLAN.md")
+		// The checker rejects every other combination (R21), so this is a
+		// disagreement between the two passes rather than a program error.
+		c.errs.Addf(x.Pos(), "internal: %s(%s) reached the compiler", name, from)
 	}
 }
 

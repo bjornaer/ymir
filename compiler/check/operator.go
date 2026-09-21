@@ -85,11 +85,13 @@ func (c *checker) binaryExpr(scope *Scope, x *ast.BinaryExpr) types.Type {
 	case token.ADD:
 		// int, float, complex, string, matrix
 		if types.IsNumeric(t) || types.Identical(t, types.String) || isMatrix(t) {
+			c.requireMatchingShapes(x, t)
 			return c.foldedResult(x, t)
 		}
 
 	case token.SUB, token.MUL:
 		if types.IsNumeric(t) || isMatrix(t) {
+			c.requireMatchingShapes(x, t)
 			return c.foldedResult(x, t)
 		}
 
@@ -108,6 +110,7 @@ func (c *checker) binaryExpr(scope *Scope, x *ast.BinaryExpr) types.Type {
 
 	case token.AT:
 		if isMatrix(t) {
+			c.requireMatchingShapes(x, t)
 			return t
 		}
 		c.errorf(x.OpPos, "invalid operation: @ is matrix multiplication, got %s", t)
@@ -223,4 +226,80 @@ func isNilType(t types.Type) bool { return t == types.Nil }
 func isMatrix(t types.Type) bool {
 	_, ok := t.(*types.Matrix)
 	return ok
+}
+
+// A shape is a matrix's dimensions where they are known statically.
+type shape struct{ rows, cols int }
+
+// requireMatchingShapes reports a matrix operation whose operands' shapes are
+// both known statically and do not match.
+//
+// "Dimension mismatch in `@`, `+`, `-` or `*` is a compile error where both
+// operands' shapes are known statically, and a panic otherwise" (chapter 02
+// §matrix). A shape is known for a literal and for an operation over operands
+// whose shapes are known; a binding's shape is not tracked.
+func (c *checker) requireMatchingShapes(x *ast.BinaryExpr, t types.Type) {
+	if !isMatrix(t) {
+		return
+	}
+	a, aok := c.shapeOf(x.X)
+	b, bok := c.shapeOf(x.Y)
+	if !aok || !bok {
+		return
+	}
+	if x.Op == token.AT {
+		if a.cols != b.rows {
+			c.errorf(x.OpPos, "invalid operation: shapes %dx%d and %dx%d cannot be multiplied",
+				a.rows, a.cols, b.rows, b.cols)
+		}
+		return
+	}
+	if a != b {
+		c.errorf(x.OpPos, "invalid operation: %s needs matrices of one shape, got %dx%d and %dx%d",
+			x.Op, a.rows, a.cols, b.rows, b.cols)
+	}
+}
+
+// shapeOf returns an expression's matrix shape where it is known statically.
+func (c *checker) shapeOf(e ast.Expr) (shape, bool) {
+	switch x := e.(type) {
+	case *ast.ParenExpr:
+		return c.shapeOf(x.X)
+
+	case *ast.ArrayLit:
+		if !isMatrix(c.info.TypeOf(x)) {
+			return shape{}, false
+		}
+		s := shape{rows: len(x.Elements)}
+		for i, row := range x.Elements {
+			r, ok := row.(*ast.ArrayLit)
+			if !ok {
+				return shape{}, false
+			}
+			if i == 0 {
+				s.cols = len(r.Elements)
+			} else if len(r.Elements) != s.cols {
+				return shape{}, false // ragged; not a matrix anyway
+			}
+		}
+		return s, true
+
+	case *ast.BinaryExpr:
+		a, aok := c.shapeOf(x.X)
+		b, bok := c.shapeOf(x.Y)
+		if !aok || !bok {
+			return shape{}, false
+		}
+		if x.Op == token.AT {
+			if a.cols != b.rows {
+				return shape{}, false // already reported where it was written
+			}
+			return shape{rows: a.rows, cols: b.cols}, true
+		}
+		if a != b {
+			return shape{}, false
+		}
+		return a, true
+	}
+	return shape{}, false
 }

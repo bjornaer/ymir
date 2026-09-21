@@ -123,12 +123,14 @@ func (v *VM) arith(op bytecode.Op) (bool, error) {
 
 	// --- equality, dispatched on kind because chapter 04 defines == on any
 	// unrestricted type
-	case bytecode.OpEq:
+	case bytecode.OpEq, bytecode.OpNe:
 		b, a := v.pop(), v.pop()
-		v.push(Bool(Equal(a, b)))
-	case bytecode.OpNe:
-		b, a := v.pop(), v.pop()
-		v.push(Bool(!Equal(a, b)))
+		if cyclic(a) || cyclic(b) {
+			// Deep equality would recurse forever; see cyclic() and Q28.
+			return true, v.newPanic("cannot compare a value that contains itself")
+		}
+		eq := Equal(a, b)
+		v.push(Bool(eq == (op == bytecode.OpEq)))
 
 	// --- ordered comparison, typed like arithmetic
 	case bytecode.OpLtInt:

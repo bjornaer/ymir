@@ -192,8 +192,17 @@ func (c *checker) conversionCall(scope *Scope, x *ast.CallExpr, name string, tar
 		if !c.wantArity(x, name, 1, args) {
 			return []types.Type{target}
 		}
-		if !types.IsInvalid(args[0]) && !types.IsNumeric(args[0]) {
+		switch {
+		case types.IsInvalid(args[0]):
+		case !types.IsNumeric(args[0]):
 			c.errorf(x.Args[0].Pos(), "cannot convert %s to %s", args[0], name)
+		case types.Identical(args[0], types.Complex) && name != "complex":
+			// "float(x) int -> float, int(x) float -> int, complex(x) int or
+			// float -> complex" is the whole list (chapter 02 §Numeric
+			// conversion, resolved question R21).
+			c.hint(x.Args[0].Pos(),
+				"cannot convert complex to "+name+": that would drop the imaginary part",
+				"take real(z) or imag(z), which are floats")
 		}
 		return []types.Type{target}
 

@@ -2,6 +2,7 @@ package check
 
 import (
 	"github.com/bjornaer/ymir/compiler/ast"
+	"github.com/bjornaer/ymir/compiler/token"
 	"github.com/bjornaer/ymir/compiler/types"
 )
 
@@ -30,7 +31,9 @@ func (c *checker) builtinCall(scope *Scope, x *ast.CallExpr, name string) []type
 		for i, a := range args {
 			if types.IsLinear(a) {
 				c.errorf(x.Args[i].Pos(), "cannot print %s, which is linear", a)
+				continue
 			}
+			c.requireRenderable(x.Args[i].Pos(), a, "print")
 		}
 		return nil
 
@@ -135,7 +138,9 @@ func (c *checker) builtinCall(scope *Scope, x *ast.CallExpr, name string) []type
 		}
 		if types.IsLinear(args[0]) {
 			c.errorf(x.Args[0].Pos(), "cannot convert %s to string, it is linear", args[0])
+			return []types.Type{types.String}
 		}
+		c.requireRenderable(x.Args[0].Pos(), args[0], "str()")
 		return []types.Type{types.String}
 
 	case "panic":
@@ -205,4 +210,61 @@ func (c *checker) builtinCall(scope *Scope, x *ast.CallExpr, name string) []type
 
 	c.errorf(x.Fun.Pos(), "internal: builtin %s has no signature", name)
 	return []types.Type{types.Invalid}
+}
+
+// requireRenderable rejects a value `print` and `str()` have no rendering for.
+//
+// Chapter 02 §Rendering fixes the output of every type but two: a function and
+// a channel have nothing to show but an address, so rendering one is a compile
+// error (resolved question R12). The check is recursive because an enum payload
+// or a container element may hold one.
+func (c *checker) requireRenderable(pos token.Position, t types.Type, what string) {
+	if bad := unrenderable(t, map[*types.Named]bool{}); bad != nil {
+		c.hint(pos,
+			"cannot render "+t.String()+" with "+what+", because it holds a "+bad.String(),
+			"a function or a channel has no rendering (chapter 02 §Rendering); print what identifies it instead")
+	}
+}
+
+// unrenderable returns the function or channel type reachable from t, or nil.
+func unrenderable(t types.Type, seen map[*types.Named]bool) types.Type {
+	switch x := t.(type) {
+	case *types.Func, *types.Chan:
+		return x
+	case *types.Nullable:
+		return unrenderable(x.Elem, seen)
+	case *types.Array:
+		return unrenderable(x.Elem, seen)
+	case *types.Matrix:
+		return unrenderable(x.Elem, seen)
+	case *types.Map:
+		if bad := unrenderable(x.Key, seen); bad != nil {
+			return bad
+		}
+		return unrenderable(x.Value, seen)
+	case *types.Tuple:
+		for _, e := range x.Elems {
+			if bad := unrenderable(e, seen); bad != nil {
+				return bad
+			}
+		}
+	case *types.Named:
+		if seen[x] {
+			return nil
+		}
+		seen[x] = true
+		for _, f := range x.Fields {
+			if bad := unrenderable(f.Type, seen); bad != nil {
+				return bad
+			}
+		}
+		for _, v := range x.Variants {
+			for _, p := range v.Payload {
+				if bad := unrenderable(p, seen); bad != nil {
+					return bad
+				}
+			}
+		}
+	}
+	return nil
 }

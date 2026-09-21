@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/bjornaer/ymir/compiler/ast"
 	"github.com/bjornaer/ymir/compiler/bytecode"
@@ -53,7 +54,7 @@ func run() int {
 	case "run":
 		return cmdRun(os.Args[2:])
 	case "version":
-		fmt.Println("ymir 0.5.0-dev (phase 3: bytecode and VM)")
+		fmt.Println("ymir 0.5.0-dev (phase 4: the classical language)")
 		return 0
 	case "-h", "--help", "help":
 		fmt.Print(usage)
@@ -122,6 +123,9 @@ func cmdCheck(args []string) int {
 		// nodes, and checking those reports confident nonsense.
 		return finish(errs)
 	}
+	if checkModuleName(file, name, errs); !errs.Empty() {
+		return finish(errs)
+	}
 
 	_, errs = check.Check(file, name, src)
 	if errs.Empty() && !*quiet {
@@ -140,6 +144,9 @@ func compileFile(name, src string) (*bytecode.Program, *diag.List) {
 	if !errs.Empty() {
 		return nil, errs
 	}
+	if checkModuleName(file, name, errs); !errs.Empty() {
+		return nil, errs
+	}
 
 	info, errs := check.Check(file, name, src)
 	if !errs.Empty() {
@@ -151,6 +158,23 @@ func compileFile(name, src string) (*bytecode.Program, *diag.List) {
 		return nil, errs
 	}
 	return prog, errs
+}
+
+// checkModuleName enforces chapter 03 §Module declaration for a file compiled
+// on its own: the module root is the file's directory, so the module name must
+// be the file's base name without `.ymr` (resolved question R24).
+func checkModuleName(file *ast.File, name string, errs *diag.List) {
+	if file == nil || file.Module == nil {
+		return // the parser already reported a missing module declaration
+	}
+	want := strings.TrimSuffix(filepath.Base(name), ".ymr")
+	got := file.Module.Name.String()
+	if got == want {
+		return
+	}
+	errs.AddHint(file.Module.Name.Pos(),
+		"module "+got+" does not match the file name: "+filepath.Base(name)+" must declare module "+want,
+		"a file run on its own has its own directory as the module root; rename the file or the module")
 }
 
 // cmdBuild compiles a file and prints its bytecode listing.

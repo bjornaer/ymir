@@ -240,45 +240,6 @@ func (c *compiler) checkMutList(ps []*ast.Param) {
 	}
 }
 
-// unrenderable reports whether rendering a value of type t could reach a
-// struct, array, map, tuple, function, channel or matrix. str() and print of those are not specified (R11 covers
-// enums only; open question Q16), so the compiler refuses rather than
-// inventing an output format.
-func unrenderable(t types.Type, seen map[*types.Named]bool) bool {
-	switch x := types.Underlying(t).(type) {
-	case *types.Array, *types.Map, *types.Tuple, *types.Func, *types.Chan, *types.Matrix:
-		return true
-	case *types.Named:
-		if x.Kind == types.Struct {
-			return true
-		}
-		if seen[x] {
-			return false
-		}
-		seen[x] = true
-		for _, v := range x.Variants {
-			for _, p := range v.Payload {
-				if unrenderable(p, seen) {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
-func (c *compiler) refuseUnrenderable(args []ast.Expr) bool {
-	for _, a := range args {
-		if t := c.typeOf(a); unrenderable(t, map[*types.Named]bool{}) {
-			c.errs.AddHint(a.Pos(),
-				"rendering a "+t.String()+" is not specified",
-				"R11 defines str() for enums only; open question Q16 in PLAN.md")
-			return true
-		}
-	}
-	return false
-}
-
 // isStorage reports whether t is an array or a map: a reference to shared
 // storage (chapter 02 §array[T], §map[K, V]).
 func isStorage(t types.Type) bool {
