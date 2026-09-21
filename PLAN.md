@@ -5,10 +5,16 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-09-21
-- **Current phase:** Phase 4 — full classical language, **complete**. Phase 5 (concurrency) is next.
-- **Blocking:** **Q6 blocks Phase 5**, which is the next phase: what happens when two
+- **Current phase:** Phase 4 — full classical language — **closed 2026-09-21**, audited
+  and confirmed. **Phase 5 (concurrency) is the current phase and has not been started.**
+- **Suite, measured 2026-09-21:** `--ymir "./bin/ymir run"` gives **261 passed, 3 failed,
+  3 skipped over 267 cases** (123 of them `compile-error`). The 3 failures are
+  `concurrency/*`, the 3 skips `quantum/*`. Build, `go test ./... -count=1`, `go vet`,
+  `gofmt -l ./cmd ./compiler ./vm` and the `--expect-failures` CI gate are all clean.
+- **Blocking:** **Q6 blocks Phase 5**, which is the current phase: what happens when two
   tasks share an `array` or a `map` is still unspecified. Q14 blocks the `quantum/`
-  cases and Phase 7. R1–R27 are resolved; Q15 and Q28 are open but block nothing.
+  cases and Phase 7. R1–R27 are resolved. Open and blocking nothing right now: Q2, Q3,
+  Q7, Q12, Q15, Q28.
 
 ---
 
@@ -56,7 +62,8 @@ executable reference. Its defect catalogue is in its README.
 
 ```
 docs/spec/            NORMATIVE language definition. Chapters 00-09.
-conformance/          Executable form of the spec. run.py + 88 cases.
+conformance/          Executable form of the spec. run.py + 267 cases (2026-09-21).
+                      expected_failures.txt is the CI ratchet.
 examples/tour.ymr     Exercises the full grammar. Keep it parsing.
 ymir-legacy-py/       Frozen Python implementation. Reference only. Delete at Phase 8.
 
@@ -84,8 +91,14 @@ disproved. They are kept for history. **`docs/spec/` wins on every conflict.**
 
 ```bash
 python3 conformance/run.py --ymir "./bin/ymir run"                        # Go
+python3 conformance/run.py --ymir "./bin/ymir run" \
+  --expect-failures conformance/expected_failures.txt                     # the CI gate
 python3 conformance/run.py --ymir "poetry run ymir run" --cwd ymir-legacy-py  # legacy
 ```
+
+`--expect-failures` is what CI runs: it fails on any failure not listed in
+`conformance/expected_failures.txt` **and** on any listed case that passes, so the suite
+only ratchets forward. The file currently holds exactly the three `concurrency/` cases.
 
 Baseline against the frozen Python implementation, 2026-08-20:
 **2 passed, 15 failed.** That is the starting line. Phase exit criteria below are
@@ -271,7 +284,7 @@ criterion, which already requires every non-`concurrency`, non-`quantum` case to
 - [x] **M7** — strings, `panic` with a stack trace, exit codes (2026-09-02)
 - [x] **M8** — CI runs the suite; phase close and the Phase 4 brief (2026-09-02)
 
-### Phase 4 — Full classical language  ← IN PROGRESS
+### Phase 4 — Full classical language  ✅ COMPLETE (2026-09-21)
 
 **What Phase 3 left you.** A working pipeline: `compiler/bytecode` compiles a checked
 tree reading types out of `check.Info`, and `vm/` executes it. `ymir run` type-checks
@@ -302,6 +315,10 @@ Inherits the run-cases Phase 3's corrected criterion left behind:
 - **Done when:** every non-`concurrency`, non-`quantum` case passes, and the suite has
   been grown to at least ~150 cases covering every normative **MUST** in chapters 01–06.
 
+  **Both met, verified 2026-09-21** by re-running the suite rather than by reading this
+  file: 261 passed / 3 failed / 3 skipped over 267 cases, the failures and skips being
+  exactly `concurrency/*` and `quantum/*`.
+
 **Milestones.** One commit each, straight to `main`. Every milestone deletes the cases it
 turns green from `conformance/expected_failures.txt`; CI fails on any failure not listed
 there and on any listed case that passes, so the suite only ratchets forward.
@@ -325,8 +342,9 @@ there and on any listed case that passes, so the suite only ratchets forward.
 - [x] **M7** — `str()`, numeric conversions, complex arithmetic, matrices, constants →
       `types/complex_literal` and every other non-concurrency case (2026-09-18)
 - [x] **M8** — R12–R27 implemented, phase close (2026-09-21)
-- [ ] **Suite growth** (parallel track) — one case per uncovered **MUST** in chapters
-      01–06 (58 MUST/MUST NOT at M0), toward ~150 cases
+- [x] **Suite growth** (parallel track) — one case per uncovered **MUST** in chapters
+      01–06 (58 MUST/MUST NOT at M0). Landed 2026-09-18 (89 → 232 cases); the milestones
+      since took it to **267**, well past the ~150 target (2026-09-21)
 
 ### Phase 5 — Concurrency  ← NEXT, 🚧 BLOCKED on the data-race question (chapter 07)
 
@@ -350,9 +368,10 @@ goroutine running its own VM over the shared program, and a channel is a Go chan
 `concurrency/channel_roundtrip`, then the two panic cases
 (`send_on_closed_channel_panics`, `close_closed_channel_panics`).
 
-*Watch:* chapter 07 was written before R26 and still describes a channel's zero value in
-places other than §Channels; a `chan[T]` is never `nil`. `select` has a `default` case,
-which is open question Q12's other half.
+*Watch:* `close(ch)` and `make_chan` also report "not implemented yet", so six constructs
+are stubbed, not four. `select` has a `default` case, which is open question Q12's other
+half. Chapter 07 has already been brought in line with R26 (§Channels: "no zero value"),
+so nothing there needs correcting first.
 
 - **Done when:** the `concurrency/` category passes, plus a stress case run under
   repetition without flaking.
@@ -471,8 +490,10 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
 
-R1–R11 are recorded in `docs/spec/00-overview.md` under *Resolved questions*, with the
-reasoning and the rejected alternatives. Do not reopen them without reading that.
+All 27 of R1–R27 are recorded in `docs/spec/00-overview.md` under *Resolved questions*,
+with the reasoning and the rejected alternatives, and each names the case that pins it.
+Do not reopen them without reading that. The open rows above are exactly the open
+questions that file lists: Q2, Q3, Q6, Q7, Q12, Q14, Q15, Q28.
 
 ## 7. Standing rules
 
@@ -1498,6 +1519,51 @@ Two commits: the spec, then the implementation.
 - Suite: **261 passed, 3 failed, 3 skipped** (from 230 / 3 / 3, with 33 cases added).
   The three failures are `concurrency/*`; the three skips are `quantum/*`.
 
+### 2026-09-21 — Audit of the Phase 4 close
+
+Everything in this file was re-derived from the repository rather than read off it.
+Nothing in the code, the spec or the suite was changed; only this file.
+
+**Confirmed by running it.** Build clean; `go test ./... -count=1` green across ast,
+bytecode, check, lexer, parser, types, vm; `go vet ./...` and
+`gofmt -l ./cmd ./compiler ./vm` silent; working tree clean at `5fc3436`. Suite
+**261 / 3 / 3 over 267 cases**, 123 of them `compile-error`; the `--expect-failures`
+gate exits 0 and `expected_failures.txt` holds exactly the three `concurrency/` cases.
+`examples/tour.ymr` still parses and checks clean.
+
+**Phase 4's exit criterion holds.** Ten MUST/MUST NOT statements were sampled across
+chapters 01–06 and each case was read, not looked up in a table: maximal munch
+(`lexical/operator_munch`), no multi-line strings, a float literal's digits, `int`
+overflow panicking on a non-constant operand, hashable map keys, exhaustive struct
+literals, destructuring a multi-valued call, `main` not called explicitly, no truthiness,
+and a panic's non-zero exit. Every one would fail if its rule broke.
+
+**R12–R27 spot-checked by execution**, not by reading the spec: R12 (struct, array, map,
+tuple, matrix rendering, nested strings quoted, top-level string bare, composite enum
+payload), R13, R14, R15, R16 (string bytes, map keys, one-level `copy`), R17, R18, R19
+(both loop forms), R20, R21, R22, R23, R24, R25 (field, element, `append`, `delete` all
+refused), R26, R27. All behave as written.
+
+**Corrected here:** Phase 4's heading still said `← IN PROGRESS`; §3 said the suite had
+88 cases; the suite-growth track was unticked though it landed; §6 said only R1–R11 were
+recorded in the spec; the Phase 5 brief warned about a chapter 07 zero-value statement
+that R26 already removed.
+
+**Found, not fixed — for whoever takes it up.**
+
+1. **A module-level `var` whose initializer names a later `var` yields `nil`, not the
+   type's zero value.** `var a: int = later` / `var later: int = 7` prints `nil`. Q15 in
+   both this file and `docs/spec/00-overview.md` describes the outcome as "reads `b`'s
+   zero value", which is not what happens. This is the same class as the bug M2 fixed for
+   uninitialized `var`, and it survives in the initializer path. Whatever Q15 decides,
+   the `nil` is wrong on its own.
+2. **A panic's stack trace is unpinned.** Chapter 06 §panic requires the message *and a
+   stack trace* on stderr; `errors/panic_exit_code` asserts only the message and a
+   non-zero exit. The trace is printed, but nothing would notice if it stopped being.
+
+**Next session:** Phase 5. Resolve Q6 (and Q7 with it) before writing any channel code,
+then `concurrency/channel_roundtrip`.
+
 ---
 
 ## Phase 4 is complete
@@ -1522,9 +1588,12 @@ unchecked; `print` of an array silently writing `<value>`; and a self-containing
 crashing the process.
 
 **Left open, deliberately:** Q15, the order of module-level `var` initializers — the
-user was not asked about it, and it still runs in declaration order, so a `var` that
-names one declared below it reads a zero value. Q28, what a self-containing value should
-do. Neither blocks Phase 5.
+user was not asked about it, and it still runs in declaration order. **Corrected by the
+2026-09-21 audit:** such a `var` does not read the type's zero value, it reads the VM's
+uninitialized `Value`, so `var a: int = b` with `b` declared below prints `nil`, which is
+not a legal `int`. That is a defect on top of the ordering question, not a defensible
+default. Q28, what a self-containing value should do — verified still open; it panics
+with `cannot render a value that contains itself`. Neither blocks Phase 5.
 
 **Next:** Phase 5, which is blocked on Q6 (data races on shared `array`/`map`) and
 should decide Q7 at the same time.
