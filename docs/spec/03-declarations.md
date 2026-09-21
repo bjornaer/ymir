@@ -77,6 +77,12 @@ z := 0                # short form, equivalent to `var z := 0`
 var w: int            # zero-initialized
 ```
 
+A module-level `var`'s initializer may name only `var`s declared **above** it.
+Initializers run in declaration order, and a forward reference between them is a compile
+error naming both declarations (resolved question R29) — it used to read a zero value
+silently. A `var` with no initializer still binds its type's zero value, and `func`,
+`struct`, `enum` and `const` remain visible regardless of order (§Scope).
+
 `:=` **declares**. `=` **assigns** to an existing binding. Assigning to an undeclared
 name is a compile error; declaring a name already bound in the same scope is a compile
 error (shadowing in a *nested* scope is legal).

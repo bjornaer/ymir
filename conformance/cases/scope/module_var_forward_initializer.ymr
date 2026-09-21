@@ -1,23 +1,17 @@
 #@ case scope/module_var_forward_initializer
-#@ spec 03-declarations.md#module-scope
-#@ exit 0
-#@ stdout
-#@ | 0
-#@ | 7
-#@ | 0
+#@ spec 03-declarations.md#variables
+#@ compile-error
+#@ | later
 
 module module_var_forward_initializer
 
-# Initializers run in declaration order (open question Q15), so `a` reads
-# `later` before it is set. What it reads is the type's zero value, never the
-# VM's empty value: `nil` is not a legal int.
+# Initializers run in declaration order, so `a` would read `later` before it is
+# set. Reading a zero value there is silent and wrong, so naming a `var`
+# declared below is an error instead (resolved question R29). Until 2026-09-21
+# this case asserted the zero-value read.
 var a: int = later
 var later: int = 7
-var s: string = missing
-var missing: string = "set"
 
 func main() {
     print(a)
-    print(later)
-    print(len(s))
 }

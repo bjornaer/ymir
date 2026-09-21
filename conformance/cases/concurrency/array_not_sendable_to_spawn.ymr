@@ -1,0 +1,17 @@
+#@ case concurrency/array_not_sendable_to_spawn
+#@ spec 07-concurrency.md#sendability
+#@ compile-error
+#@ | sendable
+
+module array_not_sendable_to_spawn
+
+# An array has reference semantics, so handing one to another task would give
+# two tasks the same storage.
+func worker(xs: array[int]) {
+    print(len(xs))
+}
+
+func main() {
+    xs := [1, 2, 3]
+    spawn worker(xs)
+}

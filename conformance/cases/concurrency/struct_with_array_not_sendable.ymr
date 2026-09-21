@@ -1,0 +1,17 @@
+#@ case concurrency/struct_with_array_not_sendable
+#@ spec 07-concurrency.md#sendability
+#@ compile-error
+#@ | sendable
+
+module struct_with_array_not_sendable
+
+# Sendability is transitive: Batch holds an array, so Batch is not sendable.
+struct Batch {
+    id: int,
+    items: array[int],
+}
+
+func main() {
+    ch := make_chan[Batch](1)
+    ch <- Batch{id: 1, items: [1]}
+}

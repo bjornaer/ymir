@@ -21,7 +21,8 @@ spawn worker(1, ch)
 the call in a new task. It is a statement and produces no value — there is no task
 handle in v1.
 
-A spawned call **MUST NOT** be passed a linear value (rule L5, chapter 02).
+A spawned call **MUST NOT** be passed a linear value (rule L5, chapter 02), and
+**MUST NOT** be passed or capture a value that is not sendable (§Sendability).
 
 The program exits when `main` returns, **without** waiting for spawned tasks.
 Coordinate with channels if you need to wait. *(Open: whether to add structured
@@ -89,20 +90,49 @@ If several cases are ready, one is chosen **pseudo-randomly** — this is normat
 prevent starvation and to stop programs depending on case order. With no `default` and
 nothing ready, `select` blocks. With `default`, it never blocks.
 
+## Sendability
+
+A type is **sendable** when a value of it can cross a task boundary. Sendable types are:
+
+- the primitives — `int`, `float`, `complex`, `bool`, `string`;
+- `matrix[T]` where `T` is `float` or `complex`;
+- `chan[T]` where `T` is sendable;
+- a `struct`, `enum` or `tuple` **all** of whose components are sendable;
+- `?T` where `T` is sendable.
+
+`array[T]` and `map[K, V]` are **not** sendable, whatever their elements, and neither is
+any struct, enum or tuple that transitively contains one. Those two have reference
+semantics (chapter 02), so passing one to another task would give two tasks the same
+storage.
+
+A value of a non-sendable type crosses a task boundary in exactly three ways, and each is
+a **compile error** naming the type and the capture or send that carries it:
+
+```ymr
+xs := [1, 2, 3]
+spawn worker(xs)                   # ERROR: array[int] is not sendable
+spawn func() { print(len(xs)) }()  # ERROR: the closure captures xs, an array[int]
+ch := make_chan[array[int]]()      # ERROR: a channel's element type must be sendable
+```
+
+Send the elements, or a struct of primitives, or a channel of either. That is the cost of
+the guarantee, and it is deliberate (resolved question R28).
+
+*This rule may be relaxed later* — an explicit transfer, a copy on send, or an ownership
+transfer that proves the sender gave the value up — and any such relaxation only makes
+rejected programs legal. Nothing written against this rule breaks.
+
 ## Memory model
 
 A value sent on a channel **happens-before** the corresponding receive completes. This
 is the only ordering guarantee Ymir provides, and channels are the only sanctioned
 means of communication between tasks.
 
-Ymir has no mutexes, atomics, or shared-memory primitives in v1. Two tasks holding
-references to the same `array` or `map` and mutating them concurrently is a **data
-race**, whose behavior is *unspecified*.
-
-This is the one place v1 falls short of "no undefined behavior in safe code," and it
-is a known hole. Options under consideration: a race detector in the VM (cheap for a
-bytecode interpreter, unlike native code), or making `array`/`map` non-sendable so
-sharing is impossible. **Open question, must be answered before Phase 5 of `/PLAN.md`.**
+Ymir has no mutexes, atomics, or shared-memory primitives in v1, and needs none: the
+only types with reference semantics are not sendable (§Sendability), so two tasks cannot
+hold the same `array` or `map`. There is no data race to describe, which is what closes
+the last hole in "no undefined behaviour in safe code" (resolved question R28). *(This
+section previously called a concurrent mutation of a shared array "unspecified".)*
 
 ## Worked example
 

@@ -537,9 +537,124 @@ means only that. `break` or `continue` in an arm acts on the innermost enclosing
 is a compile error when there is none. *Invalidates:* nothing. Chapter 05 §break and
 continue. Case `control/break_inside_match_arm`.
 
+### R28 — Data races on shared `array`/`map` → **they are not sendable** (2026-09-21)
+
+An `array`, a `map`, and any struct, enum or tuple that transitively contains one are
+**not sendable**: capturing one in a `spawn`ed closure, passing one to a `spawn`ed call,
+or naming one as a channel's element type is a **compile error** naming the type and the
+capture or send that carries it. Sendable is everything else: the primitives (`int`,
+`float`, `complex`, `bool`, `string`), a `matrix` whose elements are primitives, an
+enum, struct or tuple all of whose components are sendable, and `chan[T]` itself where
+`T` is sendable.
+
+*Why prevention over detection:* a race detector in the VM finds a race only on the runs
+where it happens, so the hole in goal 1 — no undefined behaviour in safe code — would
+stay open for every run it missed, and "unspecified" would remain in this chapter. The
+check costs nothing at runtime, the checker already does this shape of analysis (rule L5
+for linear captures, and the refusal to capture a `mut` parameter), and a compile error
+is testable where a race is not.
+
+*Why not a race detector:* it is the only option that keeps the current language, and it
+is the option that cannot be tested. It also costs on every access, in the one place a
+bytecode VM is already slowest.
+
+*Cost, stated plainly:* a producer/consumer pipeline cannot hand an `array` to a worker.
+It sends elements, or a struct of primitives, or a `chan` of either. That is the price of
+the guarantee.
+
+*Reversible:* every program that compiles under this rule still compiles if sendability
+is later widened by an explicit transfer, a copy-on-send, or an ownership transfer that
+proves the sender gave the value up. Widening only turns rejected programs into legal
+ones, so the strict rule is the safe one to ship first.
+
+*Invalidates:* chapter 07 §Memory model's "unspecified" data race, which was the last
+hole in goal 1. Chapter 07 §Sendability, chapter 02 §array and §map cross-references.
+Cases `concurrency/array_not_sendable_to_spawn`, `concurrency/chan_of_array_rejected`,
+`concurrency/struct_with_array_not_sendable`, `concurrency/struct_of_primitives_is_sendable`.
+
+### R29 — Order of module-level `var` initializers → **no forward references** (2026-09-21)
+
+Initializers run in **declaration order**, and a module-level `var`'s initializer may name
+only `var`s declared **above** it. A forward reference between initializers is a compile
+error naming both declarations. A `var` with no initializer still binds its type's zero
+value, and a `func`, `struct`, `enum` or `const` is unaffected — those stay visible
+regardless of order (chapter 03 §Scope).
+
+*Why:* the implementation ran initializers in declaration order, so a forward reference
+silently read a zero value. Silence is the objection: the program looked correct and was
+not. Rejecting it makes the one case that could surprise anyone impossible to write.
+
+*Rejected:* ordering initializers by dependency, as Go does, with a cycle as the error.
+It is friendlier, and it is more machinery — a dependency graph over initializers — for a
+case that is rare in practice. It is also the compatible direction: adding dependency
+ordering later turns programs that are rejected today into legal ones and changes the
+meaning of none, so this is the reversible choice.
+
+*Invalidates:* case `scope/module_var_forward_initializer`, which asserted the
+zero-value read; it is rewritten as a compile-error case in the same change. Chapter 03
+§Variables. Case `scope/module_var_forward_initializer`.
+
+### R30 — A value that contains itself → **`...` at the repeat** (2026-09-21)
+
+A value can contain itself, because a struct field of array type shares storage:
+`append(n.kids, n)` on `struct Node { kids: array[Node] }` builds one.
+
+- **Rendering** a value already being rendered writes `...` in its place: the `Node`
+  above renders as `Node{kids: [...]}`. "Already being rendered" is by identity of the
+  array, map or struct object, along the current path only — a value that appears twice
+  side by side is rendered twice.
+- **`==`** treats a pair of objects already being compared as equal, so comparison
+  terminates: two cyclic values are equal when no *finite* difference distinguishes them.
+  This is `reflect.DeepEqual`'s discipline.
+
+*Why:* both operations are total on every other value, and a program that builds a cycle
+is not wrong — it built exactly what the type allowed. Failing on it makes a legal value
+unprintable.
+
+*Rejected:* forbidding the shape in the type system, which would forbid the ordinary
+tree-with-parent-pointers alongside the cycle. *Rejected:* panicking, which is where the
+implementation is today: it is loud and it is not undefined behaviour, but it makes a
+legal value unusable.
+
+*Implemented at Phase 6, not now.* Until then the runtime panics
+(`cannot render a value that contains itself`), which is the interim behaviour, not the
+rule. Chapter 02 §Rendering, chapter 04 §Operand typing. Cases
+`types/str_of_cyclic_value`, `types/cyclic_values_compare_equal`.
+
 ## Open questions
 
 Unresolved. Do not treat any of these as decided.
+
+### Q29 — Should a struct field's methods be promoted to the outer struct?
+
+Not a question about inheritance: D2 locks Ymir to composition — no classes, no
+inheritance, no method resolution order — and D1 removed interfaces. This is about
+*sugar over composition*. Given
+
+```ymr
+struct Server {
+    log: Logger,
+    port: int,
+}
+```
+
+may `s.info("started")` mean `s.log.info("started")`, as Go's embedding would, or must
+`Server` declare a forwarding method that calls `log.info`?
+
+*For:* delegation boilerplate is the standard ergonomic complaint about
+composition-only languages, and it grows with the number of fields worth delegating to.
+Every forwarding method is a line that says nothing.
+
+*Against:* it adds a name-resolution step over field *types* — which is the thing D2
+removed a method resolution order to avoid — and it makes a struct's method set depend
+on its fields' method sets, so adding a method to `Logger` silently adds one to
+`Server`. Two fields whose types share a method name need an ambiguity rule of their
+own, and that rule is the beginning of a resolution order.
+
+Purely **additive**: a program that writes its forwarding methods by hand stays valid
+and keeps its meaning if promotion is added later, so deferring costs nothing.
+**Blocks nothing**; revisit in Phase 6, where the stdlib is the first place the
+boilerplate would show up.
 
 ### Q2 — Is `Result[T, E]` in the stdlib alongside `(T, error)`?
 
@@ -554,45 +669,12 @@ generics (Q3).
 straightforward; the type checker cost is real, and R1 already added to it. Deferring
 means the stdlib is written against concrete types and later needs revision.
 
-### Q6 — Data races on shared `array` / `map` between tasks
-
-Currently *unspecified* — the one hole in "no undefined behavior in safe code". Options:
-a race detector in the VM (cheap for a bytecode interpreter, unlike native code), or
-making those types non-sendable so sharing is impossible. **Blocks Phase 5.**
 
 ### Q7 — Structured concurrency instead of Go's detached `spawn`?
 
 `main` returning does not wait for spawned tasks. Go's choice here is widely regarded as
 its worst concurrency decision.
 
-### Q28 — What happens when a value contains itself?
-
-A struct has value semantics, but a struct *field* of array type shares storage, so
-`append(n.kids, n)` on `struct Node { kids: array[Node] }` builds a value that contains
-itself. Chapter 02 §Rendering and chapter 04's deep `==` are both defined recursively
-over such a value and never terminate.
-
-The implementation panics — `cannot render a value that contains itself` — which is loud
-and is not undefined behaviour, but it is not in chapter 06's list of what panics, and a
-cycle is not obviously a bug in the program the way an out-of-range index is. The
-alternatives are rendering a back-reference marker, as Python does, or forbidding the
-shape in the type system. Found while closing Phase 4. **Blocks nothing.**
-
-### Q15 — In what order do module-level `var` initializers run?
-
-Chapter 03 makes module-scope declarations visible regardless of textual order, so
-`var a: int = b` may name a `var b` declared below it. It does not say what `a` gets.
-The implementation runs initializers in declaration order, so `a` reads `b`'s zero
-value — which is defensible and silent, and silence is the objection. *(It read the
-VM's empty value until 2026-09-21, printing `nil` for an `int`; every global now starts
-at its type's zero value before any initializer runs, whichever order Q15 settles on.
-Case `scope/module_var_forward_initializer`.)*
-
-Options: keep declaration order and make a forward reference between initializers a
-compile error; or order them by dependency, as Go does, and make a cycle the error.
-The second is friendlier and needs a dependency graph over module-level initializers.
-Found while implementing the initializer sequence in Phase 3. **Blocks nothing**, but
-the longer it stays open the more code depends on whichever answer is accidental.
 
 ### Q14 — Where do the built-in quantum gates live?
 

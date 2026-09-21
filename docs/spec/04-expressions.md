@@ -49,7 +49,10 @@ yields IEEE infinity and does not panic.
 `==` on `float` and `complex` is IEEE equality, so `nan != nan`. `==` on `array`,
 `map`, `struct`, `tuple` and `enum` is deep structural equality; on `matrix` it is equal
 shape and equal elements, and matrices of different shapes are unequal (chapter 02
-§matrix, resolved question R22); on `chan` and `func` it is reference identity. Linear types **MUST NOT** be compared — comparison would read them
+§matrix, resolved question R22); on `chan` and `func` it is reference identity. Comparing two values that **contain
+themselves** terminates: a pair of objects already being compared counts as equal, so
+two cyclic values are equal when no finite difference distinguishes them (resolved
+question R30). *Until Phase 6 the implementation panics instead.* Linear types **MUST NOT** be compared — comparison would read them
 without consuming them.
 
 ## Short-circuit evaluation

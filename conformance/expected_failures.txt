@@ -3,3 +3,18 @@
 concurrency/channel_roundtrip
 concurrency/close_closed_channel_panics
 concurrency/send_on_closed_channel_panics
+
+# R28 (chapter 07 §Sendability): the checker does not enforce sendability yet.
+# Phase 5 M1 turns these green.
+concurrency/array_not_sendable_to_spawn
+concurrency/chan_of_array_rejected
+concurrency/struct_with_array_not_sendable
+concurrency/struct_of_primitives_is_sendable
+
+# R29: until the checker rejects a forward reference between initializers.
+scope/module_var_forward_initializer
+
+# R30 (rendering and comparing a value that contains itself): decided, and
+# implemented in Phase 6. The runtime panics until then.
+types/cyclic_values_compare_equal
+types/str_of_cyclic_value

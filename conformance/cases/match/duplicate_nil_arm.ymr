@@ -1,7 +1,7 @@
 #@ case match/duplicate_nil_arm
 #@ spec 05-statements.md#exhaustiveness
 #@ compile-error
-#@ | duplicate
+#@ | nil arm
 
 module duplicate_nil_arm
 

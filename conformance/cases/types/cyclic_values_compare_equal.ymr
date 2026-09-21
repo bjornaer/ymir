@@ -1,0 +1,22 @@
+#@ case types/cyclic_values_compare_equal
+#@ spec 04-expressions.md#operand-typing
+#@ exit 0
+#@ stdout
+#@ | true
+
+module cyclic_values_compare_equal
+
+# Comparison terminates on a value that contains itself: a pair already being
+# compared counts as equal, so two such values are equal when no finite
+# difference distinguishes them (resolved question R30).
+struct Node {
+    kids: array[Node],
+}
+
+func main() {
+    a := Node{kids: []}
+    append(a.kids, a)
+    b := Node{kids: []}
+    append(b.kids, b)
+    print(a == b)
+}

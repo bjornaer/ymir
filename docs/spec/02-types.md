@@ -121,6 +121,9 @@ len(xs)          # 3
 append(xs, 4)    # mutates xs in place
 ```
 
+An `array` is **not sendable**: it may not cross a task boundary, because two tasks
+would then share its storage (chapter 07 §Sendability).
+
 Indexing out of range is a **panic**. There is no unchecked variant in v1.
 *(Legacy's LLVM backend returned zero for an out-of-bounds read. Case
 `expr/array_bounds_panic` asserts a panic.)*
@@ -142,6 +145,9 @@ the safe accessor. Iteration order is **unspecified** and implementations SHOULD
 randomize it. A loop over a map iterates a snapshot of its entries taken when the loop
 starts, so changes made during the loop are not seen by it (chapter 05 §for, resolved
 question R17).
+
+A `map` is **not sendable**, for the same reason an `array` is not (chapter 07
+§Sendability).
 
 *Syntax change from legacy:* `map[K, V]`, not Go's `map[K]V`. Legacy documented
 `map[key_type]value_type` but never implemented it.
@@ -508,6 +514,13 @@ Every other element renders by its own `str()`, so an enum payload inside an arr
 R11's unquoted form: `[NotFound(/x)]`, `Wrap(["a"])`. A top-level string is never
 quoted. `print` or `str()` of a function or a channel is a **compile error** (resolved
 question R12).
+
+A value that **contains itself** — which a struct field of array type makes possible —
+renders `...` where the repeat begins, so `struct Node { kids: array[Node] }` holding
+itself renders as `Node{kids: [...]}`. A value is "already being rendered" by the
+identity of its array, map or struct object and only along the current path: the same
+value appearing twice side by side is rendered twice (resolved question R30). *Until
+Phase 6 the implementation panics instead.*
 
 A **float** renders as the shortest decimal that reads back as the same value (resolved
 question R23). When its decimal exponent is less than -4 or at least 6 — magnitude below

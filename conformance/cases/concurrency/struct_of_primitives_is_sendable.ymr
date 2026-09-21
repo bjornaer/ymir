@@ -1,0 +1,31 @@
+#@ case concurrency/struct_of_primitives_is_sendable
+#@ spec 07-concurrency.md#sendability
+#@ exit 0
+#@ stdout
+#@ | 1 ok
+
+module struct_of_primitives_is_sendable
+
+# The other side of the rule: a struct whose components are all sendable may
+# cross a task boundary, and so may a chan of one.
+struct Job {
+    id: int,
+    name: string,
+}
+
+func work(jobs: chan[Job], done: chan[bool]) {
+    j := <-jobs
+    print(j.id, j.name)
+    done <- true
+}
+
+func main() {
+    jobs := make_chan[Job](1)
+    done := make_chan[bool](1)
+    spawn work(jobs, done)
+    jobs <- Job{id: 1, name: "ok"}
+    ok := <-done
+    if !ok {
+        print("never")
+    }
+}

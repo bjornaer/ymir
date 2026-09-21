@@ -97,8 +97,10 @@ class Case:
 
         # Diagnostics and stack traces print the file's path, so a text that
         # happens to occur in the case's own name would match any error at all.
-        # Match against stderr with the path taken out.
-        for form in {str(target), str(self.path), str(self.path.resolve())}:
+        # Match against stderr with the path taken out. The name alone is the
+        # catch-all: an implementation may print the path absolute, relative to
+        # its working directory, or as it was given.
+        for form in (str(target), str(self.path), str(self.path.resolve()), self.path.name):
             err = err.replace(form, "<case>")
 
         if self.compile_error is not None:

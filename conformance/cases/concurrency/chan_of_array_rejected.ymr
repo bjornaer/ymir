@@ -1,0 +1,12 @@
+#@ case concurrency/chan_of_array_rejected
+#@ spec 07-concurrency.md#sendability
+#@ compile-error
+#@ | sendable
+
+module chan_of_array_rejected
+
+# A channel's element type must be sendable; the send would share storage.
+func main() {
+    ch := make_chan[array[int]](1)
+    ch <- [1]
+}
