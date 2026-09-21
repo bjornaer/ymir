@@ -3,6 +3,7 @@
 #@ exit nonzero
 #@ stderr-contains
 #@ | deliberate
+#@ | main (
 
 module panic_exit_code
 

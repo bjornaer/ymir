@@ -583,7 +583,10 @@ shape in the type system. Found while closing Phase 4. **Blocks nothing.**
 Chapter 03 makes module-scope declarations visible regardless of textual order, so
 `var a: int = b` may name a `var b` declared below it. It does not say what `a` gets.
 The implementation runs initializers in declaration order, so `a` reads `b`'s zero
-value — which is defensible and silent, and silence is the objection.
+value — which is defensible and silent, and silence is the objection. *(It read the
+VM's empty value until 2026-09-21, printing `nil` for an `int`; every global now starts
+at its type's zero value before any initializer runs, whichever order Q15 settles on.
+Case `scope/module_var_forward_initializer`.)*
 
 Options: keep declaration order and make a forward reference between initializers a
 compile error; or order them by dependency, as Go does, and make a cycle the error.

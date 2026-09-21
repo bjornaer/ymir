@@ -187,7 +187,24 @@ func (c *compiler) initFunction(file *ast.File) {
 	c.scopes = c.scopes[:0]
 	c.obj = map[*check.Object]int32{}
 
+	// Every global starts at its type's zero value, before any initializer
+	// runs. Without this a global naming one declared below it read the VM's
+	// empty Value, so `var a: int = later` printed `nil` — not a legal int.
+	// Whatever Q15 decides about ordering, that Nil is wrong.
 	for _, x := range inits {
+		o := c.info.ObjectOf(x.Name)
+		if o == nil {
+			c.errs.Addf(x.Name.Pos(), "internal: %s declared without a type", x.Name.Name)
+			continue
+		}
+		c.zero(o.Type, x.Name.Pos())
+		c.emit(OpSetGlobal, c.globals[x.Name.Name], x.Name.Pos())
+	}
+
+	for _, x := range inits {
+		if x.Value == nil {
+			continue // already at its zero value
+		}
 		c.initialValue(x)
 		c.emit(OpSetGlobal, c.globals[x.Name.Name], x.Name.Pos())
 	}
