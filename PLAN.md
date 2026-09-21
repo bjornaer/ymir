@@ -7,14 +7,15 @@ sections whenever you do meaningful work.
 - **Last updated:** 2026-09-21
 - **Current phase:** Phase 4 — full classical language — **closed 2026-09-21**, audited
   and confirmed. **Phase 5 (concurrency) is the current phase and has not been started.**
-- **Suite, measured 2026-09-21:** `--ymir "./bin/ymir run"` gives **261 passed, 3 failed,
-  3 skipped over 267 cases** (123 of them `compile-error`). The 3 failures are
-  `concurrency/*`, the 3 skips `quantum/*`. Build, `go test ./... -count=1`, `go vet`,
+- **Suite, measured 2026-09-21:** `--ymir "./bin/ymir run"` gives **262 passed, 9 failed,
+  3 skipped over 274 cases**. The 9 failures are the 3 `concurrency/*` runtime cases, 4
+  waiting on R28's enforcement (Phase 5) and 2 on R30 (Phase 6), each listed in
+  `conformance/expected_failures.txt` with the phase that turns it green; the 3 skips
+  are `quantum/*`. Build, `go test ./... -count=1`, `go vet`,
   `gofmt -l ./cmd ./compiler ./vm` and the `--expect-failures` CI gate are all clean.
-- **Blocking:** **Q6 blocks Phase 5**, which is the current phase: what happens when two
-  tasks share an `array` or a `map` is still unspecified. Q14 blocks the `quantum/`
-  cases and Phase 7. R1–R27 are resolved. Open and blocking nothing right now: Q2, Q3,
-  Q7, Q12, Q15, Q28.
+- **Blocking:** nothing. R1–R30 are resolved, Q6 among them, so **Phase 5 is unblocked**
+  and is the current phase. Q14 still blocks the `quantum/` cases and Phase 7. Open and
+  blocking nothing right now: Q2, Q3, Q7, Q12, Q29.
 
 ---
 
@@ -356,12 +357,18 @@ each report "not implemented yet" with a position, so the gaps are visible from 
 compiler rather than from this file. `make_chan` type-checks; nothing builds a channel
 at runtime yet.
 
-**Resolve first: Q6.** Shared `array`/`map` across tasks is *unspecified*, the one hole
-in "no undefined behaviour in safe code". Decide between a race detector in the VM and
-making those types non-sendable. Q7 (structured concurrency instead of a detached
-`spawn`) is worth deciding at the same time, since both change what `spawn` means.
+**Start with R28, in the checker, before any channel runs.** `array` and `map` are not
+sendable, and neither is anything that transitively contains one (chapter 07
+§Sendability): a `spawn`ed call or closure that carries one, and a `chan[T]` whose `T`
+is non-sendable, are compile errors. Doing it first means no program written against the
+new runtime can come to depend on sharing. Four cases are waiting in
+`expected_failures.txt` — three compile-error and one positive
+(`concurrency/struct_of_primitives_is_sendable`, which also needs channels to run).
 
-**Where to start.** `make_chan`, send and receive on an unbuffered channel, then
+Q7 (structured concurrency instead of a detached `spawn`) is still open and is worth
+deciding early, since it changes what `spawn` means.
+
+**Then the runtime.** `make_chan`, send and receive on an unbuffered channel, then
 `spawn`. D4 chose Go so that goroutines host the concurrency model 1:1: a task is a
 goroutine running its own VM over the shared program, and a channel is a Go channel of
 `Value`. The three failing cases are the first target, in this order:
@@ -373,11 +380,17 @@ are stubbed, not four. `select` has a `default` case, which is open question Q12
 half. Chapter 07 has already been brought in line with R26 (§Channels: "no zero value"),
 so nothing there needs correcting first.
 
-- **Done when:** the `concurrency/` category passes, plus a stress case run under
-  repetition without flaking.
+- **Done when:** the `concurrency/` category passes — the three runtime cases and the
+  four sendability ones — plus a stress case run under repetition without flaking.
 
 ### Phase 6 — Stdlib and tooling
 
+- **R30: rendering and comparing a value that contains itself.** Decided in Phase 4;
+  `...` at the repeat when rendering, and a pair already being compared counts as equal.
+  The runtime panics until then. Cases `types/str_of_cyclic_value` and
+  `types/cyclic_values_compare_equal` are waiting in `expected_failures.txt`.
+- **Q29** (promoting a struct field's methods) is the decision this phase forces: the
+  stdlib is where delegation boilerplate would first show up.
 - Stdlib written **in Ymir** where possible, in Go where it must be. Ported against the
   conformance suite, not against the legacy sources.
 - `ymir run`, `ymir build`, `ymir fmt`, `ymir test`. Correct exit codes throughout —
@@ -461,14 +474,15 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | R9 | Does `main` return `int` or `error`? | — | **resolved: `main()` or `main() -> ?error`** |
 | R10 | How does the VM represent a value? `?int` is not a bare int64 | — | **resolved: one uniform tagged `Value`** |
 | R5 | Integer overflow: wrap, trap, or saturate? | — | **resolved: traps** |
-| Q6 | Data races on shared `array`/`map` between tasks | **Phase 5** | open |
-| Q7 | Structured concurrency instead of Go's detached `spawn`? | Phase 5 | open |
+| R28 | Data races on shared `array`/`map` between tasks | — | **resolved: `array` and `map` are not sendable; a compile error, not a race** (was Q6) |
+| Q7 | Structured concurrency instead of Go's detached `spawn`? | Phase 5 | open; decide with R28's enforcement |
+| Q29 | Should a struct field's methods be promoted to the outer struct? | Phase 6 | open, found 2026-09-21; sugar over composition, not inheritance; purely additive |
 | R6 | Immutability by default for locals (`let`/`mut`)? | — | **resolved: not in v1** |
 | R3 | Should error-position nullability be written into the type? | — | **resolved: `?T`, general** |
 | R4 | Should error sets be inferred? | — | **resolved: explicit for now** |
 | Q12 | Are `as` and `default` reserved words or contextual identifiers? | Phase 6 | open, found in Phase 1 |
 | Q14 | Where do the built-in quantum gates live? Not universe scope | Phase 7 | open, found in Phase 2 |
-| Q15 | Order of module-level `var` initializers | — | open, found in Phase 3 |
+| R29 | Order of module-level `var` initializers | — | **resolved: declaration order, and an initializer may name only `var`s above it** (was Q15) |
 | R12 | What do `print`/`str()` produce for a composite? | — | **resolved: literal-like form, nested strings quoted; func/chan a compile error** (was Q16) |
 | R13 | Struct literal field evaluation order | — | **resolved: source order** (was Q17) |
 | R14 | `range(a, b, 0)` | — | **resolved: panics** (was Q18) |
@@ -485,7 +499,7 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | R25 | Can a non-`mut` parameter, its fields or elements be assigned? | — | **resolved: no** |
 | R26 | Does `chan[T]` have a zero value? | — | **resolved: no; chapter 02 wins over 07** |
 | R27 | `break`/`continue` inside a `match` arm | — | **resolved: act on the enclosing loop** |
-| Q28 | What happens when a value contains itself (a struct with an `array` field of its own type)? | — | open, found in Phase 4 M8; rendering or comparing one is a runtime panic, where it used to crash the process |
+| R30 | What happens when a value contains itself? | — | **resolved: `...` at the repeat when rendering, equal when comparing; implemented in Phase 6** (was Q28) |
 | R11 | What does `str()` of an enum produce? | — | **resolved: bare variant name** |
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
@@ -1597,3 +1611,36 @@ with `cannot render a value that contains itself`. Neither blocks Phase 5.
 
 **Next:** Phase 5, which is blocked on Q6 (data races on shared `array`/`map`) and
 should decide Q7 at the same time.
+
+### 2026-09-21 — R28–R30 decided, R29 implemented, Phase 5 unblocked
+
+- **R28 (was Q6, Phase 5's blocker): `array` and `map` are not sendable**, nor is any
+  struct, enum or tuple that transitively holds one. Carrying one into a `spawn` or
+  naming one as a channel's element type is a compile error. Prevention over detection:
+  a VM race detector only finds a race on the runs where it happens, so chapter 07's
+  "unspecified" — the last hole in goal 1 — would have stayed open on every run it
+  missed. The rule costs nothing at runtime and can only be relaxed later. Chapter 07
+  has a new §Sendability and no longer describes a data race.
+- **R29 (was Q15): a module-level `var` initializer may name only `var`s declared above
+  it**, and naming itself is an error too. Implemented in the checker, the only
+  implementation work in this batch. Initializers still run in declaration order and an
+  uninitialized `var` is still its zero value. Only *direct* references are caught: an
+  initializer that calls a function which reads a later `var` still reads a zero value,
+  which is a property of the call graph rather than of the declaration, and is worth
+  revisiting if it ever bites.
+- **R30 (was Q28): a value that contains itself renders `...` at the repeat**, and `==`
+  counts a pair already being compared as equal. Deferred to Phase 6 and listed there;
+  the runtime panics until then, which is interim behaviour and is now written down as
+  such.
+- **Q29 filed, not decided:** should a struct field's methods be promoted to the outer
+  struct? Not inheritance — D2 already locked composition — but sugar over it, and
+  purely additive, so deferring costs nothing.
+- **`scope/module_var_forward_initializer` was rewritten** from a run case asserting the
+  zero-value read into a compile-error case. That is R29 changing the language, stated in
+  the spec commit, not a case weakened to suit the implementation.
+- **The harness had one more hole:** stderr matching stripped only the case's absolute
+  path, but the CLI prints it relative to the working directory, so a case whose asserted
+  text appeared in its own file name still matched any error. Stripping the bare name too
+  exposed two more: `errors/unnarrowed_error_only_compares_to_nil` and
+  `match/duplicate_nil_arm` now assert text their diagnostics actually contain.
+- Suite: **262 passed, 9 failed, 3 skipped** (from 262 / 3 / 3, with 7 cases added).

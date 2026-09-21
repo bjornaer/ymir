@@ -139,3 +139,31 @@ func TestShapesAreOnlyKnownWhenTheyAre(t *testing.T) {
 		t.Errorf("a mismatch through bindings must not be reported statically:\n%s", errs)
 	}
 }
+
+func TestModuleVarInitializersCannotLookForward(t *testing.T) {
+	// R29: an initializer may name only module-level vars declared above it.
+	// Before this, a forward reference silently read the type's zero value.
+	for src, want := range map[string]string{
+		"module t\n\nvar a: int = later\nvar later: int = 7\n\nfunc main() {\n    print(a)\n}\n": "declared below",
+		"module t\n\nvar a: int = a\n\nfunc main() {\n    print(a)\n}\n":                         "its own initializer",
+	} {
+		_, errs := checkSrc(t, src)
+		if !strings.Contains(errs, want) {
+			t.Errorf("diagnostics do not mention %q:\n%s\nsource:\n%s", want, errs, src)
+		}
+	}
+
+	// What stays legal: a backward reference, a const, and a function or type
+	// declared below, which are visible regardless of order (chapter 03 §Scope).
+	legal := "module t\n\nvar first: int = 1\nvar second: int = first + 1\nconst K: int = 5\n" +
+		"var third: int = K\nvar f := helper()\n\nfunc helper() -> int {\n    return 9\n}\n\n" +
+		"func main() {\n    print(second, third, f)\n}\n"
+	if _, errs := checkSrc(t, legal); errs != "" {
+		t.Errorf("a legal set of initializers was rejected:\n%s", errs)
+	}
+
+	// A `var` with no initializer is its zero value and names nothing.
+	if _, errs := checkSrc(t, "module t\n\nvar n: int\nvar m: int = 1\n\nfunc main() {\n    print(n, m)\n}\n"); errs != "" {
+		t.Errorf("an uninitialized module var was rejected:\n%s", errs)
+	}
+}

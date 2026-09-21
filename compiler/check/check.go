@@ -154,6 +154,13 @@ type checker struct {
 	// being checked, saved and restored around a function literal.
 	curResults []types.Type
 
+	// varOrder numbers the module-level `var`s in declaration order, and
+	// curVarOrder is the one whose initializer is being checked (-1 outside
+	// one). Together they enforce R29: an initializer may name only `var`s
+	// declared above it.
+	varOrder    map[*Object]int
+	curVarOrder int
+
 	// sigs and recvs hold each function's resolved signature and receiver
 	// type, computed once in the declaration pass. The body pass reads them
 	// rather than resolving the annotations again, which would report every

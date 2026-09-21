@@ -1,6 +1,8 @@
 package check
 
 import (
+	"strconv"
+
 	"github.com/bjornaer/ymir/compiler/ast"
 	"github.com/bjornaer/ymir/compiler/token"
 	"github.com/bjornaer/ymir/compiler/types"
@@ -161,6 +163,7 @@ func (c *checker) varDeclBody(scope *Scope, x *ast.VarDecl, o *Object) {
 		declared = o.Type
 	}
 	value := c.exprWant(scope, x.Value, declared)
+	c.checkNoForwardInitializer(x.Value)
 	if o == nil {
 		return
 	}
@@ -191,4 +194,44 @@ func isErrorSetType(t types.Type) bool {
 	}
 	_, isUnion := t.(*types.Union)
 	return isUnion
+}
+
+// checkNoForwardInitializer rejects a module-level `var` initializer that names
+// a `var` declared below it.
+//
+// "Initializers run in declaration order, and a module-level var's initializer
+// may name only vars declared above it" (chapter 03 §Variables, resolved
+// question R29). Before this, such a reference silently read the type's zero
+// value. Only direct references are caught: an initializer that calls a
+// function which reads a later `var` still reads a zero value, because that is
+// a property of the call graph rather than of the declaration.
+func (c *checker) checkNoForwardInitializer(value ast.Expr) {
+	if c.curVarOrder < 0 || value == nil {
+		return
+	}
+	ast.Inspect(value, func(n ast.Node) bool {
+		id, ok := n.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		o := c.info.Uses[id]
+		if o == nil {
+			return true
+		}
+		at, isModuleVar := c.varOrder[o]
+		if !isModuleVar || at < c.curVarOrder {
+			return true
+		}
+		if at == c.curVarOrder {
+			c.hint(id.Pos(),
+				"cannot name "+id.Name+" in its own initializer",
+				"it has no value until the initializer finishes")
+			return true
+		}
+		c.hint(id.Pos(),
+			"cannot name "+id.Name+" here: it is a module-level var declared below this one, at line "+
+				strconv.Itoa(o.Pos.Line),
+			"initializers run in declaration order, so "+id.Name+" has no value yet; move it above, or set it in a function")
+		return true
+	})
 }

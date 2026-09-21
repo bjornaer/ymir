@@ -11,9 +11,6 @@ concurrency/chan_of_array_rejected
 concurrency/struct_with_array_not_sendable
 concurrency/struct_of_primitives_is_sendable
 
-# R29: until the checker rejects a forward reference between initializers.
-scope/module_var_forward_initializer
-
 # R30 (rendering and comparing a value that contains itself): decided, and
 # implemented in Phase 6. The runtime panics until then.
 types/cyclic_values_compare_equal

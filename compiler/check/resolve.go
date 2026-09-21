@@ -286,14 +286,31 @@ func (c *checker) checkBodies(fileScope *Scope, file *ast.File) {
 	// Module-level initializers first. A `const` or a `var` with no annotation
 	// only learns its type here, and a function body checked before that would
 	// see it as unknown.
+	// A module-level `var` initializer may name only `var`s declared above it
+	// (resolved question R29), so each one is numbered as it is reached and an
+	// initializer that names a higher number is rejected.
+	c.varOrder = map[*Object]int{}
+	order := 0
+	for _, d := range file.Decls {
+		if x, ok := d.(*ast.VarDecl); ok {
+			if o := c.info.Defs[x.Name]; o != nil {
+				c.varOrder[o] = order
+			}
+			order++
+		}
+	}
+	order = 0
 	for _, d := range file.Decls {
 		switch x := d.(type) {
 		case *ast.ConstDecl:
 			c.constDeclBody(fileScope, x)
 		case *ast.VarDecl:
+			c.curVarOrder = order
+			order++
 			c.varDeclBody(fileScope, x, c.info.Defs[x.Name])
 		}
 	}
+	c.curVarOrder = -1
 
 	for _, d := range file.Decls {
 		x, isFunc := d.(*ast.FuncDecl)
