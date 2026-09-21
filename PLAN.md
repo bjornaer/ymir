@@ -347,7 +347,7 @@ there and on any listed case that passes, so the suite only ratchets forward.
       01–06 (58 MUST/MUST NOT at M0). Landed 2026-09-18 (89 → 232 cases); the milestones
       since took it to **267**, well past the ~150 target (2026-09-21)
 
-### Phase 5 — Concurrency  ← NEXT, 🚧 BLOCKED on the data-race question (chapter 07)
+### Phase 5 — Concurrency  ← NEXT. Unblocked: R28 settled the data-race question
 
 `spawn`, `chan[T]`, `select`, `close`, ranging over a channel.
 
