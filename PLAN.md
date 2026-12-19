@@ -5,14 +5,13 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-12-19
-- **Current phase:** Phase 5 (concurrency), not started. Phases 0–4 are closed.
-- **Road to the finish:** Phase 5, then 6a modules, 6b stdlib, 6c tooling → **v0.1**, a
+- **Current phase:** Phase 6a (modules), not started. Phases 0–5 are closed.
+- **Road to the finish:** 6a modules, 6b stdlib, 6c tooling → **v0.1**, a
   usable general-purpose language; then 7 quantum and 9 distribution → **v1.0**.
-- **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **263 passed, 16 failed,
-  3 skipped over 282 cases**. Of the failures, 14 are `concurrency/*` (Phase 5) and 2 are
-  R30 (Phase 6b), each listed in `conformance/expected_failures.txt`; the skips are
-  `quantum/*`.
-- **Blocking:** nothing. R1–R37 are resolved and no question is open.
+- **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **308 passed, 2 failed,
+  3 skipped over 313 cases**. The failures are R30 (Phase 6b), listed in
+  `conformance/expected_failures.txt`; the skips are `quantum/*`.
+- **Blocking:** nothing. R1–R39 are resolved and no question is open.
 
 ---
 
@@ -344,9 +343,11 @@ there and on any listed case that passes, so the suite only ratchets forward.
       01–06 (58 MUST/MUST NOT at M0). Landed 2026-09-18 (89 → 232 cases); the milestones
       since took it to **267**, well past the ~150 target (2026-09-21)
 
-### Phase 5 — Concurrency  ← NEXT. Unblocked: R28 settled the data-race question
+### Phase 5 — Concurrency  ✅ COMPLETE (2026-12-19)
 
 `spawn`, `chan[T]`, `select`, `close`, ranging over a channel.
+
+*As planned; the session log of 2026-12-19 says what was built.*
 
 **What Phase 4 left you.** Everything classical runs, and the three `concurrency/` cases
 are the only non-quantum ones failing. `spawn`, a channel send, a receive and `select`
@@ -383,7 +384,7 @@ so nothing there needs correcting first.
 - **Done when:** the whole `concurrency/` category passes, with cases added for `select`,
   plus a stress test that is clean under `go test -race`.
 
-### Phase 6a — Modules
+### Phase 6a — Modules  ← NEXT
 
 Missing from this plan until 2026-12-19, and the stdlib cannot exist without it: an
 import of a module that does not exist passes `ymir check`, members of an import are
@@ -519,11 +520,13 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | R27 | `break`/`continue` inside a `match` arm | — | **resolved: act on the enclosing loop** |
 | R30 | What happens when a value contains itself? | — | **resolved: `...` at the repeat when rendering, equal when comparing; implemented in Phase 6** (was Q28) |
 | R31 | The races R28 left: module-level `var`, captured locals, `mut` borrows | — | **resolved: spawned code shares nothing mutable; a compile error** |
+| R38 | Receiving from a closed channel whose element type has no zero value | — | **resolved: panics; the two-value form is a compile error** |
+| R39 | A panic in a task; a deadlock; what `spawn` accepts | — | **resolved: ends the program; reported, non-zero exit; no builtin or `try`** |
 | R11 | What does `str()` of an enum produce? | — | **resolved: bare variant name** |
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
 
-All 37 of R1–R37 are recorded in `docs/spec/00-overview.md` under *Resolved questions*,
+All 39 of R1–R39 are recorded in `docs/spec/00-overview.md` under *Resolved questions*,
 with the reasoning and the rejected alternatives, and each names the case that pins it.
 Do not reopen them without reading that. No question is open.
 
@@ -1675,3 +1678,25 @@ should decide Q7 at the same time.
 - **Phase 6 split** into 6a modules, 6b stdlib, 6c tooling. Modules were missing from the
   plan entirely.
 - Suite: **263 passed, 16 failed, 3 skipped** over 282 cases (8 added).
+
+### 2026-12-19 — Phase 5: concurrency, and the phase closes
+
+- **Runs:** `spawn`, `make_chan`, send, both receive forms, `close`, `for v in ch`, and
+  `select` with every case form. A task is a goroutine with its own VM
+  (`vm/chan.go`); a channel is a Go channel of `Value`.
+- **The checker enforces R28 and R31** (`compiler/check/spawn.go`). Reachability follows
+  every function and method the spawned code mentions, within one module; **Phase 6a must
+  extend it across modules.** `select` cases are branches for rule L4.
+- **R38 and R39** fill gaps the spec left: closed channels with no zero value, a panic in
+  a task, deadlock, negative capacity, and what `spawn` accepts.
+- **Bugs found on the way, all older than this phase:** a channel send was never
+  type-checked; `v, ok = m[k]` and a closure capturing a narrowed `?T` each hit an
+  internal compiler error; capturing a name that was not the last in `a, b := f()` boxed
+  the wrong slot; tuples and matrices had no zero value at runtime; and `make_chan[?int]`
+  did not parse.
+- **Known ceiling:** deadlock is detected by the Go runtime, so the report carries a Go
+  trace rather than an Ymir one. It stops working if the process ever keeps a goroutine
+  of its own alive (marked `ponytail:` in `vm/chan.go`).
+- `TestConcurrencyStress` runs 2,000 jobs through 16 workers; CI now runs the Go tests
+  with `-race`.
+- Suite: **308 passed, 2 failed, 3 skipped** over 313 cases (31 added).
