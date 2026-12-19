@@ -1,9 +1,0 @@
-module main
-
-import example
-
-def main() {
-    print(example.public)
-}
-
-main()
