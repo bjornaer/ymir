@@ -221,6 +221,24 @@ a compile error. That holds for an `array` or `map` parameter too, whose storage
 caller shares: without `mut` the callee may read it and keep a reference to it, but not
 write through the parameter (resolved question R25). The same applies to a receiver.
 
+An argument to a `mut` parameter, and the receiver of a method that takes it `mut`, is lent
+for the call (resolved question R44):
+
+- It **MUST** be a variable, a field or an element. A value such as `1 + 2` has nowhere to
+  be written back to.
+- The caller **MUST** be able to write to it itself, so a non-`mut` parameter cannot be lent.
+- Its type **MUST** be exactly the parameter's. An `int` is assignable to a `?int`, but a
+  `mut ?int` parameter could store `nil` in it.
+
+```ymr
+func bump(n: mut int) { n = n + 1 }
+
+bump(count)          # count, p.x and xs[0] are all updated in place
+bump(p.x)
+bump(xs[0])
+bump(1 + 2)          # ERROR
+```
+
 Linear parameters follow rules L3 and L4 of chapter 02.
 
 ### Functions as values, and closures
@@ -243,6 +261,10 @@ print(c())      # 2
 ```
 
 A closure **MUST NOT** capture a linear binding (rule L5).
+
+A method named without being called, `f := p.plus`, is a function value holding a **copy** of
+the receiver, taken then: later changes to `p` do not reach it. A method whose receiver is
+`mut` cannot be used this way; wrap the call in a function literal (resolved question R45).
 
 ### `main`
 

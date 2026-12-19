@@ -100,7 +100,7 @@ drops the imaginary part (resolved question R21). Converting a value to its own 
 `string` is an immutable sequence of bytes that is **required** to be valid UTF-8.
 Indexing `s[i]` yields the `i`th *byte* as an `int`; `chars(s)` yields
 `array[int]` of Unicode scalar values. `len(s)` is the byte length. Concatenation is
-`+`. Strings are compared by byte sequence.
+`+`. Strings are compared by byte sequence. Assigning to `s[i]` is a compile error.
 
 ## Composite types
 

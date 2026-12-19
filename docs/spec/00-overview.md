@@ -600,9 +600,12 @@ A value can contain itself, because a struct field of array type shares storage:
 `append(n.kids, n)` on `struct Node { kids: array[Node] }` builds one.
 
 - **Rendering** a value already being rendered writes `...` in its place: the `Node`
-  above renders as `Node{kids: [...]}`. "Already being rendered" is by identity of the
-  array, map or struct object, along the current path only — a value that appears twice
-  side by side is rendered twice.
+  above renders as `Node{kids: [...]}`. "Already being rendered" is along the
+  current path only — a value that appears twice side by side is rendered twice. An array
+  or map is the same one by identity. A struct is a value and has no identity, so it is the
+  same when all its fields are *(clarified 2026-12-19: the first wording said "struct
+  object", under which the copy `append` makes would render one level deeper than this
+  example and its case)*.
 - **`==`** treats a pair of objects already being compared as equal, so comparison
   terminates: two cyclic values are equal when no *finite* difference distinguishes them.
   This is `reflect.DeepEqual`'s discipline.
@@ -616,9 +619,7 @@ tree-with-parent-pointers alongside the cycle. *Rejected:* panicking, which is w
 implementation is today: it is loud and it is not undefined behaviour, but it makes a
 legal value unusable.
 
-*Implemented at Phase 6, not now.* Until then the runtime panics
-(`cannot render a value that contains itself`), which is the interim behaviour, not the
-rule. Chapter 02 §Rendering, chapter 04 §Operand typing. Cases
+Chapter 02 §Rendering, chapter 04 §Operand typing. Cases
 `types/str_of_cyclic_value`, `types/cyclic_values_compare_equal`.
 
 ### R31 — The races R28 left → **spawned code shares nothing mutable** (2026-12-19)
@@ -745,9 +746,41 @@ A union may combine `a.ReadError` and `b.ReadError`. The pattern grammar had roo
 `module.Enum.Variant`. Chapters 06 §Qualified patterns and 09. Cases
 `module/union_pattern_names_module`, `module/union_pattern_ambiguous`.
 
+### R44 — What may be passed to a `mut` parameter? → **a writable place of exactly its type** (2026-12-19)
+
+A `mut` parameter of any type refers to the caller's variable, field or element. Chapter 03
+said "a mutable reference to the caller's binding" without saying what else could be passed.
+*Why each rule:* a temporary has nothing to update; lending a non-`mut` parameter would
+write through it, which R25 forbids directly; and `clear(n: mut ?int)` given an `int` would
+leave `nil` in it.
+
+*Invalidates:* programs passing a literal, or their own non-`mut` parameter, to a `mut` one.
+No conformance case did. Chapter 03 §Parameter passing. Cases `decl/mut_scalar_parameter`,
+`decl/mut_array_parameter_rebinds`, `decl/mut_parameter_of_captured_variable`,
+`decl/mut_argument_must_be_a_place`, `decl/mut_argument_must_be_mutable`,
+`decl/mut_argument_type_is_exact`.
+
+### R45 — What is `p.method` without a call? → **a function holding a copy of `p`** (2026-12-19)
+
+Structs have value semantics, so the copy is what assignment would do. A `mut` receiver is
+refused: the function could outlive the variable it would write to. Chapter 03 §Functions as
+values, and closures. Cases `decl/method_value`, `decl/method_value_mut_receiver_rejected`.
+
+### R46 — What is in the v1 standard library? → **`math`, `strings`, `io`, `os`, `time`** (2026-12-19)
+
+What a command-line program needs and cannot write for itself. *Rejected for v1:* HTTP, dates
+and collections, until a program needs them; sorting beyond `strings.sorted`, which needs
+generics (R33). Chapter 10. Cases `stdlib/*`.
+
+### R47 — How does a program choose its exit status? → **`os.exit`, 0 to 255, ending every task** (2026-12-19)
+
+It joins R39's list of what ends a program. Out of range is a panic, because the system
+would truncate 256 to 0 and report success. Chapter 10 §stdlib.os. Cases `stdlib/os_exit`,
+`stdlib/os_exit_from_a_task`, `stdlib/os_exit_out_of_range_panics`.
+
 ## Open questions
 
-None. File the next one here as Q44.
+None. File the next one here as Q48.
 
 ## Relationship to the legacy implementation
 
