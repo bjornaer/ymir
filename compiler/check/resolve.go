@@ -35,6 +35,7 @@ func (c *checker) checkFile(file *ast.File) {
 		moduleName = file.Module.Name.String()
 	}
 	c.module = moduleName
+	c.modules[moduleName] = module
 
 	c.collectImports(fileScope, file)
 	c.collectTypeNames(module, file)
@@ -66,6 +67,14 @@ func (c *checker) collectImports(fileScope *Scope, file *ast.File) {
 			Name: name.Name,
 			Type: types.Invalid, // a module is not a value
 			Pos:  name.Pos(),
+
+			members: c.modules[imp.Path.String()],
+			path:    imp.Path.String(),
+		}
+		if o.members == nil {
+			// compiler/load finds every import or reports it, so this is a
+			// caller checking a file on its own.
+			c.errorf(imp.Path.Pos(), "module %s is not loaded", o.path)
 		}
 		c.declare(fileScope, o)
 		c.info.Defs[name] = o
@@ -214,6 +223,7 @@ func (c *checker) collectValues(fileScope, module *Scope, file *ast.File) {
 			}
 			c.declare(module, o)
 			c.info.Defs[x.Name] = o
+			c.funcs[o] = x
 
 		case *ast.ConstDecl:
 			o := &Object{
@@ -290,8 +300,8 @@ func (c *checker) checkBodies(fileScope *Scope, file *ast.File) {
 	// A module-level `var` initializer may name only `var`s declared above it
 	// (resolved question R29), so each one is numbered as it is reached and an
 	// initializer that names a higher number is rejected.
-	c.varOrder = map[*Object]int{}
-	order := 0
+	first := len(c.varOrder)
+	order := first
 	for _, d := range file.Decls {
 		if x, ok := d.(*ast.VarDecl); ok {
 			if o := c.info.Defs[x.Name]; o != nil {
@@ -300,7 +310,7 @@ func (c *checker) checkBodies(fileScope *Scope, file *ast.File) {
 			order++
 		}
 	}
-	order = 0
+	order = first
 	for _, d := range file.Decls {
 		switch x := d.(type) {
 		case *ast.ConstDecl:
@@ -763,6 +773,10 @@ func (c *checker) requireAssignableTarget(scope *Scope, l ast.Expr, what string)
 		// immutable, arrays and maps included: without `mut` the callee may
 		// read the caller's storage but not write through the parameter
 		// (chapter 03 §Parameter passing, resolved question R25).
+		if o := c.info.Uses[t.Sel]; o != nil {
+			c.errorf(t.Pos(), "cannot assign to %s %s of another module", o.Kind, calleeName(t))
+			return
+		}
 		c.requireMutable(rootOf(t), what+" "+t.Sel.Name)
 	case *ast.IndexExpr:
 		c.requireMutable(rootOf(t), what+" an element of "+calleeName(rootOf(t)))

@@ -1,0 +1,13 @@
+#@ case decl/module_root_above_entry
+#@ spec 03-declarations.md#module-declaration
+#@ exit 0
+#@ stdout
+#@ | ran
+
+# The file is cases/decl/module_root_above_entry.ymr, so this name puts the
+# module root at cases/.
+module decl.module_root_above_entry
+
+func main() {
+    print("ran")
+}

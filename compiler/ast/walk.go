@@ -295,6 +295,9 @@ func Walk(v Visitor, n Node) {
 	case *Pattern:
 		// Enum and Variant are nil for a wildcard or a nil arm, and Binds holds
 		// a nil entry for each `_`.
+		if x.Module != nil {
+			Walk(v, x.Module)
+		}
 		if x.Enum != nil {
 			Walk(v, x.Enum)
 		}

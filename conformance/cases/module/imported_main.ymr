@@ -1,0 +1,12 @@
+#@ case module/imported_main
+#@ spec 03-declarations.md#program-structure
+#@ compile-error
+#@ | main
+
+module imported_main
+
+import lib.has_main
+
+func main() {
+    print("ran")
+}

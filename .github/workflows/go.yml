@@ -18,7 +18,7 @@ jobs:
 
       - name: gofmt
         run: |
-          unformatted=$(gofmt -l ./cmd ./compiler ./vm)
+          unformatted=$(gofmt -l ./cmd ./compiler ./vm ./stdlib)
           if [ -n "$unformatted" ]; then
             echo "::error::these files are not gofmt'd:"
             echo "$unformatted"
@@ -42,7 +42,7 @@ jobs:
       - name: type-check every case that is meant to compile
         run: |
           fail=0
-          for f in $(find conformance/cases -name '*.ymr' | sort); do
+          for f in $(find conformance/cases -maxdepth 2 -name '*.ymr' | sort); do
             if grep -q '^#@ compile-error' "$f"; then
               continue
             fi
@@ -58,4 +58,4 @@ jobs:
           exit $fail
 
       - name: type-check the tour
-        run: ./bin/ymir check -q examples/tour.ymr
+        run: ./bin/ymir run examples/tour.ymr

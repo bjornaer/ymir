@@ -67,11 +67,26 @@ func (c *compiler) enumOf(id *ast.Ident, kind check.ObjKind) *types.Named {
 // qualifiedVariant recognizes `IOError.NotFound`, returning the enum when the
 // selector's left side names an enum type.
 func (c *compiler) qualifiedVariant(sel *ast.SelectorExpr) *types.Named {
-	id, ok := sel.X.(*ast.Ident)
-	if !ok {
+	o := c.denoted(sel.X)
+	if o == nil || o.Kind != check.TypeName {
 		return nil
 	}
-	return c.enumOf(id, check.TypeName)
+	if n, ok := o.Type.(*types.Named); ok && n.Kind == types.Enum {
+		return n
+	}
+	return nil
+}
+
+// denoted returns the object a name refers to, `area` or `geo.area`, or nil for
+// any other expression.
+func (c *compiler) denoted(e ast.Expr) *check.Object {
+	switch x := e.(type) {
+	case *ast.Ident:
+		return c.info.ObjectOf(x)
+	case *ast.SelectorExpr:
+		return c.info.Uses[x.Sel] // recorded only for a member of a module
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -114,7 +129,7 @@ func (c *compiler) matchStmt(m *ast.MatchStmt) {
 			c.emit(OpEq, 0, p.Pos())
 			next = c.emit(OpJumpIfFalse, -1, p.Pos())
 		default:
-			e = patternEnum(p, members)
+			e = c.patternEnum(p, members)
 			if e == nil {
 				c.errs.Addf(p.Pos(), "internal: the checker resolved this pattern but the compiler cannot")
 				c.endScope(m.Rbrace)
@@ -160,19 +175,18 @@ func (c *compiler) matchStmt(m *ast.MatchStmt) {
 }
 
 // patternEnum works out which enum a variant pattern names, the same way the
-// checker's resolvePattern does: a qualifier picks the member by name, and an
+// checker's resolvePattern does: a qualifier's choice is recorded in Uses, and an
 // unqualified pattern is only legal against a single enum.
-func patternEnum(p *ast.Pattern, members []*types.Named) *types.Named {
+func (c *compiler) patternEnum(p *ast.Pattern, members []*types.Named) *types.Named {
 	if p.Enum == nil {
 		if len(members) == 1 {
 			return members[0]
 		}
 		return nil
 	}
-	for _, e := range members {
-		if e.Name == p.Enum.Name {
-			return e
-		}
+	if o := c.info.Uses[p.Enum]; o != nil {
+		e, _ := o.Type.(*types.Named)
+		return e
 	}
 	return nil
 }

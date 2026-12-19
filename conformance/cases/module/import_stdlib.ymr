@@ -1,0 +1,13 @@
+#@ case module/import_stdlib
+#@ spec 03-declarations.md#imports
+#@ exit 0
+#@ stdout
+#@ | 3.0
+
+module import_stdlib
+
+import stdlib.math
+
+func main() {
+    print(math.sqrt(9.0))
+}

@@ -1,0 +1,13 @@
+#@ case module/unexported_func
+#@ spec 03-declarations.md#exports
+#@ compile-error
+#@ | not exported
+#@ | helper
+
+module unexported_func
+
+import lib.geo
+
+func main() {
+    print(geo.helper(1, 2))
+}

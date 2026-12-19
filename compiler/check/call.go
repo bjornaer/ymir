@@ -119,31 +119,26 @@ func (c *checker) callWithSig(scope *Scope, x *ast.CallExpr, name string, sig *t
 // qualifiedCall handles `a.b(...)`: a module member, a qualified enum variant,
 // or a method.
 func (c *checker) qualifiedCall(scope *Scope, x *ast.CallExpr, sel *ast.SelectorExpr) ([]types.Type, bool) {
-	if id, ok := sel.X.(*ast.Ident); ok {
-		if o, _ := scope.LookupParent(id.Name); o != nil {
-			switch o.Kind {
-			case Module:
-				// The member's signature lives in the imported module, which
-				// does not exist before Phase 6. Type the arguments so their
-				// own errors are still found, then give up on the result.
-				c.info.Uses[id] = o
+	if c.moduleNamed(scope, sel.X) != nil {
+		// A function of another module is called like any function value; the
+		// ordinary path resolves it through selector.
+		return nil, false
+	}
+	o, reported := c.typeNamed(scope, sel.X)
+	if reported {
+		c.argTypes(scope, x)
+		return []types.Type{types.Invalid}, true
+	}
+	if o != nil {
+		if named, isNamed := o.Type.(*types.Named); isNamed && named.Kind == types.Enum {
+			v := named.LookupVariant(sel.Sel.Name)
+			if v == nil {
+				c.errorf(sel.Sel.Pos(), "enum %s has no variant %s", named.Name, sel.Sel.Name)
 				c.argTypes(scope, x)
 				return []types.Type{types.Invalid}, true
-
-			case TypeName:
-				named, isNamed := o.Type.(*types.Named)
-				if isNamed && named.Kind == types.Enum {
-					c.info.Uses[id] = o
-					v := named.LookupVariant(sel.Sel.Name)
-					if v == nil {
-						c.errorf(sel.Sel.Pos(), "enum %s has no variant %s", named.Name, sel.Sel.Name)
-						c.argTypes(scope, x)
-						return []types.Type{types.Invalid}, true
-					}
-					c.callWithParams(scope, x, named.Name+"."+v.Name, v.Payload)
-					return []types.Type{named}, true
-				}
 			}
+			c.callWithParams(scope, x, named.Name+"."+v.Name, v.Payload)
+			return []types.Type{named}, true
 		}
 	}
 
@@ -153,7 +148,7 @@ func (c *checker) qualifiedCall(scope *Scope, x *ast.CallExpr, sel *ast.Selector
 		c.argTypes(scope, x)
 		return []types.Type{types.Invalid}, true
 	}
-	m := c.lookupMethod(recv, sel.Sel.Name)
+	m := c.visibleMethod(recv, sel.Sel)
 	if m == nil {
 		// Not a method. It may be a function-valued field, which the ordinary
 		// path below handles.
@@ -401,7 +396,7 @@ func (c *checker) collectMethods(file *ast.File) {
 		}
 		recv := c.recvs[x]
 		named, ok := recv.(*types.Named)
-		if !ok {
+		if !ok || named.Module != c.module {
 			if !types.IsInvalid(recv) {
 				c.hint(x.Recv.Pos(),
 					"cannot declare a method on "+recv.String(),

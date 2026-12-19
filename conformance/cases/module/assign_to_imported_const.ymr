@@ -1,0 +1,13 @@
+#@ case module/assign_to_imported_const
+#@ spec 03-declarations.md#exports
+#@ compile-error
+#@ | cannot assign
+#@ | SCALE
+
+module assign_to_imported_const
+
+import lib.geo
+
+func main() {
+    geo.SCALE = 3
+}

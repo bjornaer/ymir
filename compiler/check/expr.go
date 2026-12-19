@@ -303,42 +303,43 @@ func (c *checker) variant(id *ast.Ident) *Object {
 // selector resolves `x.y`, which is four different things depending on x:
 // a module member, a qualified enum variant, a struct field, or a method value.
 func (c *checker) selector(scope *Scope, s *ast.SelectorExpr) types.Type {
-	if id, ok := s.X.(*ast.Ident); ok {
-		if o, _ := scope.LookupParent(id.Name); o != nil {
-			switch o.Kind {
-			case Module:
-				// Resolving the member needs the imported module's
-				// declarations, which do not exist before Phase 6. Record the
-				// module reference and accept the member unchecked, rather
-				// than reporting a name that is very likely correct.
-				c.info.Uses[id] = o
-				return types.Invalid
-
-			case TypeName:
-				// `IOError.NotFound` — a qualified enum variant, used as a
-				// value rather than constructed. Only a payload-free variant
-				// can be one.
-				c.info.Uses[id] = o
-				named, isNamed := o.Type.(*types.Named)
-				if !isNamed || named.Kind != types.Enum {
-					c.errorf(s.Sel.Pos(), "%s is a type; it has no member %s", id.Name, s.Sel.Name)
-					return types.Invalid
-				}
-				v := named.LookupVariant(s.Sel.Name)
-				if v == nil {
-					c.errorf(s.Sel.Pos(), "enum %s has no variant %s", named.Name, s.Sel.Name)
-					return types.Invalid
-				}
-				if len(v.Payload) > 0 {
-					c.hint(s.Sel.Pos(),
-						named.Name+"."+v.Name+" carries "+plural(len(v.Payload), "value")+
-							", so it must be constructed",
-						"write "+named.Name+"."+v.Name+"(...)")
-					return types.Invalid
-				}
-				return named
-			}
+	if m := c.moduleNamed(scope, s.X); m != nil {
+		o := c.member(m, s.Sel)
+		if o == nil {
+			return types.Invalid
 		}
+		if o.Kind == TypeName {
+			c.errorf(s.Pos(), "%s is a type, not a value", calleeName(s))
+			return types.Invalid
+		}
+		return o.Type
+	}
+
+	o, reported := c.typeNamed(scope, s.X)
+	if reported {
+		return types.Invalid
+	}
+	if o != nil {
+		// `IOError.NotFound` — a qualified enum variant, used as a value
+		// rather than constructed. Only a payload-free variant can be one.
+		named, isNamed := o.Type.(*types.Named)
+		if !isNamed || named.Kind != types.Enum {
+			c.errorf(s.Sel.Pos(), "%s is a type; it has no member %s", calleeName(s.X), s.Sel.Name)
+			return types.Invalid
+		}
+		v := named.LookupVariant(s.Sel.Name)
+		if v == nil {
+			c.errorf(s.Sel.Pos(), "enum %s has no variant %s", named.Name, s.Sel.Name)
+			return types.Invalid
+		}
+		if len(v.Payload) > 0 {
+			c.hint(s.Sel.Pos(),
+				named.Name+"."+v.Name+" carries "+plural(len(v.Payload), "value")+
+					", so it must be constructed",
+				"write "+named.Name+"."+v.Name+"(...)")
+			return types.Invalid
+		}
+		return named
 	}
 
 	recv := c.expr(scope, s.X)
@@ -372,7 +373,7 @@ func (c *checker) selector(scope *Scope, s *ast.SelectorExpr) types.Type {
 	if f := named.LookupField(s.Sel.Name); f != nil {
 		return f.Type
 	}
-	if m := c.lookupMethod(named, s.Sel.Name); m != nil {
+	if m := c.visibleMethod(named, s.Sel); m != nil {
 		// A method value. Chapter 03 makes functions first class, so this is a
 		// func with the receiver already bound.
 		return m.sig

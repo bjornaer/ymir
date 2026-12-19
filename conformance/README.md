@@ -28,7 +28,9 @@ listed case that passes must have its line deleted, so a green case can never go
 
 ## Case format
 
-One case per `.ymr` file under `cases/<category>/`. Expectations live in a `#@` header
+One case per `.ymr` file directly under `cases/<category>/`. A file in a deeper directory is
+not a case: it is a module the cases beside it import, as `cases/module/lib/geo.ymr` is
+`lib.geo` to every case in `cases/module/`. Expectations live in a `#@` header
 block at the top of the file, so the program and its contract are never separated.
 
 ```ymr

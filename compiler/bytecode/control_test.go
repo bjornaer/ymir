@@ -132,10 +132,10 @@ func main() {
 	if errs != "" {
 		t.Fatalf("compile reported:\n%s", errs)
 	}
-	if prog.Init < 0 {
+	if len(prog.Inits) != 1 {
 		t.Fatal("a module with an initialized var has no init function")
 	}
-	init := prog.Funcs[prog.Init]
+	init := prog.Funcs[prog.Inits[0]]
 	if init.Name != "<init>" {
 		t.Errorf("init function is named %q", init.Name)
 	}
@@ -151,7 +151,7 @@ func main() {
 
 	// And a module with no initialized var has none.
 	prog, _ = compileSrc(t, "module t\n\nfunc main() {\n    print(1)\n}\n")
-	if prog.Init >= 0 {
+	if len(prog.Inits) != 0 {
 		t.Error("a module with no initialized var should have no init function")
 	}
 }

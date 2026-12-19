@@ -5,13 +5,13 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-12-19
-- **Current phase:** Phase 6a (modules), not started. Phases 0–5 are closed.
-- **Road to the finish:** 6a modules, 6b stdlib, 6c tooling → **v0.1**, a
+- **Current phase:** Phase 6b (stdlib), not started. Phases 0–6a are closed.
+- **Road to the finish:** 6b stdlib, 6c tooling → **v0.1**, a
   usable general-purpose language; then 7 quantum and 9 distribution → **v1.0**.
-- **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **308 passed, 2 failed,
-  3 skipped over 313 cases**. The failures are R30 (Phase 6b), listed in
+- **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **340 passed, 2 failed,
+  3 skipped over 345 cases**. The failures are R30 (Phase 6b), listed in
   `conformance/expected_failures.txt`; the skips are `quantum/*`.
-- **Blocking:** nothing. R1–R39 are resolved and no question is open.
+- **Blocking:** nothing. R1–R43 are resolved and no question is open.
 
 ---
 
@@ -73,6 +73,8 @@ cmd/ymir/             EXISTS. CLI; `parse`, `check`, `build -S`, `run`.
 
 compiler/types/       EXISTS. Semantic types, identity, assignability, universe.
 compiler/check/       EXISTS. The whole Phase 2 checker. `ymir check` is the gate.
+compiler/load/        EXISTS. Finds and parses every module a program imports.
+stdlib/               EXISTS. Standard library modules in Ymir, embedded in the binary.
 compiler/bytecode/    EXISTS. Instruction set, chunk, line table, disassembler.
 vm/                   EXISTS. Tagged Value, stack machine, panics.
 
@@ -384,19 +386,16 @@ so nothing there needs correcting first.
 - **Done when:** the whole `concurrency/` category passes, with cases added for `select`,
   plus a stress test that is clean under `go test -race`.
 
-### Phase 6a — Modules  ← NEXT
+### Phase 6a — Modules  ✅ closed 2026-12-19
 
-Missing from this plan until 2026-12-19, and the stdlib cannot exist without it: an
-import of a module that does not exist passes `ymir check`, members of an import are
-accepted unchecked, and no imported call compiles.
+`compiler/load` finds every module of a program, `check.Program` checks them in dependency
+order, and `bytecode.CompileProgram` links them into one program. Multi-file cases pass, one
+per rule in chapter 03 §Imports and §Exports.
 
-- Load files from the module root, reject missing modules and import cycles, enforce
-  `export`, type-check members, and link every module into one program. R31's
-  reachability must follow calls across modules.
-- `conformance/run.py` needs support for companion files.
-- **Done when:** multi-file cases pass, one per rule in chapter 03 §Imports and §Exports.
+### Phase 6b — Stdlib  ← NEXT
 
-### Phase 6b — Stdlib
+`stdlib/math.ymr` exists with `PI` and `sqrt`, enough for the tour; a module is added by
+adding a file there.
 
 - Embedded in the binary: `math`, `strings` (with number parsing), `io` (files, stdin),
   `os` (args, exit), `time`. In Ymir where possible, in Go where it must be. HTTP, server,
@@ -1700,3 +1699,23 @@ should decide Q7 at the same time.
 - `TestConcurrencyStress` runs 2,000 jobs through 16 workers; CI now runs the Go tests
   with `-race`.
 - Suite: **308 passed, 2 failed, 3 skipped** over 313 cases (31 added).
+
+### 2026-12-19 — Phase 6a: modules, and the phase closes
+
+- **Runs:** programs of several files. Imports load from the module root, or from the
+  toolchain for `stdlib.*`; functions, constants, types, variants and methods are reached
+  through the module and type-checked.
+- **Rejected at compile time:** missing modules, cycles, names not exported or not there, a
+  file whose name does not match its import, and `main` in an imported module. A diagnostic
+  in an imported file quotes that file, and a stack trace names each frame's own file.
+- **R31 now follows calls across modules**, which Phase 5 left open.
+- **R40–R43** fill gaps the spec left: the root of a nested entry file, initialization order,
+  whether methods need `export`, and telling apart two enums of one name in a pattern.
+- **Harness:** a case is a file directly under `cases/<category>/`; deeper files are modules
+  the cases import.
+- `examples/tour.ymr` runs to the end for the first time, and CI runs it. It lost an unused
+  `import stdlib.io`, which does not exist before Phase 6b.
+- **Known gap, older than this phase:** a `mut` parameter of a scalar or enum type
+  passes the checker, but the bytecode compiler reports it "not implemented yet". Method values
+  (`f := p.get`) do the same. Both must close before v0.1.
+- Suite: **340 passed, 2 failed, 3 skipped** over 345 cases (32 added).

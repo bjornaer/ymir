@@ -141,6 +141,10 @@ func (c *compiler) selector(x *ast.SelectorExpr) {
 		c.makeEnum(e, x.Sel.Name, nil, x.Sel.Pos())
 		return
 	}
+	if c.info.Uses[x.Sel] != nil {
+		c.loadVar(x.Sel) // a constant or a function of another module
+		return
+	}
 	if _, i := c.field(x); i >= 0 {
 		c.place(x.X)
 		c.emit(OpGetField, int32(i), x.Sel.Pos())

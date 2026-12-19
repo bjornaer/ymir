@@ -111,6 +111,7 @@ func (c *Chunk) AddConst(k Const) int32 {
 // fixed at compile time, so a call site does not encode it.
 type Function struct {
 	Name  string
+	File  string // the source file, for stack traces
 	Arity int
 	Slots int
 	Chunk Chunk
@@ -145,9 +146,10 @@ type Program struct {
 	// Main indexes Funcs, or is -1 when the module declares no main.
 	Main int
 
-	// Init indexes the synthetic function holding module-level `var`
-	// initializers, or is -1 when there are none. The VM runs it before main.
-	Init int
+	// Inits indexes one synthetic function per module with module-level
+	// `var`s, holding their initializers. The VM runs them in order before
+	// main, so a module is initialized after everything it imports (R41).
+	Inits []int
 
 	// MainReturnsError records which of resolved question R9's two forms was
 	// written. When true, a non-nil result is printed to stderr and the process

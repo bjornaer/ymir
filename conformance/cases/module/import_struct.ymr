@@ -1,0 +1,28 @@
+#@ case module/import_struct
+#@ spec 03-declarations.md#imports
+#@ exit 0
+#@ stdout
+#@ | 7
+#@ | 13
+#@ | 9
+
+module import_struct
+
+import lib.geo
+
+struct Holder {
+    at: geo.Point,
+}
+
+func total(p: geo.Point) -> int {
+    return p.x + p.y
+}
+
+func main() {
+    p := geo.Point{x: 3, y: 4}
+    print(total(p))
+    h := Holder{at: p}
+    h.at.shift(6)
+    print(h.at.sum())
+    print(h.at.x)
+}

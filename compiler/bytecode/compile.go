@@ -22,32 +22,56 @@ import (
 // implemented reports its position and exits non-zero. Silence would be the
 // legacy failure mode all over again.
 func Compile(file *ast.File, info *check.Info, name, src string) (*Program, *diag.List) {
+	return CompileProgram([]*check.Source{{Path: name, Src: src, File: file}}, info)
+}
+
+// CompileProgram is Compile for every module of a program, in the order
+// check.Program took them. Its diagnostics are those of the first module with any.
+func CompileProgram(mods []*check.Source, info *check.Info) (*Program, *diag.List) {
+	entry := mods[len(mods)-1]
 	c := &compiler{
-		info:       info,
-		errs:       diag.NewList(name, src),
-		program:    &Program{File: name, Main: -1, Init: -1},
-		funcIdx:    map[string]int{},
-		globals:    map[string]int32{},
-		variants:   map[variantKey]int32{},
-		structs:    map[*types.Named]*Struct{},
-		literals:   map[string]int32{},
-		methodIdx:  map[methodKey]int{},
-		muts:       map[int][]bool{},
-		fnOf:       map[*ast.FuncDecl]int{},
-		globalObjs: map[*check.Object]bool{},
+		info:      info,
+		program:   &Program{File: entry.Path, Main: -1},
+		funcIdx:   map[*check.Object]int{},
+		globals:   map[*check.Object]int32{},
+		variants:  map[variantKey]int32{},
+		structs:   map[*types.Named]*Struct{},
+		literals:  map[string]int32{},
+		methodIdx: map[methodKey]int{},
+		muts:      map[int][]bool{},
+		fnOf:      map[*ast.FuncDecl]int{},
 	}
-	c.run(file)
-	c.errs.Sort()
+	// Every function of every module needs an index before any body is compiled.
+	for _, m := range mods {
+		c.enter(m)
+		c.declare(m.File, m != entry)
+		if !c.errs.Empty() {
+			return c.program, c.errs
+		}
+	}
+	for _, m := range mods {
+		c.enter(m)
+		c.bodies(m.File)
+		c.errs.Sort()
+		if !c.errs.Empty() {
+			break
+		}
+	}
 	return c.program, c.errs
+}
+
+func (c *compiler) enter(m *check.Source) {
+	c.file, c.errs = m.Path, diag.NewList(m.Path, m.Src)
 }
 
 type compiler struct {
 	info    *check.Info
+	file    string // the module being compiled
 	errs    *diag.List
 	program *Program
 
-	funcIdx map[string]int   // function name -> index into Program.Funcs
-	globals map[string]int32 // module-level var name -> global slot
+	funcIdx map[*check.Object]int   // function -> index into Program.Funcs
+	globals map[*check.Object]int32 // module-level var -> global slot
 
 	variants  map[variantKey]int32     // interned into Program.Variants
 	structs   map[*types.Named]*Struct // runtime descriptions of struct types
@@ -69,12 +93,11 @@ type compiler struct {
 
 	// Closures (funcs.go). boxed is every binding of the current top-level
 	// declaration that some closure captures; upvals maps the bindings the
-	// closure being compiled captures to its cell indices; globalObjs is the
-	// module-level vars, which are never captured; lits numbers literals.
-	boxed      map[*check.Object]bool
-	upvals     map[*check.Object]int32
-	globalObjs map[*check.Object]bool
-	lits       int
+	// closure being compiled captures to its cell indices; lits numbers
+	// literals.
+	boxed  map[*check.Object]bool
+	upvals map[*check.Object]int32
+	lits   int
 }
 
 // A local is one slot in the current frame.
@@ -84,14 +107,14 @@ type local struct {
 	slot int32
 }
 
-func (c *compiler) run(file *ast.File) {
-	if file == nil {
-		return
+// declare gives every function and module-level var of a module its index. A
+// call may name a function declared later (chapter 03 §Scope), so this precedes
+// compiling any body. Functions of an imported module are qualified in traces.
+func (c *compiler) declare(file *ast.File, imported bool) {
+	prefix := ""
+	if imported {
+		prefix = file.Module.Name.String() + "."
 	}
-
-	// Two passes over the declarations, for the same reason the checker needs
-	// them: a call may name a function declared later (chapter 03 §Scope), so
-	// every function must have an index before any body is compiled.
 	for _, d := range file.Decls {
 		switch x := d.(type) {
 		case *ast.FuncDecl:
@@ -111,7 +134,7 @@ func (c *compiler) run(file *ast.File) {
 				name = recv.Name + "." + name
 				params = append([]*ast.Param{x.Recv}, params...)
 			} else {
-				c.funcIdx[name] = idx
+				c.funcIdx[c.info.ObjectOf(x.Name)] = idx
 			}
 			muts := make([]bool, len(params))
 			for i, p := range params {
@@ -120,20 +143,20 @@ func (c *compiler) run(file *ast.File) {
 			c.muts[idx] = muts
 			c.fnOf[x] = idx
 			c.program.Funcs = append(c.program.Funcs, &Function{
-				Name:    name,
+				Name:    prefix + name,
+				File:    c.file,
 				Arity:   len(params),
 				Results: len(x.Results),
 			})
 		case *ast.VarDecl:
-			if o := c.info.ObjectOf(x.Name); o != nil {
-				c.globalObjs[o] = true
-			}
-			slot := int32(len(c.program.Globals))
-			c.globals[x.Name.Name] = slot
+			c.globals[c.info.ObjectOf(x.Name)] = int32(len(c.program.Globals))
 			c.program.Globals = append(c.program.Globals, x.Name.Name)
 		}
 	}
 
+}
+
+func (c *compiler) bodies(file *ast.File) {
 	c.initFunction(file)
 
 	for _, d := range file.Decls {
@@ -141,14 +164,15 @@ func (c *compiler) run(file *ast.File) {
 		if !isFunc {
 			continue
 		}
-		if idx, ok := c.fnOf[x]; ok {
-			c.function(x, idx)
+		idx, ok := c.fnOf[x]
+		if !ok {
+			continue
 		}
-	}
-
-	if idx, ok := c.funcIdx["main"]; ok {
-		c.program.Main = idx
-		c.program.MainReturnsError = c.program.Funcs[idx].Results > 0
+		c.function(x, idx)
+		if x.Recv == nil && x.Name.Name == "main" { // the checker allows only one
+			c.program.Main = idx
+			c.program.MainReturnsError = c.program.Funcs[idx].Results > 0
+		}
 	}
 }
 
@@ -177,8 +201,8 @@ func (c *compiler) initFunction(file *ast.File) {
 		return
 	}
 
-	fn := &Function{Name: "<init>"}
-	c.program.Init = len(c.program.Funcs)
+	fn := &Function{Name: "<init>", File: c.file}
+	c.program.Inits = append(c.program.Inits, len(c.program.Funcs))
 	c.program.Funcs = append(c.program.Funcs, fn)
 
 	saved := c.fn
@@ -198,7 +222,7 @@ func (c *compiler) initFunction(file *ast.File) {
 			continue
 		}
 		c.zero(o.Type, x.Name.Pos())
-		c.emit(OpSetGlobal, c.globals[x.Name.Name], x.Name.Pos())
+		c.emit(OpSetGlobal, c.globals[c.info.ObjectOf(x.Name)], x.Name.Pos())
 	}
 
 	for _, x := range inits {
@@ -206,7 +230,7 @@ func (c *compiler) initFunction(file *ast.File) {
 			continue // already at its zero value
 		}
 		c.initialValue(x)
-		c.emit(OpSetGlobal, c.globals[x.Name.Name], x.Name.Pos())
+		c.emit(OpSetGlobal, c.globals[c.info.ObjectOf(x.Name)], x.Name.Pos())
 	}
 	c.emit(OpReturn, 0, file.Pos())
 	c.fn = saved

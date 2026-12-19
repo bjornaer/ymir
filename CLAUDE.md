@@ -58,7 +58,7 @@ go build -o bin/ymir ./cmd/ymir
 # test, vet, format — all three must be clean before committing
 go test ./... -count=1
 go vet ./...
-gofmt -l ./cmd ./compiler ./vm     # must print nothing
+gofmt -l ./cmd ./compiler ./vm ./stdlib     # must print nothing
 
 # parse a file: prints the syntax tree, or diagnostics and exit 1
 ./bin/ymir parse examples/tour.ymr

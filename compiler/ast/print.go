@@ -337,6 +337,9 @@ func patternStr(p *Pattern) string {
 	s := ""
 	if p.Enum != nil {
 		s = p.Enum.Name + "."
+		if p.Module != nil {
+			s = p.Module.Name + "." + s
+		}
 	}
 	s += p.Variant.Name
 	if len(p.Binds) > 0 {

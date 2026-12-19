@@ -1,0 +1,24 @@
+#@ case module/union_pattern_names_module
+#@ spec 03-declarations.md#imports
+#@ exit 0
+#@ stdout
+#@ | one a
+#@ | two b
+
+module union_pattern_names_module
+
+import lib.faults
+import lib.faults2
+
+func describe(e: faults.ReadError | faults2.ReadError) -> string {
+    match e {
+        faults.ReadError.NotFound(s)  => return "one " + s,
+        faults.ReadError.Denied    => return "denied",
+        faults2.ReadError.NotFound(s) => return "two " + s,
+    }
+}
+
+func main() {
+    print(describe(faults.ReadError.NotFound("a")))
+    print(describe(faults2.ReadError.NotFound("b")))
+}

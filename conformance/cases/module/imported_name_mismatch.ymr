@@ -1,0 +1,12 @@
+#@ case module/imported_name_mismatch
+#@ spec 03-declarations.md#module-declaration
+#@ compile-error
+#@ | lib.another
+
+module imported_name_mismatch
+
+import lib.misnamed
+
+func main() {
+    print(misnamed.f())
+}

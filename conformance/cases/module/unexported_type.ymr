@@ -1,0 +1,17 @@
+#@ case module/unexported_type
+#@ spec 03-declarations.md#exports
+#@ compile-error
+#@ | not exported
+#@ | Hidden
+
+module unexported_type
+
+import lib.geo
+
+func f(h: geo.Hidden) {
+    print("ran")
+}
+
+func main() {
+    print("ran")
+}

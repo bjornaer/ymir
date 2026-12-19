@@ -104,6 +104,10 @@ func (c *checker) constOfUncached(e ast.Expr) (constVal, bool) {
 		v, ok := c.constVals[o]
 		return v, ok
 
+	case *ast.SelectorExpr: // a constant of another module
+		v, ok := c.constVals[c.info.Uses[x.Sel]]
+		return v, ok
+
 	case *ast.UnaryExpr:
 		v, ok := c.constOf(x.X)
 		if !ok {

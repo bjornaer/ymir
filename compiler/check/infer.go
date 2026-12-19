@@ -24,7 +24,13 @@ func (c *checker) assignableTo(pos token.Position, src, dst types.Type, what str
 	if types.Assignable(src, dst) {
 		return true
 	}
-	msg := "cannot use " + src.String() + " as " + dst.String() + " in " + what
+	from, to := src.String(), dst.String()
+	if a, ok := src.(*types.Named); ok && from == to {
+		if b, ok := dst.(*types.Named); ok {
+			from, to = a.Key(), b.Key() // two modules' types of one name
+		}
+	}
+	msg := "cannot use " + from + " as " + to + " in " + what
 	switch {
 	case isNilType(src):
 		c.hint(pos, msg,

@@ -1,0 +1,22 @@
+#@ case module/import_enum
+#@ spec 03-declarations.md#imports
+#@ exit 0
+#@ stdout
+#@ | circle 2
+#@ | origin
+
+module import_enum
+
+import lib.geo
+
+func name(s: geo.Shape) -> string {
+    match s {
+        Circle(r) => return "circle " + str(r),
+        Origin    => return "origin",
+    }
+}
+
+func main() {
+    print(name(geo.Shape.Circle(2)))
+    print(name(geo.Shape.Origin))
+}

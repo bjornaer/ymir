@@ -1,0 +1,18 @@
+#@ case module/same_type_name_in_two_modules
+#@ spec 03-declarations.md#imports
+#@ compile-error
+#@ | lib.geo.Point
+
+module same_type_name_in_two_modules
+
+import lib.geo
+
+struct Point {
+    x: int,
+    y: int,
+}
+
+func main() {
+    var p: geo.Point = Point{x: 1, y: 2}
+    print(p.x)
+}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/bjornaer/ymir/compiler/check"
+	"github.com/bjornaer/ymir/compiler/load"
 	"github.com/bjornaer/ymir/compiler/parser"
 )
 
@@ -50,6 +51,28 @@ type want struct {
 // Every entry names the milestone that added it, so an unexplained gap is
 // visible.
 var expected = map[string][]want{
+	// Modules. A position may be in a file the case imports.
+	"module/alias_replaces_name":             {{12, 11, []string{"undefined", "geo"}}},
+	"module/assign_to_imported_const":        {{12, 5, []string{"cannot assign", "SCALE"}}},
+	"module/error_in_imported_module":        {{4, 12, []string{"undefined", "cuont"}}},
+	"module/import_cycle":                    {{3, 8, []string{"cycle", "lib.cycle_a", "lib.cycle_b"}}},
+	"module/imported_call_is_checked":        {{12, 22, []string{"string", "int"}}},
+	"module/imported_main":                   {{3, 6, []string{"main"}}},
+	"module/imported_name_mismatch":          {{1, 8, []string{"lib.another"}}},
+	"module/method_on_imported_type":         {{11, 7, []string{"method", "Point"}}},
+	"module/missing_module":                  {{8, 8, []string{"nope.missing"}}},
+	"module/missing_stdlib_module":           {{8, 8, []string{"stdlib.nope"}}},
+	"module/module_is_not_a_value":           {{12, 11, []string{"geo", "not a value"}}},
+	"module/same_type_name_in_two_modules":   {{16, 24, []string{"lib.geo.Point"}}},
+	"module/unexported_const":                {{12, 15, []string{"not exported", "SECRET"}}},
+	"module/unexported_func":                 {{12, 15, []string{"not exported", "helper"}}},
+	"module/unexported_method":               {{13, 13, []string{"not exported", "secret"}}},
+	"module/unexported_type":                 {{11, 15, []string{"not exported", "Hidden"}}},
+	"module/unexported_var":                  {{12, 15, []string{"not exported", "calls"}}},
+	"module/union_pattern_ambiguous":         {{14, 9, []string{"ReadError", "ambiguous"}}},
+	"module/unknown_member":                  {{11, 15, []string{"subtract"}}},
+	"concurrency/spawn_reaches_imported_var": {{11, 11, []string{"calls"}}},
+
 	// M3 — scope resolution.
 	"decl/undefined_variable": {{10, 11, []string{"undefined", "cuont"}}},
 	// The error belongs on the *second* print(inner), at line 13. The use on
@@ -207,18 +230,10 @@ func TestConformanceCasesCheck(t *testing.T) {
 		t.Skipf("conformance suite not present: %v", err)
 	}
 
-	var files []string
-	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		if !info.IsDir() && strings.HasSuffix(path, ".ymr") {
-			files = append(files, path)
-		}
-		return nil
-	})
+	// Deeper files are modules the cases import, not cases.
+	files, err := filepath.Glob(filepath.Join(root, "*", "*.ymr"))
 	if err != nil {
-		t.Fatalf("walking %s: %v", root, err)
+		t.Fatal(err)
 	}
 	if len(files) == 0 {
 		t.Fatalf("no conformance cases found under %s", root)
@@ -245,8 +260,7 @@ func TestConformanceCasesCheck(t *testing.T) {
 			// without the extension — the same key run.py uses.
 			caseID := strings.TrimSuffix(name, ".ymr")
 
-			file, errs := parser.ParseFile(name, string(src))
-			if !errs.Empty() {
+			if _, errs := parser.ParseFile(name, string(src)); !errs.Empty() {
 				// A compile-error case whose rule is syntactic stops at the
 				// parser; TestConformanceCasesParse holds it to its asserted
 				// message. Anything else failing to parse is a broken case.
@@ -256,7 +270,13 @@ func TestConformanceCasesCheck(t *testing.T) {
 				t.Fatalf("case does not parse, which the Phase 1 gate should have caught:\n%s", errs.Render())
 			}
 
-			_, errs = check.Check(file, name, string(src))
+			mods, errs, err := load.Load(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if errs.Empty() {
+				_, errs = check.Program(mods)
+			}
 			got := errs.All()
 
 			if len(hdr.compileError) == 0 {
@@ -312,15 +332,14 @@ func TestConformanceCasesCheck(t *testing.T) {
 // check that a new rule has not become a false positive.
 func TestTourChecks(t *testing.T) {
 	path := filepath.Join("..", "..", "examples", "tour.ymr")
-	src, err := os.ReadFile(path)
+	mods, errs, err := load.Load(path)
 	if err != nil {
-		t.Skipf("tour not present: %v", err)
+		t.Fatal(err)
 	}
-	file, errs := parser.ParseFile("examples/tour.ymr", string(src))
 	if !errs.Empty() {
-		t.Fatalf("tour does not parse:\n%s", errs.Render())
+		t.Fatalf("tour does not load:\n%s", errs.Render())
 	}
-	if _, errs = check.Check(file, "examples/tour.ymr", string(src)); !errs.Empty() {
+	if _, errs = check.Program(mods); !errs.Empty() {
 		t.Fatalf("tour must check clean, but the checker reported:\n%s", errs.Render())
 	}
 }
@@ -407,32 +426,27 @@ func TestHeaderParserMatchesCaseIDs(t *testing.T) {
 		t.Skipf("conformance suite not present: %v", err)
 	}
 
-	n := 0
-	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() || !strings.HasSuffix(path, ".ymr") {
-			return err
-		}
+	files, err := filepath.Glob(filepath.Join(root, "*", "*.ymr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range files {
 		src, err := os.ReadFile(path)
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
 		h, err := parseHeader(string(src))
 		if err != nil {
 			t.Errorf("%s: %v", path, err)
-			return nil
+			continue
 		}
 		rel, _ := filepath.Rel(root, path)
 		wantID := strings.TrimSuffix(filepath.ToSlash(rel), ".ymr")
 		if h.id != wantID {
 			t.Errorf("%s: header declares case %q, want %q", path, h.id, wantID)
 		}
-		n++
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walking %s: %v", root, err)
 	}
-	if n == 0 {
+	if len(files) == 0 {
 		t.Fatal("no cases inspected")
 	}
 }

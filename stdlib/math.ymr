@@ -1,0 +1,7 @@
+module stdlib.math
+
+export const PI: float = 3.141592653589793
+
+export func sqrt(x: float) -> float {
+    return x ** 0.5
+}

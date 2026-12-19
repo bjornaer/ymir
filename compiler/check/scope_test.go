@@ -262,23 +262,6 @@ func main() {
 `)
 }
 
-func TestModuleIsNotAValue(t *testing.T) {
-	mustReport(t, "module t\n\nimport stdlib.math\n\nfunc main() {\n    print(math)\n}\n",
-		"is not a value")
-
-	// A member of an imported module is accepted unchecked: resolving it needs
-	// the module's declarations, which do not exist before Phase 6.
-	mustCheckClean(t, "module t\n\nimport stdlib.math\n\nfunc main() {\n    print(math.sqrt(4.0))\n}\n")
-}
-
-func TestImportAliasBindsTheAlias(t *testing.T) {
-	mustCheckClean(t, "module t\n\nimport stdlib.io as out\n\nfunc main() {\n    out.write(\"x\")\n}\n")
-
-	// The alias replaces the last path element rather than adding to it.
-	mustReport(t, "module t\n\nimport stdlib.io as out\n\nfunc main() {\n    io.write(\"x\")\n}\n",
-		"undefined: io")
-}
-
 func TestQualifiedVariantMustExist(t *testing.T) {
 	mustReport(t, `module t
 

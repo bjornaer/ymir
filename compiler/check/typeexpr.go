@@ -33,13 +33,29 @@ func (c *checker) resolveType(scope *Scope, t ast.Type) types.Type {
 		if len(parts) == 1 {
 			return c.resolveTypeName(scope, parts[0].Name, parts[0].NamePos)
 		}
-		// A qualified type name, `math.Complex`. Resolving it needs the
-		// imported module's declarations, which do not exist before Phase 6.
-		// Accept it as unknown rather than reporting a name that is not wrong.
-		if o := c.lookup(scope, parts[0].Name, parts[0].NamePos); o != nil && o.Kind != Module {
-			c.errorf(parts[0].NamePos, "%s is a %s, not a module", parts[0].Name, o.Kind)
+		// A qualified type name, `geo.Point`.
+		o := c.lookup(scope, parts[0].Name, parts[0].NamePos)
+		if o == nil {
+			return types.Invalid
 		}
-		return types.Invalid
+		if o.Kind != Module {
+			c.errorf(parts[0].NamePos, "%s is a %s, not a module", parts[0].Name, o.Kind)
+			return types.Invalid
+		}
+		c.info.Uses[parts[0]] = o
+		if len(parts) > 2 {
+			c.errorf(parts[2].NamePos, "a type is written module.Name; %s has too many parts", x.Name)
+			return types.Invalid
+		}
+		m := c.member(o, parts[1])
+		if m == nil {
+			return types.Invalid
+		}
+		if m.Kind != TypeName {
+			c.errorf(parts[1].NamePos, "%s is a %s, not a type", x.Name, m.Kind)
+			return types.Invalid
+		}
+		return m.Type
 
 	case *ast.GenericType:
 		return c.resolveGeneric(scope, x)

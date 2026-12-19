@@ -332,14 +332,13 @@ func (c *compiler) call(x *ast.CallExpr) int {
 		}
 	}
 
+	if idx, ok := c.funcIdx[c.denoted(x.Fun)]; ok {
+		c.args(idx, x.Args)
+		c.emit(OpCall, int32(idx), x.Fun.Pos())
+		return c.program.Funcs[idx].Results
+	}
+
 	if id, ok := x.Fun.(*ast.Ident); ok {
-		if o := c.info.ObjectOf(id); o != nil && o.Kind == check.Func {
-			if idx, ok := c.funcIdx[id.Name]; ok {
-				c.args(idx, x.Args)
-				c.emit(OpCall, int32(idx), x.Fun.Pos())
-				return c.program.Funcs[idx].Results
-			}
-		}
 		if e := c.enumOf(id, check.EnumVariant); e != nil {
 			c.makeEnum(e, id.Name, x.Args, id.Pos())
 			return 1

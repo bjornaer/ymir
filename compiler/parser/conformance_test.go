@@ -27,18 +27,10 @@ func TestConformanceCasesParse(t *testing.T) {
 		t.Skipf("conformance cases not found: %v", err)
 	}
 
-	var files []string
-	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		if !info.IsDir() && strings.HasSuffix(path, ".ymr") {
-			files = append(files, path)
-		}
-		return nil
-	})
+	// Deeper files are modules the cases import, not cases.
+	files, err := filepath.Glob(filepath.Join(root, "*", "*.ymr"))
 	if err != nil {
-		t.Fatalf("walking %s: %v", root, err)
+		t.Fatal(err)
 	}
 	if len(files) == 0 {
 		t.Fatalf("no conformance cases found under %s", root)

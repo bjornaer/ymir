@@ -1,0 +1,14 @@
+#@ case module/import_cycle
+#@ spec 03-declarations.md#imports
+#@ compile-error
+#@ | cycle
+#@ | lib.cycle_a
+#@ | lib.cycle_b
+
+module import_cycle
+
+import lib.cycle_a
+
+func main() {
+    print(cycle_a.a())
+}

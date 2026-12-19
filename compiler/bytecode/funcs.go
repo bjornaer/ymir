@@ -60,7 +60,10 @@ func (c *compiler) captures(lit *ast.FuncLit) []*check.Object {
 			return true
 		}
 		o := c.info.Uses[id].Origin()
-		if o == nil || o.Kind != check.Var || declared[o] || c.globalObjs[o] || seen[o] {
+		if o == nil || o.Kind != check.Var || declared[o] || seen[o] {
+			return true
+		}
+		if _, global := c.globals[o]; global {
 			return true
 		}
 		seen[o] = true
@@ -116,7 +119,7 @@ func (c *compiler) loadVar(x *ast.Ident) {
 				return
 			}
 		case check.Func:
-			if idx, ok := c.funcIdx[x.Name]; ok {
+			if idx, ok := c.funcIdx[o]; ok {
 				c.emit(OpFuncRef, int32(idx), x.Pos())
 				return
 			}
@@ -137,7 +140,7 @@ func (c *compiler) loadVar(x *ast.Ident) {
 		}
 		return
 	}
-	if slot, ok := c.globals[x.Name]; ok {
+	if slot, ok := c.globals[o]; ok {
 		c.emit(OpGetGlobal, slot, x.Pos())
 		return
 	}
@@ -163,7 +166,7 @@ func (c *compiler) storeVar(x *ast.Ident, pos token.Position) {
 		}
 		return
 	}
-	if slot, ok := c.globals[x.Name]; ok {
+	if slot, ok := c.globals[o]; ok {
 		c.emit(OpSetGlobal, slot, pos)
 		return
 	}
@@ -221,6 +224,7 @@ func (c *compiler) funcLit(x *ast.FuncLit) {
 	c.lits++
 	fn := &Function{
 		Name:    outer.Name + ".func" + strconv.Itoa(c.lits),
+		File:    c.file,
 		Arity:   len(x.Params),
 		Results: len(sig.Results),
 		Upvals:  len(caps),

@@ -1,0 +1,13 @@
+#@ case module/alias_replaces_name
+#@ spec 03-declarations.md#imports
+#@ compile-error
+#@ | undefined
+#@ | geo
+
+module alias_replaces_name
+
+import lib.geo as g
+
+func main() {
+    print(geo.add(2, 3))
+}

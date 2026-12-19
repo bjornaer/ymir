@@ -1,0 +1,19 @@
+#@ case module/import_function_and_const
+#@ spec 03-declarations.md#imports
+#@ exit 0
+#@ stdout
+#@ | 5
+#@ | 10
+#@ | 1
+#@ | 2
+
+module import_function_and_const
+
+import lib.geo
+
+func main() {
+    print(geo.add(2, 3))
+    print(geo.SCALE)
+    print(geo.count())
+    print(geo.count())
+}

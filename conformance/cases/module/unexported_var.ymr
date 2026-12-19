@@ -1,0 +1,13 @@
+#@ case module/unexported_var
+#@ spec 03-declarations.md#exports
+#@ compile-error
+#@ | not exported
+#@ | calls
+
+module unexported_var
+
+import lib.geo
+
+func main() {
+    print(geo.calls)
+}

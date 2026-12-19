@@ -151,7 +151,7 @@ def main():
                     help="ids known to fail, one per line; exit 0 iff exactly these fail")
     args = ap.parse_args()
 
-    paths = sorted(CASES.rglob("*.ymr"))
+    paths = sorted(CASES.glob("*/*.ymr"))  # deeper files are modules the cases import
     if not paths:
         print(f"no cases found under {CASES}", file=sys.stderr)
         return 1

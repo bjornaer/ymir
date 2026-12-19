@@ -1,0 +1,12 @@
+#@ case module/missing_stdlib_module
+#@ spec 03-declarations.md#imports
+#@ compile-error
+#@ | stdlib.nope
+
+module missing_stdlib_module
+
+import stdlib.nope
+
+func main() {
+    print("ran")
+}

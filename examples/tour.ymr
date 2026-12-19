@@ -1,7 +1,6 @@
 module tour
 
 import stdlib.math
-import stdlib.io as io
 
 const PI: float = 3.141592653589793
 

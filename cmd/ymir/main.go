@@ -12,14 +12,13 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/bjornaer/ymir/compiler/ast"
 	"github.com/bjornaer/ymir/compiler/bytecode"
 	"github.com/bjornaer/ymir/compiler/check"
 	"github.com/bjornaer/ymir/compiler/diag"
 	"github.com/bjornaer/ymir/compiler/lexer"
+	"github.com/bjornaer/ymir/compiler/load"
 	"github.com/bjornaer/ymir/compiler/parser"
 	"github.com/bjornaer/ymir/vm"
 )
@@ -54,7 +53,7 @@ func run() int {
 	case "run":
 		return cmdRun(os.Args[2:])
 	case "version":
-		fmt.Println("ymir 0.5.0-dev (phase 4: the classical language)")
+		fmt.Println("ymir 0.6.0-dev")
 		return 0
 	case "-h", "--help", "help":
 		fmt.Print(usage)
@@ -112,69 +111,45 @@ func cmdCheck(args []string) int {
 		return 2
 	}
 
-	name, src, code := readSource(fs.Arg(0))
-	if code != 0 {
-		return code
+	path := fs.Arg(0)
+	mods, errs, err := load.Load(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ymir: %v\n", err)
+		return 1
 	}
-
-	file, errs := parser.ParseFile(name, src)
-	if !errs.Empty() {
-		// Do not type-check a tree the parser recovered in: it holds synthetic
-		// nodes, and checking those reports confident nonsense.
-		return finish(errs)
+	if errs.Empty() {
+		_, errs = check.Program(mods)
 	}
-	if checkModuleName(file, name, errs); !errs.Empty() {
-		return finish(errs)
-	}
-
-	_, errs = check.Check(file, name, src)
 	if errs.Empty() && !*quiet {
-		fmt.Printf("%s: ok\n", name)
+		fmt.Printf("%s: ok\n", mods[len(mods)-1].Path)
 	}
 	return finish(errs)
 }
 
-// compileFile runs the whole front half of the pipeline: parse, check, compile.
+// compileFile runs the whole front half of the pipeline on a file and all it
+// imports: load, check, compile. The program is nil when a stage failed, and
+// the code is then the one to exit with.
 //
-// It returns nil when any stage reported, with the diagnostics to render. The
-// stages run in order and stop at the first that fails, because checking a
+// The stages run in order and stop at the first that fails, because checking a
 // broken tree or compiling an unchecked one produces confident nonsense.
-func compileFile(name, src string) (*bytecode.Program, *diag.List) {
-	file, errs := parser.ParseFile(name, src)
+func compileFile(path string) (*bytecode.Program, int) {
+	mods, errs, err := load.Load(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ymir: %v\n", err)
+		return nil, 1
+	}
 	if !errs.Empty() {
-		return nil, errs
+		return nil, finish(errs)
 	}
-	if checkModuleName(file, name, errs); !errs.Empty() {
-		return nil, errs
-	}
-
-	info, errs := check.Check(file, name, src)
+	info, errs := check.Program(mods)
 	if !errs.Empty() {
-		return nil, errs
+		return nil, finish(errs)
 	}
-
-	prog, errs := bytecode.Compile(file, info, name, src)
+	prog, errs := bytecode.CompileProgram(mods, info)
 	if !errs.Empty() {
-		return nil, errs
+		return nil, finish(errs)
 	}
-	return prog, errs
-}
-
-// checkModuleName enforces chapter 03 §Module declaration for a file compiled
-// on its own: the module root is the file's directory, so the module name must
-// be the file's base name without `.ymr` (resolved question R24).
-func checkModuleName(file *ast.File, name string, errs *diag.List) {
-	if file == nil || file.Module == nil {
-		return // the parser already reported a missing module declaration
-	}
-	want := strings.TrimSuffix(filepath.Base(name), ".ymr")
-	got := file.Module.Name.String()
-	if got == want {
-		return
-	}
-	errs.AddHint(file.Module.Name.Pos(),
-		"module "+got+" does not match the file name: "+filepath.Base(name)+" must declare module "+want,
-		"a file run on its own has its own directory as the module root; rename the file or the module")
+	return prog, 0
 }
 
 // cmdBuild compiles a file and prints its bytecode listing.
@@ -195,14 +170,9 @@ func cmdBuild(args []string) int {
 		return 2
 	}
 
-	name, src, code := readSource(fs.Arg(0))
-	if code != 0 {
-		return code
-	}
-
-	prog, errs := compileFile(name, src)
+	prog, code := compileFile(fs.Arg(0))
 	if prog == nil {
-		return finish(errs)
+		return code
 	}
 	if err := prog.Disassemble(os.Stdout); err != nil {
 		fmt.Fprintf(os.Stderr, "ymir: %v\n", err)
@@ -222,21 +192,16 @@ func cmdRun(args []string) int {
 		return 2
 	}
 
-	name, src, code := readSource(fs.Arg(0))
-	if code != 0 {
-		return code
-	}
-
-	prog, errs := compileFile(name, src)
+	prog, code := compileFile(fs.Arg(0))
 	if prog == nil {
-		return finish(errs)
+		return code
 	}
 
 	result, err := vm.New(prog, os.Stdout).Run()
 	if err != nil {
 		var p *vm.Panic
 		if errors.As(err, &p) {
-			p.Report(os.Stderr, name)
+			p.Report(os.Stderr)
 			return 2
 		}
 		fmt.Fprintf(os.Stderr, "ymir: %v\n", err)
@@ -260,15 +225,7 @@ func readSource(path string) (name, src string, code int) {
 		fmt.Fprintf(os.Stderr, "ymir: %v\n", err)
 		return "", "", 1
 	}
-	// Report paths relative to the working directory when that is shorter, so
-	// diagnostics stay readable.
-	name = path
-	if cwd, err := os.Getwd(); err == nil {
-		if rel, err := filepath.Rel(cwd, path); err == nil && len(rel) < len(path) {
-			name = rel
-		}
-	}
-	return name, string(b), 0
+	return load.Display(path), string(b), 0
 }
 
 // finish renders diagnostics and picks the exit code.

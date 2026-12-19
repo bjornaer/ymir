@@ -1,0 +1,21 @@
+#@ case module/union_pattern_ambiguous
+#@ spec 03-declarations.md#imports
+#@ compile-error
+#@ | ReadError
+#@ | ambiguous
+
+module union_pattern_ambiguous
+
+import lib.faults
+import lib.faults2
+
+func describe(e: faults.ReadError | faults2.ReadError) -> string {
+    match e {
+        ReadError.NotFound(s) => return s,
+        _                     => return "other",
+    }
+}
+
+func main() {
+    print("ran")
+}

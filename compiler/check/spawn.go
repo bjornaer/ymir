@@ -120,13 +120,7 @@ func (c *checker) checkSendability(file *ast.File) {
 		return
 	}
 
-	funcs := map[*Object]*ast.FuncDecl{}
-	for _, d := range file.Decls {
-		if f, ok := d.(*ast.FuncDecl); ok && f.Recv == nil {
-			funcs[c.info.Defs[f.Name]] = f
-		}
-	}
-	s := &spawnChecker{checker: c, funcs: funcs, assigned: c.assignedBindings(file)}
+	s := &spawnChecker{checker: c, assigned: c.assignedBindings(file)}
 	for _, x := range c.spawns {
 		s.check(x)
 	}
@@ -141,7 +135,6 @@ func unsendableReason(t, bad types.Type) string {
 
 type spawnChecker struct {
 	*checker
-	funcs    map[*Object]*ast.FuncDecl
 	assigned map[*Object]token.Position
 }
 
@@ -178,6 +171,8 @@ func (s *spawnChecker) check(x *ast.SpawnStmt) {
 				return
 			}
 			s.sendable(fun.X, "the receiver of a spawned call")
+		} else if d := s.funcs[s.info.Uses[fun.Sel]]; d != nil { // geo.work
+			body, sig = d.Body, s.sigs[d]
 		}
 	case *ast.FuncLit:
 		name = "the function literal"

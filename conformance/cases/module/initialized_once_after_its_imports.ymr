@@ -1,0 +1,23 @@
+#@ case module/initialized_once_after_its_imports
+#@ spec 03-declarations.md#imports
+#@ exit 0
+#@ stdout
+#@ | base left
+#@ | base left right
+#@ | base left right main
+
+module initialized_once_after_its_imports
+
+import lib.left
+import lib.right
+import lib.nested.base
+
+# Both imports import `base`, which is one module with one `var`: it is
+# initialized first, and once.
+var mine: string = base.note("main")
+
+func main() {
+    print(left.get())
+    print(right.get())
+    print(mine)
+}

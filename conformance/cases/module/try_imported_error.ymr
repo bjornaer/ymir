@@ -1,0 +1,28 @@
+#@ case module/try_imported_error
+#@ spec 03-declarations.md#imports
+#@ exit 0
+#@ stdout
+#@ | a
+#@ | empty
+
+module try_imported_error
+
+import lib.faults
+
+func load(name: string) -> (string, ?faults.ReadError) {
+    text := try faults.read(name)
+    return text, nil
+}
+
+func main() {
+    text, err := load("a")
+    if err == nil {
+        print(text)
+    }
+    _, err2 := load("")
+    match err2 {
+        NotFound(why) => print(why),
+        Denied        => print("denied"),
+        nil           => print("no error"),
+    }
+}

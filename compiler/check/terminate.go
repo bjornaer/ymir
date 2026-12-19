@@ -149,12 +149,14 @@ func (c *checker) checkReturns(name *ast.Ident, results []ast.Type, body *ast.Bl
 // `func main() -> ?error` — and nothing else. The error form exists so `try` is
 // usable in the entry point, which is the one function that calls everything
 // else; a non-nil result writes str(err) to stderr and exits 1.
-//
-// The "exactly one module" half needs a whole-program view and arrives with the
-// module loader in Phase 6.
 func (c *checker) checkMain(d *ast.FuncDecl) {
 	if d.Name.Name != "main" || d.Recv != nil {
 		return
+	}
+	if c.imported {
+		c.hint(d.Name.Pos(),
+			"an imported module cannot declare main",
+			"exactly one module of a program does: the file it is run from")
 	}
 	if len(d.Params) > 0 {
 		c.hint(d.Params[0].Pos(),

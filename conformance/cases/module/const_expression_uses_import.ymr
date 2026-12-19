@@ -1,0 +1,15 @@
+#@ case module/const_expression_uses_import
+#@ spec 03-declarations.md#constants
+#@ exit 0
+#@ stdout
+#@ | 20
+
+module const_expression_uses_import
+
+import lib.geo
+
+const DOUBLE: int = geo.SCALE * 2
+
+func main() {
+    print(DOUBLE)
+}

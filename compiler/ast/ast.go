@@ -631,6 +631,7 @@ type Pattern struct {
 	StartPos   token.Position
 	IsWildcard bool
 	IsNil      bool
+	Module     *Ident // nil unless written module.Enum.Variant
 	Enum       *Ident // nil when unqualified
 	Variant    *Ident
 	Binds      []*Ident // nil entries are `_`

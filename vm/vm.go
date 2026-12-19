@@ -27,6 +27,7 @@ func (p *Panic) Error() string { return p.Msg }
 // A Frame names one level of a stack trace.
 type Frame struct {
 	Func string
+	File string
 	Line int32
 }
 
@@ -35,11 +36,11 @@ type Frame struct {
 // "A panic MUST write the message and a stack trace to stderr and exit with a
 // non-zero status." Legacy's CLI exited 0 unconditionally, which made its CI
 // structurally incapable of failing; this is the machinery that forecloses it.
-func (p *Panic) Report(w io.Writer, file string) {
+func (p *Panic) Report(w io.Writer) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "panic: %s\n", p.Msg)
 	for _, f := range p.Trace {
-		fmt.Fprintf(&b, "\t%s (%s:%d)\n", f.Func, file, f.Line)
+		fmt.Fprintf(&b, "\t%s (%s:%d)\n", f.Func, f.File, f.Line)
 	}
 	io.WriteString(w, b.String())
 }
@@ -116,8 +117,8 @@ func (v *VM) runMain() (Value, error) {
 	// Module-level `var` initializers run before main. Without this a global
 	// holds the zero Value and a program can look correct while its initializer
 	// never ran.
-	if v.prog.Init >= 0 {
-		v.frames = append(v.frames, frame{fn: v.prog.Funcs[v.prog.Init], base: 0})
+	for _, init := range v.prog.Inits {
+		v.frames = append(v.frames, frame{fn: v.prog.Funcs[init], base: 0})
 		if err := v.run(); err != nil {
 			return Nil(), err
 		}
@@ -621,6 +622,7 @@ func (v *VM) newPanic(msg string) error {
 		// pc has already advanced past the failing instruction.
 		p.Trace = append(p.Trace, Frame{
 			Func: f.fn.Name,
+			File: f.fn.File,
 			Line: f.fn.Chunk.LineAt(f.pc - 1),
 		})
 	}

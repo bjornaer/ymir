@@ -1,0 +1,13 @@
+#@ case module/error_in_imported_module
+#@ spec 03-declarations.md#imports
+#@ compile-error
+#@ | undefined
+#@ | cuont
+
+module error_in_imported_module
+
+import lib.broken
+
+func main() {
+    print(broken.f())
+}

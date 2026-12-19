@@ -1,0 +1,12 @@
+#@ case module/missing_module
+#@ spec 03-declarations.md#imports
+#@ compile-error
+#@ | nope.missing
+
+module missing_module
+
+import nope.missing
+
+func main() {
+    print("ran")
+}

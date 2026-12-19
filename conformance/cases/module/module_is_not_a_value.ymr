@@ -1,0 +1,13 @@
+#@ case module/module_is_not_a_value
+#@ spec 03-declarations.md#imports
+#@ compile-error
+#@ | geo
+#@ | not a value
+
+module module_is_not_a_value
+
+import lib.geo
+
+func main() {
+    print(geo)
+}

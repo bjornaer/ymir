@@ -1,0 +1,12 @@
+#@ case concurrency/spawn_reaches_imported_var
+#@ spec 07-concurrency.md#what-a-spawned-call-may-reach
+#@ compile-error
+#@ | calls
+
+module spawn_reaches_imported_var
+
+import shared.counter
+
+func main() {
+    spawn counter.bump()
+}

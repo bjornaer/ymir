@@ -836,6 +836,9 @@ func (p *parser) parsePattern() *ast.Pattern {
 	if p.accept(token.PERIOD) {
 		pat.Enum = name
 		pat.Variant = p.parseIdent()
+		if p.accept(token.PERIOD) {
+			pat.Module, pat.Enum, pat.Variant = name, pat.Variant, p.parseIdent()
+		}
 	} else {
 		pat.Variant = name
 	}

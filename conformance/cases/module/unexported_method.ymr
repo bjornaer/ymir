@@ -1,0 +1,14 @@
+#@ case module/unexported_method
+#@ spec 03-declarations.md#exports
+#@ compile-error
+#@ | not exported
+#@ | secret
+
+module unexported_method
+
+import lib.geo
+
+func main() {
+    p := geo.Point{x: 1, y: 2}
+    print(p.secret())
+}

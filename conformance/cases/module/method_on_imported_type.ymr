@@ -1,0 +1,17 @@
+#@ case module/method_on_imported_type
+#@ spec 03-declarations.md#imports
+#@ compile-error
+#@ | method
+#@ | Point
+
+module method_on_imported_type
+
+import lib.geo
+
+func (p: geo.Point) double() -> int {
+    return p.x * 2
+}
+
+func main() {
+    print("ran")
+}

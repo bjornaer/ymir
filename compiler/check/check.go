@@ -91,6 +91,11 @@ type Object struct {
 	// narrows is the binding this one shadows inside a branch that narrowed it
 	// (rule N6). Both name one variable; see Origin.
 	narrows *Object
+
+	// members is an imported module's scope, for a Module object, and path is
+	// the module's full name.
+	members *Scope
+	path    string
 }
 
 // Origin returns the declared binding o stands for. Narrowing gives a branch a
@@ -150,9 +155,46 @@ func (i *Info) ObjectOf(id *ast.Ident) *Object {
 	return i.Uses[id]
 }
 
-// checker holds the state of one run.
-type checker struct {
+// A Source is one source file of a program.
+type Source struct {
+	Name string // as declared, `util.text`
+	Path string // for diagnostics
+	Src  string
+	File *ast.File
+}
+
+// program is what the modules of one program share. Objects and declarations
+// are unique pointers, so one table serves them all.
+type program struct {
 	info *Info
+
+	// modules holds the scope of every module checked so far, by name.
+	modules map[string]*Scope
+
+	// funcs finds a declared function's body from its object (spawn.go).
+	funcs map[*Object]*ast.FuncDecl
+
+	// varOrder numbers the module-level `var`s in initialization order.
+	varOrder map[*Object]int
+
+	// sigs holds each function's resolved signature, computed once in the
+	// declaration pass. The body pass reads it rather than resolving the
+	// annotations again, which would report every bad one twice.
+	sigs map[*ast.FuncDecl]*types.Func
+
+	// constVals holds the folded value of every `const` whose initializer is a
+	// constant expression, so a later constant expression naming it can fold
+	// too (chapter 04 §Constant expressions).
+	constVals map[*Object]constVal
+
+	// methods holds each named type's method set. Methods are not virtual, so
+	// a flat table per type is the whole mechanism (chapter 02 §Structs).
+	methods map[*types.Named]map[string]*method
+}
+
+// checker holds the state of checking one module.
+type checker struct {
+	*program
 	errs *diag.List
 
 	// module is the declaring module's name, stamped onto every types.Named so
@@ -168,24 +210,16 @@ type checker struct {
 	// being checked, saved and restored around a function literal.
 	curResults []types.Type
 
-	// varOrder numbers the module-level `var`s in declaration order, and
-	// curVarOrder is the one whose initializer is being checked (-1 outside
-	// one). Together they enforce R29: an initializer may name only `var`s
-	// declared above it.
-	varOrder    map[*Object]int
+	// imported is true for every module but the program's entry file.
+	imported bool
+
+	// curVarOrder is the varOrder of the `var` whose initializer is being
+	// checked, or -1 outside one. Together they enforce R29: an initializer may
+	// name only `var`s declared above it.
 	curVarOrder int
 
-	// sigs and recvs hold each function's resolved signature and receiver
-	// type, computed once in the declaration pass. The body pass reads them
-	// rather than resolving the annotations again, which would report every
-	// bad one twice.
-	sigs  map[*ast.FuncDecl]*types.Func
+	// recvs holds each method's receiver type, like sigs.
 	recvs map[*ast.FuncDecl]types.Type
-
-	// constVals holds the folded value of every `const` whose initializer is a
-	// constant expression, so a later constant expression naming it can fold
-	// too (chapter 04 §Constant expressions).
-	constVals map[*Object]constVal
 
 	// folds memoizes constant folding per expression node. Folding reports
 	// overflow and division by zero, so running it twice on the same node
@@ -219,10 +253,6 @@ type checker struct {
 	// against the declared ?T.
 	narrowedFrom map[*Object]*Object
 
-	// methods holds each named type's method set. Methods are not virtual, so
-	// a flat table per type is the whole mechanism (chapter 02 §Structs).
-	methods map[*types.Named]map[string]*method
-
 	// spawns and chanElems are checked once every body and type is resolved:
 	// what a spawned call reaches is a property of the whole module, and a
 	// channel's element type may name a struct declared below it (spawn.go).
@@ -235,7 +265,7 @@ type checker struct {
 	variants map[string][]*Object
 }
 
-// Check type-checks a parsed file.
+// Check type-checks a file that imports nothing.
 //
 // name and src must be the ones passed to parser.ParseFile, because diagnostics
 // quote the source to build their excerpt.
@@ -245,25 +275,47 @@ type checker struct {
 // ast.BadStmt — and checking those produces confident nonsense. Callers run the
 // parser first and stop if it reported anything.
 func Check(file *ast.File, name, src string) (*Info, *diag.List) {
-	c := &checker{
-		info:         newInfo(),
-		errs:         diag.NewList(name, src),
-		sigs:         map[*ast.FuncDecl]*types.Func{},
-		recvs:        map[*ast.FuncDecl]types.Type{},
-		variants:     map[string][]*Object{},
-		methods:      map[*types.Named]map[string]*method{},
-		narrowedFrom: map[*Object]*Object{},
-		read:         map[*Object]bool{},
-		consumed:     linearState{},
+	return Program([]*Source{{Path: name, Src: src, File: file}})
+}
 
-		declaredInCurrentLoop: map[*Object]bool{},
-		constVals:             map[*Object]constVal{},
-		folds:                 map[ast.Expr]foldResult{},
+// Program type-checks a whole program: its modules in dependency order, the
+// entry file last, as compiler/load returns them.
+//
+// It stops after the first module with errors and returns that module's, since
+// everything importing it would only report their consequences.
+func Program(mods []*Source) (*Info, *diag.List) {
+	p := &program{
+		info:      newInfo(),
+		modules:   map[string]*Scope{},
+		funcs:     map[*Object]*ast.FuncDecl{},
+		varOrder:  map[*Object]int{},
+		sigs:      map[*ast.FuncDecl]*types.Func{},
+		constVals: map[*Object]constVal{},
+		methods:   map[*types.Named]map[string]*method{},
 	}
-	c.checkFile(file)
-	c.reportUnreadErrors()
-	c.errs.Sort()
-	return c.info, c.errs
+	var errs *diag.List
+	for i, m := range mods {
+		c := &checker{
+			program:      p,
+			errs:         diag.NewList(m.Path, m.Src),
+			imported:     i < len(mods)-1,
+			recvs:        map[*ast.FuncDecl]types.Type{},
+			variants:     map[string][]*Object{},
+			narrowedFrom: map[*Object]*Object{},
+			read:         map[*Object]bool{},
+			consumed:     linearState{},
+
+			declaredInCurrentLoop: map[*Object]bool{},
+			folds:                 map[ast.Expr]foldResult{},
+		}
+		c.checkFile(m.File)
+		c.reportUnreadErrors()
+		c.errs.Sort()
+		if errs = c.errs; !errs.Empty() {
+			break
+		}
+	}
+	return p.info, errs
 }
 
 // errorf reports a diagnostic at pos.

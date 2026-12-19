@@ -1,0 +1,14 @@
+#@ case module/panic_names_the_module_file
+#@ spec 03-declarations.md#imports
+#@ exit nonzero
+#@ stderr-contains
+#@ | from the library
+#@ | faults.ymr
+
+module panic_names_the_module_file
+
+import lib.faults
+
+func main() {
+    faults.fail()
+}

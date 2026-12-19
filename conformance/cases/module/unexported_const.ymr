@@ -1,0 +1,13 @@
+#@ case module/unexported_const
+#@ spec 03-declarations.md#exports
+#@ compile-error
+#@ | not exported
+#@ | SECRET
+
+module unexported_const
+
+import lib.geo
+
+func main() {
+    print(geo.SECRET)
+}

@@ -1,0 +1,7 @@
+module shared.counter
+
+var calls: int = 0
+
+export func bump() {
+    calls = calls + 1
+}

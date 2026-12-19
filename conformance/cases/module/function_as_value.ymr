@@ -1,0 +1,14 @@
+#@ case module/function_as_value
+#@ spec 03-declarations.md#imports
+#@ exit 0
+#@ stdout
+#@ | 9
+
+module function_as_value
+
+import lib.geo
+
+func main() {
+    f := geo.add
+    print(f(4, 5))
+}

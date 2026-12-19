@@ -1,0 +1,13 @@
+#@ case module/import_alias
+#@ spec 03-declarations.md#imports
+#@ exit 0
+#@ stdout
+#@ | 5
+
+module import_alias
+
+import lib.geo as g
+
+func main() {
+    print(g.add(2, 3))
+}

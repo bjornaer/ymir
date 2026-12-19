@@ -1,0 +1,13 @@
+#@ case module/imported_call_is_checked
+#@ spec 03-declarations.md#imports
+#@ compile-error
+#@ | string
+#@ | int
+
+module imported_call_is_checked
+
+import lib.geo
+
+func main() {
+    print(geo.add(1, "two"))
+}

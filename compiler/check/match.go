@@ -163,25 +163,54 @@ func (c *checker) resolvePattern(scope *Scope, p *ast.Pattern, members []*types.
 
 	// Qualified. The qualifier must be one of the scrutinee's members, not just
 	// any enum in scope.
-	for _, e := range members {
-		if e.Name != p.Enum.Name {
-			continue
-		}
-		if o, _ := scope.LookupParent(p.Enum.Name); o != nil {
-			c.info.Uses[p.Enum] = o
-		}
-		v := e.LookupVariant(p.Variant.Name)
-		if v == nil {
-			c.errorf(p.Variant.Pos(), "enum %s has no variant %s", e.Name, p.Variant.Name)
+	var e *types.Named
+	if p.Module != nil {
+		m := c.moduleNamed(scope, p.Module)
+		if m == nil {
+			c.errorf(p.Module.Pos(), "%s is not an imported module", p.Module.Name)
 			return variantKey{}, nil, false
 		}
-		return variantKey{enum: e, name: v.Name}, v, true
+		o := c.member(m, p.Enum)
+		if o == nil {
+			return variantKey{}, nil, false
+		}
+		for _, n := range members {
+			if n == o.Type {
+				e = n
+			}
+		}
+	} else {
+		// By name alone. When two members of the union share one, this
+		// module's own is meant, and the other needs its module written.
+		for _, n := range members {
+			if n.Name != p.Enum.Name {
+				continue
+			}
+			if e == nil || n.Module == c.module {
+				e = n
+			} else if e.Module != c.module {
+				c.hint(p.Enum.Pos(),
+					p.Enum.Name+" is ambiguous: it may be "+e.Key()+" or "+n.Key(),
+					"write the module too, as in module."+p.Enum.Name+"."+p.Variant.Name)
+				return variantKey{}, nil, false
+			}
+		}
 	}
+	if e == nil {
+		c.hint(p.Enum.Pos(),
+			p.Enum.Name+" is not part of this match's type",
+			"the scrutinee is "+listMembers(members))
+		return variantKey{}, nil, false
+	}
+	// The compiler reads the choice from here rather than making it again.
+	c.info.Uses[p.Enum] = &Object{Kind: TypeName, Name: e.Name, Type: e}
 
-	c.hint(p.Enum.Pos(),
-		p.Enum.Name+" is not part of this match's type",
-		"the scrutinee is "+listMembers(members))
-	return variantKey{}, nil, false
+	v := e.LookupVariant(p.Variant.Name)
+	if v == nil {
+		c.errorf(p.Variant.Pos(), "enum %s has no variant %s", e.Name, p.Variant.Name)
+		return variantKey{}, nil, false
+	}
+	return variantKey{enum: e, name: v.Name}, v, true
 }
 
 // bindPattern binds a pattern's names to the variant's payload types. A nil

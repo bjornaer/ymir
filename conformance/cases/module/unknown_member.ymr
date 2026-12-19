@@ -1,0 +1,12 @@
+#@ case module/unknown_member
+#@ spec 03-declarations.md#imports
+#@ compile-error
+#@ | subtract
+
+module unknown_member
+
+import lib.geo
+
+func main() {
+    print(geo.subtract(1, 2))
+}
