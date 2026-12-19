@@ -1,0 +1,18 @@
+#@ case quantum/linear_select_cases_must_agree
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | branches disagree about q
+
+module linear_select_cases_must_agree
+
+# The cases of a select are branches, so rule L4 applies to them.
+func wait(q: qubit, ch: chan[int]) {
+    select {
+        case <-ch: discard(q)
+        case default: print("kept")
+    }
+}
+
+func main() {
+    print("ok")
+}

@@ -62,6 +62,17 @@ func (c *compiler) stmt(s ast.Stmt) {
 	case *ast.RangeStmt:
 		c.rangeStmt(x)
 
+	case *ast.SpawnStmt:
+		c.spawnStmt(x)
+
+	case *ast.SendStmt:
+		c.expr(x.Chan)
+		c.expr(x.Value)
+		c.emit(OpSend, 0, x.ArrowPos)
+
+	case *ast.SelectStmt:
+		c.selectStmt(x)
+
 	default:
 		c.unsupported(s.Pos(), describeStmt(s))
 	}
@@ -129,23 +140,8 @@ func (c *compiler) initialValue(x *ast.VarDecl) {
 func (c *compiler) assign(x *ast.AssignStmt) {
 	if x.Tok == token.DEFINE {
 		// Same as a var: the values are on the stack and become the slots.
-		// Either one value per name, or one multi-valued call or `try`
-		// destructured across them; the checker has matched the counts.
-		if len(x.Lhs) == 2 && len(x.Rhs) == 1 && c.mapLookup(x.Rhs[0]) {
-			// `v, ok := m[k]`, the two-value form.
-		} else {
-			for i := range x.Rhs {
-				c.values(x.Rhs[i])
-			}
-		}
-		for _, l := range x.Lhs {
-			id, ok := l.(*ast.Ident)
-			if !ok {
-				c.unsupported(l.Pos(), "this declaration target")
-				return
-			}
-			c.declareLocal(id)
-		}
+		c.rhs(x)
+		c.declareAll(x.Lhs)
 		return
 	}
 
@@ -153,18 +149,33 @@ func (c *compiler) assign(x *ast.AssignStmt) {
 		c.compound(x.Lhs[0], compoundOp[x.Tok], x.Rhs[0], x.TokPos)
 		return
 	}
-	c.multiAssign(x)
+	c.store(x.Lhs, x.TokPos, func() int { return c.rhs(x) })
 }
 
-// multiAssign compiles `=` with one target or several: `x = e`, `a, b = b, a`,
+// rhs pushes an assignment's right-hand values and reports how many: one per
+// expression, or one multi-valued call, `try`, or two-value form destructured
+// across the targets. The checker has matched the counts.
+func (c *compiler) rhs(x *ast.AssignStmt) int {
+	if len(x.Lhs) == 2 && len(x.Rhs) == 1 && (c.mapLookup(x.Rhs[0]) || c.recvOk(x.Rhs[0])) {
+		return 2
+	}
+	n := 0
+	for _, r := range x.Rhs {
+		n += c.values(r)
+	}
+	return n
+}
+
+// store compiles `=` with one target or several: `x = e`, `a, b = b, a`,
 // `_, _ = f()`, `xs[i], m[k] = f()`.
 //
 // Chapter 05 §Assignment: "RHS fully evaluated before any store". The order is
 // Go's, which the spec does not otherwise pin (Q24): the targets' own operands
 // — a field's base, an index — left to right, then every right-hand value,
 // then the stores left to right. Each piece goes into a hidden local, so the
-// statement's scope pops all of it.
-func (c *compiler) multiAssign(x *ast.AssignStmt) {
+// statement's scope pops all of it. push leaves the right-hand values on the
+// stack and reports how many.
+func (c *compiler) store(lhs []ast.Expr, pos token.Position, push func() int) {
 	type target struct {
 		lhs      ast.Expr
 		operands []int32 // hidden slots holding the target's base and index
@@ -175,9 +186,8 @@ func (c *compiler) multiAssign(x *ast.AssignStmt) {
 	hide := func() int32 { return c.addLocal("", nil) }
 
 	var targets []target
-	for _, l := range x.Lhs {
+	for _, l := range lhs {
 		t := target{lhs: l}
-		pos := x.TokPos
 		switch lhs := l.(type) {
 		case *ast.Ident:
 			if lhs.Name == "_" {
@@ -268,21 +278,18 @@ func (c *compiler) multiAssign(x *ast.AssignStmt) {
 	}
 
 	var vals []int32
-	for _, r := range x.Rhs {
-		n := c.values(r)
-		for j := 0; j < n; j++ {
-			vals = append(vals, hide())
-		}
+	for n := push(); n > 0; n-- {
+		vals = append(vals, hide())
 	}
 	if len(vals) != len(targets) {
-		c.errs.Addf(x.TokPos, "internal: %d values for %d targets", len(vals), len(targets))
-		c.endScope(x.TokPos)
+		c.errs.Addf(pos, "internal: %d values for %d targets", len(vals), len(targets))
+		c.endScope(pos)
 		return
 	}
 	for i, t := range targets {
 		t.store(vals[i])
 	}
-	c.endScope(x.TokPos)
+	c.endScope(pos)
 }
 
 // overwriteFrom returns a store that overwrites the struct object held in the
@@ -547,12 +554,6 @@ func describeStmt(s ast.Stmt) string {
 		return "`match`"
 	case *ast.BranchStmt:
 		return "`break` and `continue`"
-	case *ast.SpawnStmt:
-		return "`spawn`"
-	case *ast.SendStmt:
-		return "a channel send"
-	case *ast.SelectStmt:
-		return "`select`"
 	}
 	return "this statement"
 }

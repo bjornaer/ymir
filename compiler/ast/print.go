@@ -259,6 +259,9 @@ func (p *printer) node(n any, d int) {
 		p.node(x.X, d+1)
 		p.node(x.Index, d+1)
 
+	case *TypeExpr:
+		p.line(d, "Type %s", typeStr(x.Type))
+
 	case *SelectorExpr:
 		p.line(d, "Selector .%s", x.Sel.Name)
 		p.node(x.X, d+1)

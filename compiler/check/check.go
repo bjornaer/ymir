@@ -87,6 +87,20 @@ type Object struct {
 	// Exported records `export`. `var` cannot be exported: there are no
 	// mutable globals across module boundaries (chapter 03 §Exports).
 	Exported bool
+
+	// narrows is the binding this one shadows inside a branch that narrowed it
+	// (rule N6). Both name one variable; see Origin.
+	narrows *Object
+}
+
+// Origin returns the declared binding o stands for. Narrowing gives a branch a
+// shadow object with the narrowed type, so anything that asks "is this the same
+// variable" has to ask it of the origin.
+func (o *Object) Origin() *Object {
+	for o != nil && o.narrows != nil {
+		o = o.narrows
+	}
+	return o
 }
 
 // Info is the checker's output: everything it learned, keyed by the node it
@@ -208,6 +222,12 @@ type checker struct {
 	// methods holds each named type's method set. Methods are not virtual, so
 	// a flat table per type is the whole mechanism (chapter 02 §Structs).
 	methods map[*types.Named]map[string]*method
+
+	// spawns and chanElems are checked once every body and type is resolved:
+	// what a spawned call reaches is a property of the whole module, and a
+	// channel's element type may name a struct declared below it (spawn.go).
+	spawns    []*ast.SpawnStmt
+	chanElems []chanElem
 
 	// variants indexes this module's enum variants by their bare name, so
 	// `Circle(1.0)` resolves without writing `Shape.Circle(1.0)`. A name

@@ -1,0 +1,14 @@
+#@ case concurrency/select_case_must_communicate
+#@ spec 07-concurrency.md#select
+#@ compile-error
+#@ | a single send or receive
+
+module select_case_must_communicate
+
+func main() {
+    x := 0
+    select {
+        case x = 1: print("no")
+    }
+    print(x)
+}

@@ -1,0 +1,33 @@
+#@ case concurrency/select_evaluates_operands_in_order
+#@ spec 07-concurrency.md#select
+#@ exit 0
+#@ stdout
+#@ | a
+#@ | b
+#@ | value
+#@ | sent
+#@ | 9
+
+module select_evaluates_operands_in_order
+
+# Every case's channel and value is evaluated once, in source order, whichever
+# case is then chosen.
+func pick(name: string, ch: chan[int]) -> chan[int] {
+    print(name)
+    return ch
+}
+
+func value() -> int {
+    print("value")
+    return 9
+}
+
+func main() {
+    full := make_chan[int]()
+    open := make_chan[int](1)
+    select {
+        case <-pick("a", full): print("never")
+        case pick("b", open) <- value(): print("sent")
+    }
+    print(<-open)
+}

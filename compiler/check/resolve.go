@@ -43,6 +43,7 @@ func (c *checker) checkFile(file *ast.File) {
 	c.collectValues(fileScope, module, file)
 	c.collectMethods(file)
 	c.checkBodies(fileScope, file)
+	c.checkSendability(file)
 }
 
 // ---------------------------------------------------------------------------
@@ -439,6 +440,9 @@ func (c *checker) stmt(scope *Scope, s ast.Stmt) {
 
 	case *ast.RangeStmt:
 		over := c.expr(scope, x.X)
+		if ch, ok := over.(*types.Chan); ok && len(x.Names) != 1 {
+			c.errorf(x.Names[1].Pos(), "ranging over a %s binds one name, got %d", ch, len(x.Names))
+		}
 		// The loop variables are scoped to the loop.
 		inner := NewScope(scope, BlockScope)
 		elems := rangeVars(over, len(x.Names))
@@ -477,23 +481,13 @@ func (c *checker) stmt(scope *Scope, s ast.Stmt) {
 	case *ast.SpawnStmt:
 		c.exprStatement(scope, x.Call)
 		c.checkNoLinearSpawn(scope, x.Call)
+		c.spawns = append(c.spawns, x)
 
 	case *ast.SendStmt:
-		c.expr(scope, x.Chan)
-		c.expr(scope, x.Value)
+		c.sendStmt(scope, x)
 
 	case *ast.SelectStmt:
-		for _, cc := range x.Cases {
-			// Each case gets its own scope: `case v := <-ch:` binds v for that
-			// case only.
-			inner := NewScope(scope, BlockScope)
-			if cc.Comm != nil {
-				c.stmt(inner, cc.Comm)
-			}
-			for _, s := range cc.Body {
-				c.stmt(inner, s)
-			}
-		}
+		c.selectStmt(scope, x)
 
 	default:
 		c.errorf(s.Pos(), "internal: unchecked statement %T", s)
@@ -832,6 +826,10 @@ func rangeVars(over types.Type, names int) []types.Type {
 			out[0] = x.Key // "for k in m yields its keys" (R16)
 		case 2:
 			out[0], out[1] = x.Key, x.Value
+		}
+	case *types.Chan:
+		if names == 1 {
+			out[0] = x.Elem
 		}
 	case *types.Basic:
 		// "for b in s yields its bytes as int, consistent with s[i]" (R16).

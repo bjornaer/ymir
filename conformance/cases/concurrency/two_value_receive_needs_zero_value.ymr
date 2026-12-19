@@ -1,0 +1,17 @@
+#@ case concurrency/two_value_receive_needs_zero_value
+#@ spec 07-concurrency.md#closing
+#@ compile-error
+#@ | needs a zero value
+
+module two_value_receive_needs_zero_value
+
+enum Signal {
+    Stop,
+}
+
+func main() {
+    ch := make_chan[Signal](1)
+    ch <- Stop
+    s, ok := <-ch
+    print(s, ok)
+}

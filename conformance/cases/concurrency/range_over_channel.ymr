@@ -1,0 +1,29 @@
+#@ case concurrency/range_over_channel
+#@ spec 07-concurrency.md#closing
+#@ exit 0
+#@ stdout
+#@ | Go(1)
+#@ | Go(2)
+#@ | Stop
+#@ | done
+
+module range_over_channel
+
+# Ranges until the channel is closed and drained. Signal has no zero value, and a
+# range never needs one (R38).
+enum Signal {
+    Go(int),
+    Stop,
+}
+
+func main() {
+    ch := make_chan[Signal](3)
+    ch <- Go(1)
+    ch <- Go(2)
+    ch <- Stop
+    close(ch)
+    for s in ch {
+        print(s)
+    }
+    print("done")
+}

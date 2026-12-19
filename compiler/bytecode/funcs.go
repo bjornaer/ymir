@@ -59,7 +59,7 @@ func (c *compiler) captures(lit *ast.FuncLit) []*check.Object {
 		if !ok {
 			return true
 		}
-		o := c.info.Uses[id]
+		o := c.info.Uses[id].Origin()
 		if o == nil || o.Kind != check.Var || declared[o] || c.globalObjs[o] || seen[o] {
 			return true
 		}
@@ -107,7 +107,7 @@ func (c *compiler) boxParams(params []*ast.Param, pos token.Position) {
 // loadVar pushes what a name denotes, uncopied: a variable's value (through
 // its cell if boxed or captured), an enum variant, or a function.
 func (c *compiler) loadVar(x *ast.Ident) {
-	o := c.info.ObjectOf(x)
+	o := c.info.ObjectOf(x).Origin()
 	if o != nil {
 		switch o.Kind {
 		case check.EnumVariant:
@@ -148,7 +148,7 @@ func (c *compiler) loadVar(x *ast.Ident) {
 
 // storeVar pops the value on top of the stack into a variable.
 func (c *compiler) storeVar(x *ast.Ident, pos token.Position) {
-	o := c.info.ObjectOf(x)
+	o := c.info.ObjectOf(x).Origin()
 	if o != nil {
 		if i, ok := c.upvals[o]; ok {
 			c.emit(OpSetUpval, i, pos)

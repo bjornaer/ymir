@@ -92,6 +92,7 @@ func TestWalkHandlesEveryNodeKind(t *testing.T) {
 		&IndexExpr{X: ex(), Index: ex()},
 		&SelectorExpr{X: ex(), Sel: id()},
 		&TupleIndexExpr{X: ex()},
+		&TypeExpr{Type: ty()},
 		&ParenExpr{X: ex()},
 		&ArrayLit{Elements: []Expr{ex()}},
 		kv(),

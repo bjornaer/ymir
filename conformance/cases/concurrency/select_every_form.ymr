@@ -1,0 +1,35 @@
+#@ case concurrency/select_every_form
+#@ spec 07-concurrency.md#select
+#@ exit 0
+#@ stdout
+#@ | sent
+#@ | 1
+#@ | 2
+#@ | discarded
+#@ | 0 false
+
+module select_every_form
+
+# Declare, declare with ok, assign, discard, and send.
+func main() {
+    ch := make_chan[int](1)
+    select {
+        case ch <- 1: print("sent")
+    }
+    select {
+        case v := <-ch: print(v)
+    }
+    ch <- 2
+    n := 0
+    select {
+        case n = <-ch: print(n)
+    }
+    ch <- 3
+    select {
+        case <-ch: print("discarded")
+    }
+    close(ch)
+    select {
+        case v, ok := <-ch: print(v, ok)
+    }
+}

@@ -52,13 +52,16 @@ type frame struct {
 	closure *Closure // the running closure, for its cells; nil for a direct call
 }
 
-// VM executes one program.
+// VM executes one task of a program: main, or one a `spawn` started (chan.go).
+// Tasks share the program and the output; everything else here is the task's
+// own. They also see the same globals, which spawned code never touches (R31).
 type VM struct {
 	prog    *bytecode.Program
 	stack   []Value
 	frames  []frame
 	globals []Value
-	out     io.Writer
+	out     *output
+	failed  chan error // the first failure of any spawned task
 
 	// funcRefs holds one Closure per declared function, so a function used
 	// as a value twice is the same value (func == is identity, chapter 04).
@@ -71,7 +74,8 @@ func New(prog *bytecode.Program, out io.Writer) *VM {
 		prog:     prog,
 		stack:    make([]Value, 0, 256),
 		globals:  make([]Value, len(prog.Globals)),
-		out:      out,
+		out:      &output{w: out},
+		failed:   make(chan error, 1),
 		funcRefs: map[int32]*Closure{},
 	}
 }
@@ -80,7 +84,31 @@ func New(prog *bytecode.Program, out io.Writer) *VM {
 //
 // The returned Value is main's error result under resolved question R9's second
 // form, and Nil otherwise. A *Panic means the program failed at runtime.
+//
+// The program ends when main does, without waiting for spawned tasks (R32), or
+// when any task panics, whatever main is doing at the time (R39).
 func (v *VM) Run() (Value, error) {
+	type outcome struct {
+		result Value
+		err    error
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		result, err := v.runMain()
+		done <- outcome{result, err}
+	}()
+
+	// Tasks still running must not write once the program has ended.
+	defer v.out.close()
+	select {
+	case o := <-done:
+		return o.result, o.err
+	case err := <-v.failed:
+		return Nil(), err
+	}
+}
+
+func (v *VM) runMain() (Value, error) {
 	if v.prog.Main < 0 {
 		return Nil(), fmt.Errorf("no main function in module %s", v.prog.File)
 	}
@@ -459,6 +487,22 @@ func (v *VM) run() error {
 
 		case bytecode.OpHalt:
 			return nil
+
+		case bytecode.OpSpawn:
+			callee := v.prog.Funcs[in.A]
+			v.spawn(frame{fn: callee}, callee.Arity)
+
+		case bytecode.OpSpawnValue:
+			argc := int(in.A)
+			at := len(v.stack) - argc - 1
+			c := v.stack[at].AsFunc()
+			v.spawn(frame{fn: c.Fn, closure: c}, argc)
+			v.pop() // the closure, beneath the arguments
+
+		case bytecode.OpMakeChan, bytecode.OpSend, bytecode.OpRecv, bytecode.OpClose, bytecode.OpSelect:
+			if err := v.channel(in); err != nil {
+				return err
+			}
 
 		default:
 			// Arithmetic, comparison and logic live in arith.go, which reports

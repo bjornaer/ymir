@@ -1,0 +1,24 @@
+#@ case concurrency/spawn_evaluates_arguments_now
+#@ spec 07-concurrency.md#tasks
+#@ exit 0
+#@ stdout
+#@ | 1
+#@ | true
+
+module spawn_evaluates_arguments_now
+
+# Arguments are evaluated in the calling task, immediately, so a module-level var
+# may be one: only the spawned code is barred from naming it.
+var n: int = 1
+
+func show(v: int, done: chan[bool]) {
+    print(v)
+    done <- true
+}
+
+func main() {
+    done := make_chan[bool]()
+    spawn show(n, done)
+    n = 2
+    print(<-done)
+}

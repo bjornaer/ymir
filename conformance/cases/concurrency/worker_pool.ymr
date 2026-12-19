@@ -1,0 +1,32 @@
+#@ case concurrency/worker_pool
+#@ spec 07-concurrency.md#worked-example
+#@ exit 0
+#@ stdout
+#@ | 90
+
+module worker_pool
+
+func worker(id: int, jobs: chan[int], results: chan[int]) {
+    for j in jobs {
+        results <- j * 2
+    }
+}
+
+func main() {
+    jobs := make_chan[int](100)
+    results := make_chan[int](100)
+
+    for w in range(1, 4) {
+        spawn worker(w, jobs, results)
+    }
+    for j in range(1, 10) {
+        jobs <- j
+    }
+    close(jobs)
+
+    total := 0
+    for a in range(1, 10) {
+        total += <-results
+    }
+    print(total)
+}

@@ -163,7 +163,14 @@ func (p *parser) parsePostfixExpr() ast.Expr {
 
 		case token.LBRACK:
 			p.next()
-			idx := p.parseExprAllowingStructLit()
+			var idx ast.Expr
+			if id, ok := x.(*ast.Ident); ok && id.Name == "make_chan" {
+				// The one builtin applied to a type (spec 09 §Known
+				// ambiguities, 8).
+				idx = &ast.TypeExpr{Type: p.parseType()}
+			} else {
+				idx = p.parseExprAllowingStructLit()
+			}
 			rb := p.expect(token.RBRACK, "after the index")
 			x = &ast.IndexExpr{X: x, Index: idx, Rbrack: rb.Pos}
 

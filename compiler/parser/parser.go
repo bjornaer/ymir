@@ -869,6 +869,10 @@ func (p *parser) parseSelectStmt() ast.Stmt {
 		// `default` is a contextual identifier, not a keyword.
 		if p.at(token.IDENT) && p.tok().Lit == "default" {
 			p.next()
+		} else if p.at(token.CHAN_OP) {
+			// `case <-ch:` discards the value. A bare receive is a statement
+			// only here (spec 09, RecvStmt).
+			c.Comm = &ast.ExprStmt{X: p.parseExpr()}
 		} else {
 			c.Comm = p.parseSimpleStmt(false, true)
 		}

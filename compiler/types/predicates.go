@@ -268,6 +268,47 @@ func isLinear(t Type, seen map[*Named]bool) bool {
 // exactly one multiplicity, so this is total.
 func IsUnrestricted(t Type) bool { return !IsLinear(t) }
 
+// Unsendable returns the part of t that cannot cross a task boundary, or nil
+// when t is sendable (chapter 07 §Sendability): an array or a map, whose
+// storage would then be shared, a func, which carries its captures, or a linear
+// type, which rule L5 keeps in one task.
+func Unsendable(t Type) Type { return unsendable(t, map[*Named]bool{}) }
+
+func unsendable(t Type, seen map[*Named]bool) Type {
+	var parts []Type
+	switch x := t.(type) {
+	case *Array, *Map, *Func, *Qubit, *QReg:
+		return t
+	case *Chan:
+		parts = []Type{x.Elem}
+	case *Nullable:
+		parts = []Type{x.Elem}
+	case *Tuple:
+		parts = x.Elems
+	case *Union:
+		for _, m := range x.Members {
+			parts = append(parts, m)
+		}
+	case *Named:
+		if seen[x] {
+			return nil
+		}
+		seen[x] = true
+		for _, f := range x.Fields {
+			parts = append(parts, f.Type)
+		}
+		for _, v := range x.Variants {
+			parts = append(parts, v.Payload...)
+		}
+	}
+	for _, p := range parts {
+		if bad := unsendable(p, seen); bad != nil {
+			return bad
+		}
+	}
+	return nil
+}
+
 // ---------------------------------------------------------------------------
 // Zero values
 

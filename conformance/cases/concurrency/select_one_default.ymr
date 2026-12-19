@@ -1,0 +1,13 @@
+#@ case concurrency/select_one_default
+#@ spec 07-concurrency.md#select
+#@ compile-error
+#@ | at most one default
+
+module select_one_default
+
+func main() {
+    select {
+        case default: print("a")
+        case default: print("b")
+    }
+}

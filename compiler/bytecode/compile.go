@@ -297,7 +297,7 @@ func (c *compiler) addLocal(name string, o *check.Object) int32 {
 func (c *compiler) resolveLocal(id *ast.Ident) (int32, bool) {
 	// The object identity is authoritative: two locals may share a name across
 	// scopes, and the checker already worked out which one this use means.
-	if o := c.info.ObjectOf(id); o != nil {
+	if o := c.info.ObjectOf(id).Origin(); o != nil {
 		if slot, ok := c.obj[o]; ok {
 			return slot, true
 		}

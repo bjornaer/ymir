@@ -1,0 +1,21 @@
+#@ case concurrency/receive_after_close
+#@ spec 07-concurrency.md#closing
+#@ exit 0
+#@ stdout
+#@ | 5 true
+#@ | 0 false
+#@ | 0
+
+module receive_after_close
+
+# Receives drain the buffer, then yield the zero value with ok == false forever.
+func main() {
+    ch := make_chan[int](2)
+    ch <- 5
+    close(ch)
+    v, ok := <-ch
+    print(v, ok)
+    v, ok = <-ch
+    print(v, ok)
+    print(<-ch)
+}

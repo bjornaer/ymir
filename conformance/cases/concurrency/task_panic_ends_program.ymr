@@ -1,0 +1,22 @@
+#@ case concurrency/task_panic_ends_program
+#@ spec 07-concurrency.md#tasks
+#@ exit nonzero
+#@ stdout
+#@ | before
+#@ stderr-contains
+#@ | boom
+
+module task_panic_ends_program
+
+# main is blocked on a channel nobody sends on; the task's panic still ends the
+# program, with the task's message.
+func bad() {
+    panic("boom")
+}
+
+func main() {
+    ch := make_chan[int]()
+    print("before")
+    spawn bad()
+    print(<-ch)
+}

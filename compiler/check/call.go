@@ -270,7 +270,10 @@ func (c *checker) checkNoAliasedBorrows(x *ast.CallExpr, name string, sig *types
 
 // makeChanCall types `make_chan[T]()` and `make_chan[T](capacity)`.
 func (c *checker) makeChanCall(scope *Scope, x *ast.CallExpr, idx *ast.IndexExpr) []types.Type {
-	elem := c.typeArgument(scope, idx.Index)
+	var elem types.Type = types.Invalid
+	if te, ok := idx.Index.(*ast.TypeExpr); ok {
+		elem = c.chanOf(te.Type.Pos(), c.resolveType(scope, te.Type))
+	}
 	args := c.argTypes(scope, x)
 
 	switch len(args) {
@@ -287,45 +290,7 @@ func (c *checker) makeChanCall(scope *Scope, x *ast.CallExpr, idx *ast.IndexExpr
 	if types.IsInvalid(elem) {
 		return []types.Type{types.Invalid}
 	}
-	return []types.Type{&types.Chan{Elem: elem}}
-}
-
-// typeArgument reads a type written in expression position, as in the `int` of
-// `make_chan[int](10)`. The parser cannot know it is a type there.
-func (c *checker) typeArgument(scope *Scope, e ast.Expr) types.Type {
-	switch x := e.(type) {
-	case *ast.Ident:
-		return c.resolveTypeName(scope, x.Name, x.NamePos)
-	case *ast.IndexExpr:
-		// A nested parameterized type, as in make_chan[array[int]].
-		if id, ok := x.X.(*ast.Ident); ok {
-			return c.resolveGeneric(scope, &ast.GenericType{
-				Name:   id,
-				Args:   []ast.Type{exprAsTypeNode(x.Index)},
-				Rbrack: x.Rbrack,
-			})
-		}
-	}
-	c.errorf(e.Pos(), "expected a type argument")
-	return types.Invalid
-}
-
-// exprAsTypeNode reinterprets an expression as the type it spells. Only names
-// and nested applications can be types, which is all the built-ins need.
-func exprAsTypeNode(e ast.Expr) ast.Type {
-	switch x := e.(type) {
-	case *ast.Ident:
-		return &ast.NamedType{Name: &ast.QualifiedIdent{Parts: []*ast.Ident{x}}}
-	case *ast.IndexExpr:
-		if id, ok := x.X.(*ast.Ident); ok {
-			return &ast.GenericType{
-				Name:   id,
-				Args:   []ast.Type{exprAsTypeNode(x.Index)},
-				Rbrack: x.Rbrack,
-			}
-		}
-	}
-	return nil
+	return []types.Type{elem}
 }
 
 // argTypes types every argument, left to right, which is the normative
@@ -420,6 +385,7 @@ type method struct {
 	sig     *types.Func
 	mutRecv bool
 	name    string
+	decl    *ast.FuncDecl
 }
 
 // collectMethods records every method against its receiver type.
@@ -456,7 +422,7 @@ func (c *checker) collectMethods(file *ast.File) {
 			c.errorf(x.Name.Pos(), "%s already has a field %s", named.Name, x.Name.Name)
 			continue
 		}
-		set[x.Name.Name] = &method{sig: c.sigs[x], mutRecv: x.Recv.Mut, name: x.Name.Name}
+		set[x.Name.Name] = &method{sig: c.sigs[x], mutRecv: x.Recv.Mut, name: x.Name.Name, decl: x}
 	}
 }
 

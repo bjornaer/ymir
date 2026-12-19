@@ -179,11 +179,7 @@ func (c *checker) resolveGeneric(scope *Scope, x *ast.GenericType) types.Type {
 		return &types.Matrix{Elem: elem}
 
 	case "chan":
-		elem := c.resolveType(scope, x.Args[0])
-		if !c.requireUnrestricted(x.Args[0].Pos(), elem, "chan") {
-			return types.Invalid
-		}
-		return &types.Chan{Elem: elem}
+		return c.chanOf(x.Args[0].Pos(), c.resolveType(scope, x.Args[0]))
 	}
 
 	c.errorf(x.Name.NamePos, "undefined type: %s", name)

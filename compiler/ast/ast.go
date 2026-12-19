@@ -418,6 +418,14 @@ func (e *SelectorExpr) Pos() token.Position { return e.X.Pos() }
 func (e *SelectorExpr) End() token.Position { return e.Sel.End() }
 func (e *SelectorExpr) exprNode()           {}
 
+// TypeExpr is a type written where an expression is expected: the `?int` of
+// `make_chan[?int]()`, which is the only place one is legal.
+type TypeExpr struct{ Type Type }
+
+func (e *TypeExpr) Pos() token.Position { return e.Type.Pos() }
+func (e *TypeExpr) End() token.Position { return e.Type.End() }
+func (e *TypeExpr) exprNode()           {}
+
 // TupleIndexExpr is `t.0`. The index must be an integer literal (spec 04).
 type TupleIndexExpr struct {
 	X      Expr

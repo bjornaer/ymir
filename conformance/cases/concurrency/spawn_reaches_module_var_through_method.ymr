@@ -1,0 +1,24 @@
+#@ case concurrency/spawn_reaches_module_var_through_method
+#@ spec 07-concurrency.md#what-a-spawned-call-may-reach
+#@ compile-error
+#@ | module-level var config
+
+module spawn_reaches_module_var_through_method
+
+# Through a method, and through a narrowed name.
+var config: ?int = nil
+
+struct Worker {
+    id: int,
+}
+
+func (w: Worker) run() {
+    if config != nil {
+        print(w.id + config)
+    }
+}
+
+func main() {
+    w := Worker{id: 1}
+    spawn w.run()
+}

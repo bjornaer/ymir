@@ -226,6 +226,16 @@ func (c *compiler) zero(t types.Type, pos token.Position) {
 	case *types.Map:
 		c.emit(OpMakeMap, 0, pos)
 		return
+	case *types.Tuple:
+		for _, e := range x.Elems {
+			c.zero(e, pos)
+		}
+		c.emit(OpMakeTuple, int32(len(x.Elems)), pos)
+		return
+	case *types.Matrix:
+		c.constant(Const{Kind: ConstInt}, pos) // no columns
+		c.emit(OpMakeMatrix, 0, pos)           // and no rows
+		return
 	case *types.Basic:
 		switch x.Kind {
 		case types.KindInt:

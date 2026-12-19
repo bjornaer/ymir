@@ -1,0 +1,11 @@
+#@ case concurrency/send_to_non_channel
+#@ spec 07-concurrency.md#send-and-receive
+#@ compile-error
+#@ | want a channel
+
+module send_to_non_channel
+
+func main() {
+    n := 0
+    n <- 1
+}

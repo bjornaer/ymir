@@ -1,0 +1,32 @@
+#@ case concurrency/select_default
+#@ spec 07-concurrency.md#select
+#@ exit 0
+#@ stdout
+#@ | nothing ready
+#@ | got 7
+#@ | nothing ready
+
+module select_default
+
+# With default, select never blocks; without a ready channel, default runs.
+func main() {
+    ch := make_chan[int](1)
+    for i in range(0, 2) {
+        select {
+            case v := <-ch:
+                print("got", v)
+            case default:
+                print("nothing ready")
+        }
+        ch <- 7
+        if i == 1 {
+            break
+        }
+        select {
+            case v := <-ch:
+                print("got", v)
+            case default:
+                print("nothing ready")
+        }
+    }
+}

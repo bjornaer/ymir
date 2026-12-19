@@ -188,8 +188,9 @@ func (c *compiler) arrayBuiltin(name string, x *ast.CallExpr) (results int, ok b
 //	for k in m                   over map[K, V], keys only
 //	for i, x in enumerate(xs)    over array[tuple[int, T]], spread across the names
 //	for k, v in m                over map[K, V]
+//	for v in ch                  over chan[T], until closed (rangeChan)
 //
-// Each is lowered to a loop over one or more hidden arrays of equal length, the
+// Each but the last is lowered to a loop over one or more hidden arrays of equal length, the
 // i-th name bound to the i-th array's element:
 //
 //	<sources>     hidden locals s0, s1...
@@ -203,6 +204,10 @@ func (c *compiler) arrayBuiltin(name string, x *ast.CallExpr) (results int, ok b
 // starts (OpMapEntries). `range(...)` is an array like any other.
 func (c *compiler) rangeStmt(x *ast.RangeStmt) {
 	over := types.Underlying(c.typeOf(x.X))
+	if _, ok := over.(*types.Chan); ok {
+		c.rangeChan(x)
+		return
+	}
 	sources := 0
 	unpack := false // each element is a tuple spread across the names
 	isString := false

@@ -1,0 +1,11 @@
+#@ case concurrency/send_wrong_type
+#@ spec 07-concurrency.md#send-and-receive
+#@ compile-error
+#@ | cannot use string as int
+
+module send_wrong_type
+
+func main() {
+    ch := make_chan[int](1)
+    ch <- "one"
+}

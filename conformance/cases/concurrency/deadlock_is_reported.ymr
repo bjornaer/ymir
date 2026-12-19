@@ -1,0 +1,16 @@
+#@ case concurrency/deadlock_is_reported
+#@ spec 07-concurrency.md#tasks
+#@ exit nonzero
+#@ stdout
+#@ | before
+#@ stderr-contains
+#@ | deadlock
+
+module deadlock_is_reported
+
+func main() {
+    ch := make_chan[int]()
+    print("before")
+    ch <- 1
+    print("never")
+}

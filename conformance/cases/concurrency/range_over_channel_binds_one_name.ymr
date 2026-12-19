@@ -1,0 +1,14 @@
+#@ case concurrency/range_over_channel_binds_one_name
+#@ spec 07-concurrency.md#closing
+#@ compile-error
+#@ | binds one name
+
+module range_over_channel_binds_one_name
+
+func main() {
+    ch := make_chan[int](1)
+    close(ch)
+    for i, v in ch {
+        print(i, v)
+    }
+}

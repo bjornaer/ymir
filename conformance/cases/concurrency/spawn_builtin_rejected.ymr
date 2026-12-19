@@ -1,0 +1,10 @@
+#@ case concurrency/spawn_builtin_rejected
+#@ spec 07-concurrency.md#what-a-spawned-call-may-reach
+#@ compile-error
+#@ | spawn needs a declared function
+
+module spawn_builtin_rejected
+
+func main() {
+    spawn print("hi")
+}

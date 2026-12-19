@@ -1,0 +1,19 @@
+#@ case expr/map_two_value_assignment
+#@ spec 04-expressions.md#indexing-and-selection
+#@ exit 0
+#@ stdout
+#@ | 1 true
+#@ | 0 false
+
+module map_two_value_assignment
+
+# The two-value form with =, not only with :=.
+func main() {
+    m := {"a": 1}
+    v := 5
+    ok := false
+    v, ok = m["a"]
+    print(v, ok)
+    v, ok = m["b"]
+    print(v, ok)
+}

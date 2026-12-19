@@ -1,24 +1,5 @@
 # Cases known to fail. CI (run.py --expect-failures) fails on any other failure,
 # and on any case listed here that passes: delete its line when it goes green.
-concurrency/channel_roundtrip
-concurrency/close_closed_channel_panics
-concurrency/send_on_closed_channel_panics
-
-# R28 (chapter 07 §Sendability): the checker does not enforce sendability yet.
-# Phase 5 M1 turns these green.
-concurrency/array_not_sendable_to_spawn
-concurrency/chan_of_array_rejected
-concurrency/struct_with_array_not_sendable
-concurrency/struct_of_primitives_is_sendable
-
-# R31 (chapter 07 §What a spawned call may reach): decided, enforced in Phase 5.
-concurrency/spawn_reaches_module_var
-concurrency/spawn_reaches_module_var_by_mention
-concurrency/spawn_captures_assigned_local
-concurrency/spawn_captures_unassigned_local
-concurrency/spawn_mut_parameter
-concurrency/spawn_func_value
-concurrency/chan_of_func_rejected
 
 # R30 (rendering and comparing a value that contains itself): decided, and
 # implemented in Phase 6. The runtime panics until then.

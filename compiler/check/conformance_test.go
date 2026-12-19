@@ -177,6 +177,28 @@ var expected = map[string][]want{
 	"quantum/linear_not_passed_to_spawn":               {{14, 18, []string{"spawn"}}},
 	"quantum/try_in_gate":                              {{16, 13, []string{"try"}}},
 	"quantum/linear_not_compared":                      {{10, 14, []string{"must not be compared"}}},
+
+	// Phase 5 — concurrency.
+	"concurrency/array_not_sendable_to_spawn":             {{16, 18, []string{"sendable"}}},
+	"concurrency/chan_of_array_rejected":                  {{10, 21, []string{"sendable"}}},
+	"concurrency/chan_of_func_rejected":                   {{9, 21, []string{"sendable"}}},
+	"concurrency/range_over_channel_binds_one_name":       {{11, 12, []string{"binds one name"}}},
+	"concurrency/select_case_must_communicate":            {{11, 14, []string{"a single send or receive"}}},
+	"concurrency/select_one_default":                      {{11, 9, []string{"at most one default"}}},
+	"concurrency/send_to_non_channel":                     {{10, 7, []string{"want a channel"}}},
+	"concurrency/send_wrong_type":                         {{10, 11, []string{"cannot use string as int"}}},
+	"concurrency/spawn_builtin_rejected":                  {{9, 11, []string{"spawn needs a declared function"}}},
+	"concurrency/spawn_captures_array":                    {{11, 19, []string{"captures xs"}}},
+	"concurrency/spawn_captures_assigned_local":           {{13, 15, []string{"captures n"}}},
+	"concurrency/spawn_func_value":                        {{14, 11, []string{"sendable"}}},
+	"concurrency/spawn_mut_parameter":                     {{19, 11, []string{"mut"}}},
+	"concurrency/spawn_reaches_module_var":                {{21, 11, []string{"module-level var total"}}},
+	"concurrency/spawn_reaches_module_var_by_mention":     {{22, 11, []string{"module-level var total"}}},
+	"concurrency/spawn_reaches_module_var_through_method": {{23, 11, []string{"module-level var config"}}},
+	"concurrency/spawn_try_rejected":                      {{13, 11, []string{"spawn cannot take a try"}}},
+	"concurrency/struct_with_array_not_sendable":          {{15, 21, []string{"sendable"}}},
+	"concurrency/two_value_receive_needs_zero_value":      {{15, 14, []string{"needs a zero value"}}},
+	"quantum/linear_select_cases_must_agree":              {{10, 5, []string{"branches disagree about q"}}},
 }
 
 func TestConformanceCasesCheck(t *testing.T) {

@@ -194,6 +194,9 @@ func Walk(v Visitor, n Node) {
 		Walk(v, x.X)
 		Walk(v, x.Sel)
 
+	case *TypeExpr:
+		Walk(v, x.Type)
+
 	case *TupleIndexExpr:
 		Walk(v, x.X)
 

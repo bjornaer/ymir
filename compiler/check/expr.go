@@ -55,6 +55,18 @@ func (c *checker) multiExpr(scope *Scope, e ast.Expr) (values []types.Type, know
 		return rs, true
 	case *ast.TryExpr:
 		return c.tryResults(scope, x), true
+	case *ast.UnaryExpr:
+		// `v, ok := <-ch` (chapter 07 §Send and receive).
+		if x.Op == token.CHAN_OP {
+			t := c.expr(scope, x)
+			if !types.IsInvalid(t) && !types.HasZeroValue(t) {
+				// Nothing to put in v once the channel is closed (R38).
+				c.hint(x.Pos(),
+					"the two-value receive needs a zero value for "+t.String()+", which has none",
+					"use `for v in ch`, which stops when the channel is closed")
+			}
+			return []types.Type{t, types.Bool}, true
+		}
 	case *ast.IndexExpr:
 		// `v, ok := m[k]` is the two-value map form (chapter 04 §Indexing). It
 		// is the only index that yields two values.
@@ -147,6 +159,10 @@ func (c *checker) exprInternal(scope *Scope, e ast.Expr, want types.Type) types.
 
 	case *ast.TupleIndexExpr:
 		return c.tupleIndex(scope, x)
+
+	case *ast.TypeExpr:
+		c.errorf(x.Pos(), "a type is not a value")
+		return types.Invalid
 
 	case *ast.ArrayLit:
 		return c.arrayLit(scope, x, want)

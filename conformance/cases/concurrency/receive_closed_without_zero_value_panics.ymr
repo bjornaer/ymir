@@ -1,0 +1,20 @@
+#@ case concurrency/receive_closed_without_zero_value_panics
+#@ spec 07-concurrency.md#closing
+#@ exit nonzero
+#@ stdout
+#@ | before
+#@ stderr-contains
+#@ | no zero value
+
+module receive_closed_without_zero_value_panics
+
+enum Signal {
+    Stop,
+}
+
+func main() {
+    ch := make_chan[Signal]()
+    close(ch)
+    print("before")
+    print(<-ch)
+}

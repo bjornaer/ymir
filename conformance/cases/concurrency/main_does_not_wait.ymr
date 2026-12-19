@@ -1,0 +1,18 @@
+#@ case concurrency/main_does_not_wait
+#@ spec 07-concurrency.md#tasks
+#@ exit 0
+#@ stdout
+#@ | main is done
+
+module main_does_not_wait
+
+# The program exits when main returns; this task would otherwise block forever.
+func stuck(ch: chan[int]) {
+    print(<-ch)
+}
+
+func main() {
+    ch := make_chan[int]()
+    spawn stuck(ch)
+    print("main is done")
+}

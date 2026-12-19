@@ -139,6 +139,9 @@ type Program struct {
 	// Literals is every struct construction shape, indexed by OpMakeStruct.
 	Literals []*Literal
 
+	// Selects is every select statement's cases, indexed by OpSelect.
+	Selects [][]SelectCase
+
 	// Main indexes Funcs, or is -1 when the module declares no main.
 	Main int
 
@@ -170,6 +173,25 @@ type Struct struct {
 	Name   string
 	Fields []string
 }
+
+// A SelectCase is one case of a select, in source order.
+type SelectCase struct {
+	Kind SelectKind
+
+	// NeedsValue marks a receive that uses the value without asking whether one
+	// was sent, so it fails on a closed channel with no zero value (R38).
+	NeedsValue bool
+}
+
+// SelectKind is what a select case waits for. A SelectSend case's operands are
+// a channel and a value, a SelectRecv's a channel, a SelectDefault's nothing.
+type SelectKind uint8
+
+const (
+	SelectDefault SelectKind = iota
+	SelectSend
+	SelectRecv
+)
 
 // A Literal is one shape of struct construction. Order[i] is the declaration
 // index of the i-th value pushed, so a literal's fields are evaluated in the

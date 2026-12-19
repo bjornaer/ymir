@@ -1,0 +1,21 @@
+#@ case expr/closure_captures_destructured_binding
+#@ spec 03-declarations.md#functions-as-values-and-closures
+#@ exit 0
+#@ stdout
+#@ | 11 11 2
+
+module closure_captures_destructured_binding
+
+# Capturing a name that is not the last one a destructuring declares.
+func pair() -> (int, int) {
+    return 1, 2
+}
+
+func main() {
+    a, b := pair()
+    f := func() -> int {
+        a = a + 10
+        return a
+    }
+    print(f(), a, b)
+}

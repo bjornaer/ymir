@@ -1,0 +1,15 @@
+#@ case types/tuple_and_matrix_zero_values
+#@ spec 02-types.md#zero-values-and-definite-assignment
+#@ exit 0
+#@ stdout
+#@ | (0, "")
+#@ | []
+
+module tuple_and_matrix_zero_values
+
+func main() {
+    var t: tuple[int, string]
+    print(t)
+    var m: matrix[float]
+    print(m)
+}

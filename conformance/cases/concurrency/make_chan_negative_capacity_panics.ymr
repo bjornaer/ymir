@@ -1,0 +1,16 @@
+#@ case concurrency/make_chan_negative_capacity_panics
+#@ spec 07-concurrency.md#channels
+#@ exit nonzero
+#@ stdout
+#@ | before
+#@ stderr-contains
+#@ | capacity
+
+module make_chan_negative_capacity_panics
+
+func main() {
+    n := 0 - 1
+    print("before")
+    ch := make_chan[int](n)
+    close(ch)
+}

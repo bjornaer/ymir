@@ -1,0 +1,25 @@
+#@ case expr/closure_captures_narrowed_binding
+#@ spec 02-types.md#nullable-types
+#@ exit 0
+#@ stdout
+#@ | 6
+#@ | 11
+
+module closure_captures_narrowed_binding
+
+# A narrowed name is the same variable, captured by reference like any other.
+var limit: ?int = 10
+
+func main() {
+    var x: ?int = 5
+    if x != nil {
+        f := func() -> int { return x + 1 }
+        print(f())
+    }
+    g := func() {
+        if limit != nil {
+            print(limit + 1)
+        }
+    }
+    g()
+}

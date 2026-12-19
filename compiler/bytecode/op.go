@@ -250,6 +250,25 @@ const (
 	OpMulMatrix
 	OpMatMul
 
+	// --- concurrency (chapter 07). A channel is a reference value.
+	//
+	// OpMakeChan pops a capacity and, when A is 1, the element type's zero
+	// value beneath it, which is what a receive yields once the channel is
+	// closed and drained. OpSend pops a value and a channel. OpRecv pops a
+	// channel and pushes the value; when A is 1 it pushes whether one was sent
+	// as well. OpClose pops a channel. OpSelect performs Program.Selects[A]:
+	// it pops every case's operands and pushes the received value (or nil),
+	// whether one was sent, and the index of the case that proceeded.
+	// OpSpawn and OpSpawnValue pop exactly what OpCall and OpCallValue do, and
+	// run the call in a new task.
+	OpMakeChan
+	OpSend
+	OpRecv
+	OpClose
+	OpSelect
+	OpSpawn
+	OpSpawnValue
+
 	// OpHalt ends execution. Emitted at the end of the entry sequence.
 	OpHalt
 )
@@ -358,6 +377,13 @@ var opNames = [...]string{
 	OpSubMatrix:   "SubMatrix",
 	OpMulMatrix:   "MulMatrix",
 	OpMatMul:      "MatMul",
+	OpMakeChan:    "MakeChan",
+	OpSend:        "Send",
+	OpRecv:        "Recv",
+	OpClose:       "Close",
+	OpSelect:      "Select",
+	OpSpawn:       "Spawn",
+	OpSpawnValue:  "SpawnValue",
 	OpHalt:        "Halt",
 }
 
@@ -377,7 +403,8 @@ func (o Op) HasOperand() bool {
 		OpMakeEnum, OpIsVariant, OpPayload, OpTryNil, OpRotate,
 		OpMakeStruct, OpGetField, OpSetField, OpMakeArray, OpRange, OpMakeMap,
 		OpSetBoxed, OpGetUpval, OpSetUpval, OpGetUpvalBox, OpClosure, OpFuncRef,
-		OpCallValue, OpMakeTuple, OpTupleGet, OpDup, OpMakeMatrix:
+		OpCallValue, OpMakeTuple, OpTupleGet, OpDup, OpMakeMatrix,
+		OpMakeChan, OpRecv, OpSelect, OpSpawn, OpSpawnValue:
 		return true
 	}
 	return false

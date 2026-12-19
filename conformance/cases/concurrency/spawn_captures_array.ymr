@@ -1,0 +1,13 @@
+#@ case concurrency/spawn_captures_array
+#@ spec 07-concurrency.md#what-a-spawned-call-may-reach
+#@ compile-error
+#@ | captures xs
+
+module spawn_captures_array
+
+func main() {
+    xs := [1, 2, 3]
+    spawn func() {
+        print(len(xs))
+    }()
+}

@@ -1,0 +1,22 @@
+#@ case concurrency/sent_struct_is_a_copy
+#@ spec 07-concurrency.md#sendability
+#@ exit 0
+#@ stdout
+#@ | 1 2
+
+module sent_struct_is_a_copy
+
+# A struct has value semantics across a channel too, so the sender may go on
+# using its own.
+struct Point {
+    x: int,
+}
+
+func main() {
+    ch := make_chan[Point](1)
+    p := Point{x: 1}
+    ch <- p
+    p.x = 2
+    q := <-ch
+    print(q.x, p.x)
+}

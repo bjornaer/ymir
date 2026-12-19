@@ -1,0 +1,23 @@
+#@ case concurrency/select_waits
+#@ spec 07-concurrency.md#select
+#@ exit 0
+#@ stdout
+#@ | hello
+
+module select_waits
+
+# With no default and nothing ready, select blocks until a case can proceed. The
+# other channel has no sender, so only one case ever can.
+func reply(ch: chan[string]) {
+    ch <- "hello"
+}
+
+func main() {
+    silent := make_chan[string]()
+    ch := make_chan[string]()
+    spawn reply(ch)
+    select {
+        case s := <-silent: print("never", s)
+        case s := <-ch: print(s)
+    }
+}

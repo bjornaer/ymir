@@ -150,6 +150,8 @@ func (c *compiler) unary(x *ast.UnaryExpr) {
 		}
 	case token.NOT:
 		c.emit(OpNot, 0, x.OpPos)
+	case token.CHAN_OP:
+		c.emit(OpRecv, 0, x.OpPos)
 	default:
 		c.unsupported(x.OpPos, "the unary operator "+x.Op.String())
 	}
@@ -323,6 +325,13 @@ func (c *compiler) call(x *ast.CallExpr) int {
 		}
 	}
 
+	if idx, ok := x.Fun.(*ast.IndexExpr); ok {
+		if _, isType := idx.Index.(*ast.TypeExpr); isType {
+			c.makeChan(x)
+			return 1
+		}
+	}
+
 	if id, ok := x.Fun.(*ast.Ident); ok {
 		if o := c.info.ObjectOf(id); o != nil && o.Kind == check.Func {
 			if idx, ok := c.funcIdx[id.Name]; ok {
@@ -377,6 +386,11 @@ func (c *compiler) call(x *ast.CallExpr) int {
 				c.expr(a)
 			}
 			c.emit(OpPrint, int32(len(x.Args)), x.Fun.Pos())
+			return 0
+
+		case "close":
+			c.expr(x.Args[0])
+			c.emit(OpClose, 0, x.Fun.Pos())
 			return 0
 
 		case "panic":

@@ -37,6 +37,7 @@ const (
 	KindTuple
 	KindCell // a captured binding's box; never a user-visible value
 	KindMatrix
+	KindChan
 )
 
 // A Value is any Ymir value at runtime.
@@ -56,7 +57,7 @@ type Value struct {
 	G    float64 // the imaginary part of KindComplex
 	Ref  any     // KindString holds a string, KindEnum an *Enum, KindStruct a *Struct,
 	// KindArray an *Array, KindMap a *Map, KindFunc a *Closure, KindTuple a
-	// *Tuple, KindCell a *Cell
+	// *Tuple, KindCell a *Cell, KindChan a *Chan
 }
 
 // A Cell holds a binding some closure captures, so the binding outlives its
@@ -549,6 +550,9 @@ func Equal(a, b Value) bool {
 		// Reference identity (chapter 04). A declared function is one
 		// Closure per program (VM.funcRef), so `f == f` holds.
 		return a.AsFunc() == b.AsFunc()
+	case KindChan:
+		// Reference identity (chapter 04).
+		return a.AsChan() == b.AsChan()
 	case KindMatrix:
 		// "Equal shape and equal elements; different shapes are unequal"
 		// (chapter 04 §Operand typing, resolved question R22).

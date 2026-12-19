@@ -43,6 +43,7 @@ func (c *checker) narrowScopes(scope *Scope, cond ast.Expr) (thenScope, elseScop
 			Pos:      o.Pos,
 			Mutable:  o.Mutable,
 			Exported: o.Exported,
+			narrows:  o,
 		}
 		s.names[o.Name] = shadow
 		c.narrowedFrom[shadow] = o

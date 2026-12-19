@@ -1,0 +1,31 @@
+#@ case concurrency/select_break_leaves_the_loop
+#@ spec 07-concurrency.md#select
+#@ exit 0
+#@ stdout
+#@ | 0
+#@ | 2
+#@ | after
+
+module select_break_leaves_the_loop
+
+# break in a select case applies to the enclosing loop, as in a match arm (R27).
+func main() {
+    ch := make_chan[int](5)
+    for i in range(0, 5) {
+        ch <- i
+    }
+    while true {
+        select {
+            case v := <-ch:
+                if v == 1 {
+                    continue
+                }
+                if v == 3 {
+                    break
+                }
+                print(v)
+        }
+    }
+    last := "after"
+    print(last)
+}
