@@ -17,9 +17,9 @@ Version: **0.1.0-draft** · Status: **in design, nothing frozen**
 | 05 | [Statements & control flow](05-statements.md) | draft | `if`, `while`, `for`, `match`, `return` |
 | 06 | [Errors](06-errors.md) | draft | Errors as values, `panic`, the `error` type |
 | 07 | [Concurrency](07-concurrency.md) | draft | `spawn`, channels, `select` |
-| 08 | [Quantum](08-quantum.md) | draft, unimplemented | `qubit`, linear typing, gates, measurement |
+| 08 | [Quantum](08-quantum.md) | draft | `qubit`, linear typing, gates, measurement |
 | 09 | [Grammar](09-grammar.md) | draft | Consolidated EBNF |
-| 10 | [Standard library](10-stdlib.md) | draft | `math`, `strings`, `io`, `os`, `testing`, `time` |
+| 10 | [Standard library](10-stdlib.md) | draft | `math`, `strings`, `io`, `os`, `quantum`, `testing`, `time` |
 
 ## How to change this spec
 

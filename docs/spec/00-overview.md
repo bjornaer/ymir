@@ -110,16 +110,12 @@ func area(s: Shape) -> float {
 error cases impossible to forget. It also lowers to a jump table trivially, where a
 method resolution order does not.
 
-### D3 — The quantum fragment is normative now, implemented later
+### D3 — The quantum fragment is normative before it is implemented
 
-[Chapter 08](08-quantum.md) is part of v0.1 of this spec even though no
-implementation will support it for months. Linear typing is not a feature that can be
+[Chapter 08](08-quantum.md) was part of this spec from v0.1, before anything ran it. Linear typing is not a feature that can be
 bolted onto a finished type checker — it constrains how bindings, assignment, calls,
 and scope exit are all defined. The checker is built to accommodate it from the first
 commit, and the classical language is validated against it.
-
-Chapter 08 is marked *unimplemented*. That is a schedule statement, not a
-tentativeness statement.
 
 ### D4 — Bytecode VM in Go, single binary
 
@@ -674,7 +670,6 @@ additive. (Was Q3.)
 Gates are reached as `quantum.h(q)` after `import stdlib.quantum`. In universe scope, `x`,
 `y`, `z`, `s` and `t` would turn a typo into a Pauli gate instead of an undefined name.
 The cost is a qualifier on every application; `import stdlib.quantum as q` shortens it.
-Chapter 08's examples and the gate-applying `quantum/` cases are requalified in Phase 7.
 (Was Q14.)
 
 ### R35 — Are `as` and `default` reserved? → **no, they are contextual** (2026-12-19)
@@ -787,9 +782,49 @@ letting a test file see what its subject does not export. Chapter 10 §stdlib.te
 
 *Invalidates:* R46's list of modules, which gains `testing`.
 
+### R49 — Which paths and places do the linearity rules cover? → **all of them** (2026-12-19)
+
+Rules L1 to L6 were written for straight-line code. Implementing the simulator showed programs
+that kept to their letter and still lost or duplicated a qubit: `return` with one live,
+`_ = qubit()`, `q = qubit()` over a live `q`, `discard` of a borrowed parameter or of `r[0]`, and
+`false && measure(q) == bit.One`. L4 also rejected `if c { discard(q) return }`, which is
+sound. Chapter 02 §Linearity rules lists what follows.
+
+*Invalidates:* programs doing any of these. No conformance case did. Cases
+`quantum/borrowed_not_consumed`, `quantum/live_at_return`, `quantum/live_at_break`,
+`quantum/consumed_before_return`, `quantum/blank_not_linear`, `quantum/linear_not_assigned`,
+`quantum/linear_module_var`, `quantum/consumed_in_short_circuit`,
+`quantum/wildcard_arm_not_linear`, `quantum/linear_method_value`,
+`quantum/borrowed_and_consumed_in_one_call`, `quantum/reading_borrows`.
+
+### R50 — Can a struct or register be taken apart? → **a struct with one linear field can** (2026-12-19)
+
+Moving the only linear field out leaves nothing to account for, so it consumes the struct.
+With two, the checker would have to track each field of each binding. *Rejected for v1:*
+partial moves, which can be added without breaking a program. Chapter 02 §Linearity rules.
+Cases `quantum/struct_field_moves`, `quantum/struct_two_linear_fields`,
+`quantum/register_element_not_consumed`.
+
+### R51 — What may a gate's body do? → **a list of what is allowed** (2026-12-19)
+
+Chapter 08 banned effects without saying how a call is known to have none. An ordinary
+function is refused whatever it does, so that editing its body cannot break a gate in another
+module. `adjoint` and `controlled` need the name of a gate, because a function type does not
+say whether its function is one. Chapter 08 §User-defined gates. Cases `quantum/gate_*`,
+`quantum/adjoint_*`, `quantum/controlled_*`.
+
+### R52 — Are measurements repeatable? → **only after `quantum.seed`** (2026-12-19)
+
+Random by default, so that a program cannot come to depend on one run. The generator belongs
+to the task: a shared one would make outcomes depend on scheduling even with a seed. Chapters
+08 §Execution and 10 §stdlib.quantum. Cases `quantum/seed_repeats`,
+`quantum/teleportation_statistics`.
+
+*Invalidates:* R46's list of modules, which gains `quantum`.
+
 ## Open questions
 
-None. File the next one here as Q49.
+None. File the next one here as Q53.
 
 ## Relationship to the legacy implementation
 

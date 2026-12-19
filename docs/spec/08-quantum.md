@@ -1,11 +1,7 @@
 # 08 — The Quantum Fragment
 
-> **Status: normative, unimplemented.** This chapter is part of v0.1 of the spec by
-> decision D3. No implementation supports it yet, and none is scheduled before Phase 7
-> of `/PLAN.md`. It is here because linear typing constrains the design of bindings,
-> assignment, calls, and scope exit — it cannot be retrofitted onto a finished type
-> checker. Chapter 02 defines the linearity rules; this chapter supplies the types
-> that use them.
+> **Status: normative.** Chapter 02 defines the linearity rules; this chapter supplies the
+> types that use them.
 
 ## Why this is in the language and not a library
 
@@ -57,19 +53,22 @@ operations are:
 |---|---|
 | `measure(q) -> bit` | projects onto the computational basis; consumes `q` |
 | `reset(q)` | returns `q` to \|0⟩ and releases it; consumes `q` |
-| `discard(q)` | releases `q` without measuring; consumes `q` |
+| `discard(q)` | releases `q` without reporting an outcome; consumes `q` |
 | `return q` | transfers the obligation to the caller |
 | passing `q` by value | transfers the obligation to the callee |
 
 `discard` exists and is spelled deliberately loudly. Dropping a qubit that is entangled
 with another is physically meaningful — it decoheres the partner — so it **MUST** be
 explicit. A qubit going out of scope unconsumed is a compile error, never an implicit
-discard.
+discard. `reset` and `discard` also take a whole `qreg`.
+
+A qubit cannot be named once it is released, so nothing can observe the state `reset` left
+it in: the two differ in what they say to the reader, and to a future hardware backend.
 
 ```ymr
 func leaky() {
     q := qubit()
-}                        # ERROR: linear value 'q' not consumed
+}                        # ERROR: q is not consumed
 ```
 
 ## Gates
@@ -78,34 +77,25 @@ A gate borrows its qubits mutably; it does not consume them. This is what makes
 circuits read naturally while keeping single-use verifiable:
 
 ```ymr
-func h(q: mut qubit)                     # Hadamard
-func x(q: mut qubit)                     # Pauli-X
-func y(q: mut qubit)
-func z(q: mut qubit)
-func s(q: mut qubit)
-func t(q: mut qubit)
-func rx(q: mut qubit, theta: float)      # rotations
-func ry(q: mut qubit, theta: float)
-func rz(q: mut qubit, theta: float)
-func cnot(c: mut qubit, t: mut qubit)    # controlled-NOT
-func cz(c: mut qubit, t: mut qubit)
-func swap(a: mut qubit, b: mut qubit)
-func toffoli(a: mut qubit, b: mut qubit, t: mut qubit)
+import stdlib.quantum
+
+quantum.h(q)
+quantum.cnot(a, b)
 ```
 
-These live in `stdlib.quantum`, not in universe scope: a program imports it and writes
-`quantum.h(q)` (resolved question R34). The examples in this chapter omit the qualifier
-and will be requalified when Phase 7 implements them.
+The built-in gates are in `stdlib.quantum`, not in universe scope (resolved question R34).
+Chapter 10 lists them.
 
 Two `mut` borrows in one call **MUST** refer to distinct qubits. `cnot(q, q)` is a
-compile error where aliasing is statically visible, and a panic otherwise.
+compile error where aliasing is statically visible, and a panic otherwise. A register and
+one of its qubits are not distinct.
 
 ### User-defined gates
 
 ```ymr
 gate bell(a: mut qubit, b: mut qubit) {
-    h(a)
-    cnot(a, b)
+    quantum.h(a)
+    quantum.cnot(a, b)
 }
 ```
 
@@ -114,19 +104,36 @@ allocate, discard, branch on a measurement outcome, or perform I/O. This restric
 is what makes a gate mechanically invertible:
 
 ```ymr
-adjoint(bell)          # the inverse gate, derived by the compiler
-controlled(bell)       # adds a control qubit
+adjoint(bell)(a, b)              # the inverse gate, derived by the compiler
+controlled(bell)(c, a, b)        # bell(a, b) where c is |1>
 ```
 
-`adjoint` and `controlled` are compile-time gate combinators and apply **only** to
-`gate` declarations, never to ordinary functions. This is Q#'s functor design and it
-is the reason `gate` is a distinct declaration form rather than an annotation.
+Precisely (resolved question R51):
+
+- A linear parameter **MUST** be `mut`, and any other parameter **MUST NOT** be. A gate has
+  no result.
+- A body calls only gates, `adjoint` and `controlled`, functions of `stdlib.math`,
+  conversions, enum variants, and built-in functions other than `print`, `panic`, `close`,
+  `make_chan` and those that consume a qubit. A value that takes an ordinary function to
+  compute is computed outside and passed in.
+- It **MUST NOT** contain a function literal, use a channel or a module-level `var`, range
+  over a map, or read a value of type `bit`.
+
+`adjoint(g)` and `controlled(g)` are compile-time combinators. `g` **MUST** be the name of a
+`gate` or another combinator applied to one, never an ordinary function or a variable
+holding a gate. `adjoint(g)` has the parameters of `g`; `controlled(g)` has a `mut qubit`
+before them. The result is a function value: call it, or bind it to a name. This is Q#'s
+functor design and it is the reason `gate` is a distinct declaration form rather than an
+annotation.
+
+A gate's phase matters once it is controlled. `rz(q, PI)` and `z(q)` cannot be told apart,
+but `controlled(rz)` and `controlled(z)` can.
 
 ## Measurement
 
 ```ymr
 q := qubit()
-h(q)
+quantum.h(q)
 outcome := measure(q)     # q is consumed here
 
 match outcome {
@@ -134,7 +141,7 @@ match outcome {
     One  => print("1"),
 }
 
-h(q)                      # ERROR: use of consumed value 'q'
+quantum.h(q)              # ERROR: use of moved value q
 ```
 
 Use-after-measurement is caught by rule L1, at compile time. This is the second error
@@ -145,7 +152,7 @@ class a library cannot catch.
 ```ymr
 q1 := qubit()
 q2 := q1                  # moves; q1 is now invalid
-h(q1)                     # ERROR: use of moved value 'q1'
+quantum.h(q1)             # ERROR: use of moved value q1
 ```
 
 Rule L2 (chapter 02) is the no-cloning theorem expressed as a typing rule. There is no
@@ -155,9 +162,9 @@ Rule L2 (chapter 02) is the no-cloning theorem expressed as a typing rule. There
 
 ```ymr
 r := qreg[3]()
-h(r[0])
-cnot(r[0], r[1])
-cnot(r[1], r[2])
+quantum.h(r[0])
+quantum.cnot(r[0], r[1])
+quantum.cnot(r[1], r[2])
 
 results := measure_all(r)      # -> array[bit]; consumes r
 ```
@@ -176,7 +183,7 @@ L4 — every branch must leave the same linear bindings live:
 m := measure(a)
 match m {
     Zero => { },
-    One  => x(b),          # b is borrowed, not consumed, in both arms: legal
+    One  => quantum.x(b),  # b is borrowed, not consumed, in both arms: legal
 }
 discard(b)
 ```
@@ -193,9 +200,11 @@ match m {
 ```ymr
 module teleport
 
+import stdlib.quantum
+
 gate bell(a: mut qubit, b: mut qubit) {
-    h(a)
-    cnot(a, b)
+    quantum.h(a)
+    quantum.cnot(a, b)
 }
 
 func teleport(payload: qubit) -> qubit {
@@ -203,18 +212,18 @@ func teleport(payload: qubit) -> qubit {
     bob   := qubit()
     bell(alice, bob)
 
-    cnot(payload, alice)
-    h(payload)
+    quantum.cnot(payload, alice)
+    quantum.h(payload)
 
     m1 := measure(payload)
     m2 := measure(alice)
 
     match m2 {
-        One  => x(bob),
+        One  => quantum.x(bob),
         Zero => { },
     }
     match m1 {
-        One  => z(bob),
+        One  => quantum.z(bob),
         Zero => { },
     }
 
@@ -228,10 +237,15 @@ binding has exactly one fate on every path.
 
 ## Execution
 
-The reference backend is a **state-vector simulator** in the VM: a `matrix[complex]`
-amplitude vector of length 2^n, with gates applied as sparse index-pair updates. This
-is a few hundred lines and needs no external numerical library. Practical limit is
-roughly 30 qubits on a laptop.
+The reference backend is a **state-vector simulator** in the VM: 2^n complex amplitudes for
+`n` qubits, with gates applied as index-pair updates.
+
+A task can hold a limited number of qubits at once, and allocating one more is a panic. The
+limit is at least 20; the reference implementation's is 28, where the state takes 4 GiB.
+Each task has a state of its own, since no qubit can cross between tasks (rule L5).
+
+Measurement outcomes are random, and differ from run to run. `quantum.seed(n)` makes those
+of the calling task repeatable from that point on, for tests (resolved question R52).
 
 Real hardware backends are out of scope for v1. The intended shape is that a program
 targeting hardware is the same program, with the simulator swapped for a transpiler

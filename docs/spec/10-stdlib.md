@@ -88,6 +88,25 @@ A last line with no newline after it is still a line.
 `exit` panics unless the status is 0 to 255. Systems keep only the low byte, so `exit(256)`
 would otherwise report success.
 
+## `stdlib.quantum`
+
+The built-in gates (chapter 08). Each is a `gate`, so `adjoint` and `controlled` apply.
+
+| Gate | Effect |
+|---|---|
+| `h(q)` | Hadamard |
+| `x(q)` `y(q)` `z(q)` | the Pauli gates |
+| `s(q)` `t(q)` | a phase of `i`, and of `e^(iπ/4)`, on \|1⟩ |
+| `rx(q, theta)` `ry(q, theta)` `rz(q, theta)` | `e^(-iθP/2)` for the axis's Pauli gate `P`; `theta` in radians |
+| `cnot(c, t)` `cz(c, t)` | `x` and `z` on `t` where `c` is \|1⟩ |
+| `toffoli(a, b, t)` | `x` on `t` where `a` and `b` are both \|1⟩ |
+| `swap(a, b)` | exchanges the two states |
+
+Rotating by NaN or an infinity is a panic.
+
+`seed(n)`, a function, makes the calling task's later measurements repeatable. The same seed
+gives the same outcomes on one version of Ymir, and not necessarily on the next.
+
 ## `stdlib.testing`
 
 `check(ok, what)` panics, naming `what`, unless `ok` is true.

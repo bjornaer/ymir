@@ -69,8 +69,7 @@ true      try       var       while
 
 `try` is the error-propagation expression (chapter 06), **not** a try/catch block.
 
-Reserved for the quantum fragment (chapter 08), unusable as identifiers even before
-implementation:
+Reserved for the quantum fragment (chapter 08):
 
 ```
 discard   gate      measure   qubit     reset

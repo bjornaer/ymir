@@ -409,26 +409,46 @@ name. Reading a moved-from binding is a compile error.
 
 ```ymr
 q2 := q1        # q1 is moved; q1 is now invalid
-h(q1)           # ERROR: use of moved value 'q1'
+quantum.h(q1)   # ERROR: use of moved value 'q1'
 ```
 
 This is the no-cloning theorem, enforced by the type checker.
 
 **L3 — Passing moves.** Passing a linear value as an argument consumes it, unless the
-parameter is declared `mut`, which borrows it for the call's duration.
+parameter is declared `mut`, which borrows it for the call's duration. A borrowed value
+**MUST NOT** be consumed by the function that borrowed it, nor by another argument of the
+call that lends it.
 
 **L4 — Branches must agree.** Every branch of an `if` or `match` **MUST** leave the
 same set of linear bindings live. Consuming a qubit in one arm but not another is an
-error.
+error. A branch that does not reach the statement after it, because it ends in `return`,
+`break`, `continue` or `panic`, is left out of the comparison. The right operand of `&&`
+and `||` is a branch too, so it **MUST NOT** consume a binding.
 
 **L5 — No capture.** A closure **MUST NOT** capture a linear value. A `spawn`'d call
 **MUST NOT** be passed one. Both would make single-use unverifiable.
 
 **L6 — Loops.** A `while` or `for` body **MUST NOT** consume a linear binding declared
-outside it, since the body runs an unknown number of times.
+outside it, since the body runs an unknown number of times. The same holds for a loop's
+condition and post statement.
 
 The consuming operations for `qubit` are `measure`, `reset`, `discard`, returning it,
 or passing it by value. See chapter 08.
+
+**What follows from these** (resolved questions R49 and R50):
+
+- `return`, `break` and `continue` leave scopes, so every linear binding in a scope they
+  leave **MUST** already be consumed. A `panic` ends the program, so it needs nothing.
+- `_` **MUST NOT** stand for a linear value, in an assignment, a declaration, a parameter or
+  a pattern. Nor may a `_` arm match a linear scrutinee.
+- A variable, field or element of linear type **MUST NOT** be assigned to. What it held
+  would be lost.
+- A module-level `var` **MUST NOT** be linear.
+- Reading an unrestricted field (`p.n`), `len(r)`, indexing a register and calling a method
+  with a `mut` receiver borrow the value. They need one that has a name.
+- Moving a linear field out of a struct consumes the struct, and is legal only where that is
+  its one linear field. One qubit **MUST NOT** be moved out of a register.
+- A method with a linear receiver **MUST NOT** be used as a value.
 
 ## Type inference
 
