@@ -4,18 +4,15 @@
 where the project stands and what happens next. Update the *Status* and *Session log*
 sections whenever you do meaningful work.
 
-- **Last updated:** 2026-09-21
-- **Current phase:** Phase 4 — full classical language — **closed 2026-09-21**, audited
-  and confirmed. **Phase 5 (concurrency) is the current phase and has not been started.**
-- **Suite, measured 2026-09-21:** `--ymir "./bin/ymir run"` gives **262 passed, 9 failed,
-  3 skipped over 274 cases**. The 9 failures are the 3 `concurrency/*` runtime cases, 4
-  waiting on R28's enforcement (Phase 5) and 2 on R30 (Phase 6), each listed in
-  `conformance/expected_failures.txt` with the phase that turns it green; the 3 skips
-  are `quantum/*`. Build, `go test ./... -count=1`, `go vet`,
-  `gofmt -l ./cmd ./compiler ./vm` and the `--expect-failures` CI gate are all clean.
-- **Blocking:** nothing. R1–R30 are resolved, Q6 among them, so **Phase 5 is unblocked**
-  and is the current phase. Q14 still blocks the `quantum/` cases and Phase 7. Open and
-  blocking nothing right now: Q2, Q3, Q7, Q12, Q29.
+- **Last updated:** 2026-12-19
+- **Current phase:** Phase 5 (concurrency), not started. Phases 0–4 are closed.
+- **Road to the finish:** Phase 5, then 6a modules, 6b stdlib, 6c tooling → **v0.1**, a
+  usable general-purpose language; then 7 quantum and 9 distribution → **v1.0**.
+- **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **263 passed, 16 failed,
+  3 skipped over 282 cases**. Of the failures, 14 are `concurrency/*` (Phase 5) and 2 are
+  R30 (Phase 6b), each listed in `conformance/expected_failures.txt`; the skips are
+  `quantum/*`.
+- **Blocking:** nothing. R1–R37 are resolved and no question is open.
 
 ---
 
@@ -357,7 +354,7 @@ each report "not implemented yet" with a position, so the gaps are visible from 
 compiler rather than from this file. `make_chan` type-checks; nothing builds a channel
 at runtime yet.
 
-**Start with R28, in the checker, before any channel runs.** `array` and `map` are not
+**Start with R28 and R31, in the checker, before any channel runs.** `array` and `map` are not
 sendable, and neither is anything that transitively contains one (chapter 07
 §Sendability): a `spawn`ed call or closure that carries one, and a `chan[T]` whose `T`
 is non-sendable, are compile errors. Doing it first means no program written against the
@@ -365,8 +362,11 @@ new runtime can come to depend on sharing. Four cases are waiting in
 `expected_failures.txt` — three compile-error and one positive
 (`concurrency/struct_of_primitives_is_sendable`, which also needs channels to run).
 
-Q7 (structured concurrency instead of a detached `spawn`) is still open and is worth
-deciding early, since it changes what `spawn` means.
+R31 adds what R28 missed: spawned code may not reach a module-level `var`, capture a
+reassigned local, or hold a `mut` borrow. Seven more cases are waiting for it.
+
+*Parser gap found 2026-12-19:* `make_chan[T]` parses `T` as an expression, so
+`make_chan[?int]` and `make_chan[tuple[int, int]]` are syntax errors. Fix it here.
 
 **Then the runtime.** `make_chan`, send and receive on an unbuffered channel, then
 `spawn`. D4 chose Go so that goroutines host the concurrency model 1:1: a task is a
@@ -380,23 +380,37 @@ are stubbed, not four. `select` has a `default` case, which is open question Q12
 half. Chapter 07 has already been brought in line with R26 (§Channels: "no zero value"),
 so nothing there needs correcting first.
 
-- **Done when:** the `concurrency/` category passes — the three runtime cases and the
-  four sendability ones — plus a stress case run under repetition without flaking.
+- **Done when:** the whole `concurrency/` category passes, with cases added for `select`,
+  plus a stress test that is clean under `go test -race`.
 
-### Phase 6 — Stdlib and tooling
+### Phase 6a — Modules
 
-- **R30: rendering and comparing a value that contains itself.** Decided in Phase 4;
-  `...` at the repeat when rendering, and a pair already being compared counts as equal.
-  The runtime panics until then. Cases `types/str_of_cyclic_value` and
-  `types/cyclic_values_compare_equal` are waiting in `expected_failures.txt`.
-- **Q29** (promoting a struct field's methods) is the decision this phase forces: the
-  stdlib is where delegation boilerplate would first show up.
-- Stdlib written **in Ymir** where possible, in Go where it must be. Ported against the
-  conformance suite, not against the legacy sources.
-- `ymir run`, `ymir build`, `ymir fmt`, `ymir test`. Correct exit codes throughout —
-  this is what legacy got wrong.
-- **Done when:** a non-trivial program can be written using only the stdlib, and
-  `ymir fmt` is idempotent over every file in the repository.
+Missing from this plan until 2026-12-19, and the stdlib cannot exist without it: an
+import of a module that does not exist passes `ymir check`, members of an import are
+accepted unchecked, and no imported call compiles.
+
+- Load files from the module root, reject missing modules and import cycles, enforce
+  `export`, type-check members, and link every module into one program. R31's
+  reachability must follow calls across modules.
+- `conformance/run.py` needs support for companion files.
+- **Done when:** multi-file cases pass, one per rule in chapter 03 §Imports and §Exports.
+
+### Phase 6b — Stdlib
+
+- Embedded in the binary: `math`, `strings` (with number parsing), `io` (files, stdin),
+  `os` (args, exit), `time`. In Ymir where possible, in Go where it must be. HTTP, server,
+  datetime and collections wait for a program that needs them.
+- **R30: rendering and comparing a value that contains itself.** The runtime panics until
+  then. This empties `expected_failures.txt`.
+- **Done when:** a non-trivial program can be written using only the stdlib.
+
+### Phase 6c — Tooling, and v0.1
+
+- `ymir test` and `ymir fmt`. The lexer discards comments, so `fmt` has to preserve them
+  first or it would delete them. Standalone `ymir build` is dropped; `build -S` stays.
+- Retire the legacy implementation (Phase 8), rewrite the README, delete the obsolete docs.
+- **Done when:** `ymir fmt` is idempotent over every file in the repository, and
+  `examples/tour.ymr` and a multi-file program run in CI. Tag v0.1.
 
 ### Phase 7 — Quantum fragment
 
@@ -408,7 +422,7 @@ so nothing there needs correcting first.
 - **Done when:** the `quantum/` category passes with `skip` removed, and teleportation
   (chapter 08's worked example) runs and produces correct statistics over many shots.
 
-### Phase 8 — Retire the legacy implementation
+### Phase 8 — Retire the legacy implementation (done as part of Phase 6c)
 
 - Delete `ymir-legacy-py/` in one commit once the Go implementation passes the full
   suite.
@@ -439,6 +453,10 @@ With those two, editor support is thin glue:
 | VS Code | Thin extension that launches `ymir lsp`. The existing TextMate grammar in `editor-support/vscode/` is retargeted; it predates this spec and is wrong today. |
 | Helix, Zed, Emacs (eglot) | Configuration only, given the LSP server and tree-sitter grammar. |
 
+**Deferred past v1.0 (2026-12-19):** tree-sitter, Scoop and WinGet. v1.0 ships release
+binaries, the Homebrew formula, the install script, `ymir lsp` (diagnostics and
+go-to-definition) and a thin VS Code client.
+
 **Distribution.** Go cross-compiles from one machine, which is most of why D4 chose it.
 
 - **GitHub Releases** — `ymir_<version>_<os>_<arch>.tar.gz` for
@@ -457,9 +475,9 @@ With those two, editor support is thin glue:
 - **`go install github.com/bjornaer/ymir/cmd/ymir@latest`** works for free and should be
   documented as the zero-infrastructure path.
 
-**Done when:** on a clean macOS, Linux, and Windows machine, a user can install Ymir by
-a single command, run `ymir version`, open a `.ymr` file in Neovim and VS Code, and see
-type errors inline from `ymir lsp`.
+**Done when:** on a clean macOS or Linux machine, a user can install Ymir by a single
+command, run `ymir version`, open a `.ymr` file in VS Code, and see type errors inline
+from `ymir lsp`. Windows gets a release binary.
 
 ## 6. Open questions
 
@@ -469,19 +487,19 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 |---|---|---|---|
 | R1 | How do user types occupy the `error` position? | — | **resolved: error sets** |
 | R2 | Error propagation operator | — | **resolved: `try`** |
-| Q2 | Is `Result[T,E]` in the stdlib alongside `(T, error)`? | Phase 6 | open, largely mooted by R1 |
-| Q3 | User-facing generics in v1? | Phase 6 (stdlib shape) | open; Phase 2 shipped without |
+| R36 | Is `Result[T,E]` in the stdlib alongside `(T, error)`? | — | **resolved: not in the stdlib** (was Q2) |
+| R33 | User-facing generics in v1? | — | **resolved: not in v1** (was Q3) |
 | R9 | Does `main` return `int` or `error`? | — | **resolved: `main()` or `main() -> ?error`** |
 | R10 | How does the VM represent a value? `?int` is not a bare int64 | — | **resolved: one uniform tagged `Value`** |
 | R5 | Integer overflow: wrap, trap, or saturate? | — | **resolved: traps** |
 | R28 | Data races on shared `array`/`map` between tasks | — | **resolved: `array` and `map` are not sendable; a compile error, not a race** (was Q6) |
-| Q7 | Structured concurrency instead of Go's detached `spawn`? | Phase 5 | open; decide with R28's enforcement |
-| Q29 | Should a struct field's methods be promoted to the outer struct? | Phase 6 | open, found 2026-09-21; sugar over composition, not inheritance; purely additive |
+| R32 | Structured concurrency instead of Go's detached `spawn`? | — | **resolved: no; `spawn` stays detached** (was Q7) |
+| R37 | Should a struct field's methods be promoted to the outer struct? | — | **resolved: no promotion** (was Q29) |
 | R6 | Immutability by default for locals (`let`/`mut`)? | — | **resolved: not in v1** |
 | R3 | Should error-position nullability be written into the type? | — | **resolved: `?T`, general** |
 | R4 | Should error sets be inferred? | — | **resolved: explicit for now** |
-| Q12 | Are `as` and `default` reserved words or contextual identifiers? | Phase 6 | open, found in Phase 1 |
-| Q14 | Where do the built-in quantum gates live? Not universe scope | Phase 7 | open, found in Phase 2 |
+| R35 | Are `as` and `default` reserved words or contextual identifiers? | — | **resolved: contextual identifiers** (was Q12) |
+| R34 | Where do the built-in quantum gates live? Not universe scope | — | **resolved: `stdlib.quantum`** (was Q14) |
 | R29 | Order of module-level `var` initializers | — | **resolved: declaration order, and an initializer may name only `var`s above it** (was Q15) |
 | R12 | What do `print`/`str()` produce for a composite? | — | **resolved: literal-like form, nested strings quoted; func/chan a compile error** (was Q16) |
 | R13 | Struct literal field evaluation order | — | **resolved: source order** (was Q17) |
@@ -500,14 +518,14 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | R26 | Does `chan[T]` have a zero value? | — | **resolved: no; chapter 02 wins over 07** |
 | R27 | `break`/`continue` inside a `match` arm | — | **resolved: act on the enclosing loop** |
 | R30 | What happens when a value contains itself? | — | **resolved: `...` at the repeat when rendering, equal when comparing; implemented in Phase 6** (was Q28) |
+| R31 | The races R28 left: module-level `var`, captured locals, `mut` borrows | — | **resolved: spawned code shares nothing mutable; a compile error** |
 | R11 | What does `str()` of an enum produce? | — | **resolved: bare variant name** |
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
 
-All 30 of R1–R30 are recorded in `docs/spec/00-overview.md` under *Resolved questions*,
+All 37 of R1–R37 are recorded in `docs/spec/00-overview.md` under *Resolved questions*,
 with the reasoning and the rejected alternatives, and each names the case that pins it.
-Do not reopen them without reading that. The open rows above are exactly the open
-questions that file lists: Q2, Q3, Q7, Q12, Q14, Q29.
+Do not reopen them without reading that. No question is open.
 
 ## 7. Standing rules
 
@@ -1644,3 +1662,16 @@ should decide Q7 at the same time.
   exposed two more: `errors/unnarrowed_error_only_compares_to_nil` and
   `match/duplicate_nil_arm` now assert text their diagnostics actually contain.
 - Suite: **262 passed, 9 failed, 3 skipped** (from 262 / 3 / 3, with 7 cases added).
+
+### 2026-12-19 — The road to v1.0, R31–R37, and a red CI
+
+- **Go CI had been failing on `main`** since the suite gained cases that are *meant* not
+  to parse: a shell loop demanded that every case parse. Deleted;
+  `TestConformanceCasesParse` covers it and knows the difference.
+- **R31 closes the races R28 left.** A module-level `var`, a local captured by reference
+  and a `mut` borrow all share storage between tasks without any unsendable type being
+  involved. Specified with seven cases, in `expected_failures.txt` until Phase 5.
+- **R32–R37 close every open question** (were Q7, Q3, Q14, Q12, Q2, Q29).
+- **Phase 6 split** into 6a modules, 6b stdlib, 6c tooling. Modules were missing from the
+  plan entirely.
+- Suite: **263 passed, 16 failed, 3 skipped** over 282 cases (8 added).
