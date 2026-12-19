@@ -79,7 +79,6 @@ compiler/bytecode/    EXISTS. Instruction set, chunk, line table, disassembler.
 vm/                   EXISTS. Tagged Value, stack machine, panics.
 
 editor-support/       VSCode extension, outdated. Retargeted at Phase 9.
-docs/*.md             Guides to the deleted Python implementation. Superseded.
 ```
 
 ## 4. The conformance suite is the contract
@@ -1733,7 +1732,8 @@ should decide Q7 at the same time.
   conformance cases are left as written, since some exist for their spacing.
 - **`ymir build` without `-S` is a usage error.** There is no standalone executable.
 - **Deleted:** `ymir-legacy-py/` and the four guides to its language. Its CI had already gone
-  (2026-09-02). Five more guides to it remain in `docs/`.
+  (2026-09-02). The other five
+  guides followed, so `docs/` now holds only the spec.
 - `examples/tally` is the first program in several files outside the suite.
 - **Known gap:** the parser reports a long cascade after some mistakes, such as a reserved
   word used as a function name.

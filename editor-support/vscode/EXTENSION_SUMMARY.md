@@ -224,7 +224,7 @@ The extension is architected to migrate to LSP:
    - Type checker
    - Semantic analyzer
 
-See guide for LSP migration details (section 10 in `vscode_extension_guide.md`).
+See Phase 9 in [`/PLAN.md`](../../PLAN.md) for the move to `ymir lsp`.
 
 ## ✅ Quality Checklist
 

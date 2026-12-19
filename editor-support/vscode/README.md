@@ -160,6 +160,6 @@ MIT
 ## Learn More
 
 - [Ymir Language Documentation](https://github.com/bjornaer/ymir)
-- [Ymir Concurrency Guide](https://github.com/bjornaer/ymir/blob/main/docs/concurrency.md)
+- [Concurrency](https://github.com/bjornaer/ymir/blob/main/docs/spec/07-concurrency.md)
 - [VSCode Extension Development](https://code.visualstudio.com/api)
 
