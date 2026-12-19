@@ -18,8 +18,16 @@ On macOS or Linux:
 curl -fsSL https://raw.githubusercontent.com/bjornaer/ymir/main/install.sh | sh
 ```
 
-It checks the download and puts `ymir` in `~/.local/bin`. With Homebrew:
-`brew install bjornaer/ymir/ymir`. On Windows, unpack
+It checks the download and puts `ymir` in `~/.local/bin`. Or with Homebrew, which asks you
+to trust a tap that is not its own:
+
+```bash
+brew tap bjornaer/ymir
+brew trust --formula bjornaer/ymir/ymir
+brew install ymir
+```
+
+On Windows, unpack
 `ymir_windows_amd64.tar.gz` from the [latest release](https://github.com/bjornaer/ymir/releases/latest).
 With Go: `go install github.com/bjornaer/ymir/cmd/ymir@latest`.
 
