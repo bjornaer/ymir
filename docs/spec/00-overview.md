@@ -717,9 +717,37 @@ rules out. Chapter 07 §Tasks. Cases `concurrency/task_panic_ends_program`,
 `concurrency/deadlock_is_reported`, `concurrency/make_chan_negative_capacity_panics`,
 `concurrency/spawn_builtin_rejected`, `concurrency/spawn_try_rejected`.
 
+### R40 — What is the module root when the entry file is in a subdirectory? → **what its declared name implies** (2026-12-19)
+
+The declared name is stripped from the end of the file's path, and what is left is the root.
+R24 is the one-component case. *Why:* without it a library module `util/text.ymr`, which must
+declare `module util.text` to be imported, could not be checked by itself. *Rejected:* a
+project file or a `-root` flag; nothing else needs configuring. Chapter 03 §Module
+declaration. Case `decl/module_root_above_entry`.
+
+### R41 — In what order are modules initialized? → **dependencies first, each once** (2026-12-19)
+
+Imports are followed in the order written. R29 orders the `var`s inside a module; this orders
+the modules. Cycles are rejected, so the order always exists. Chapter 03 §Initialization.
+Case `module/initialized_once_after_its_imports`.
+
+### R42 — Is a method of an exported type exported with it? → **no, it needs its own `export`** (2026-12-19)
+
+`export` applies to `func`, and a method is one. Otherwise an exported type could have no
+private helpers. Fields have no such marker, so an exported struct's fields are all visible;
+a per-field marker is additive if it is wanted. Chapter 03 §Exports. Case
+`module/unexported_method`.
+
+### R43 — How does a pattern tell apart two enums of one name? → **it names the module** (2026-12-19)
+
+A union may combine `a.ReadError` and `b.ReadError`. The pattern grammar had room for
+`Enum.Variant` only, so such a union could not be matched without `_`. Patterns accept
+`module.Enum.Variant`. Chapters 06 §Qualified patterns and 09. Cases
+`module/union_pattern_names_module`, `module/union_pattern_ambiguous`.
+
 ## Open questions
 
-None. File the next one here as Q40.
+None. File the next one here as Q44.
 
 ## Relationship to the legacy implementation
 

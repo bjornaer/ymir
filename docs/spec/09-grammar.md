@@ -77,7 +77,7 @@ SimpleStmt   = ShortVarDecl | Assignment | IncDecStmt | ExprStmt .
 MatchStmt    = "match" Expr "{" { MatchArm } "}" .
 MatchArm     = Pattern "=>" ( Stmt "," | Block ) .
 Pattern      = "_" | "nil"
-             | [ ident "." ] ident [ "(" PatternElem { "," PatternElem } ")" ] .
+             | [ [ ident "." ] ident "." ] ident [ "(" PatternElem { "," PatternElem } ")" ] .
 PatternElem  = ident | "_" .
 
 SelectStmt   = "select" "{" { SelectCase } "}" .

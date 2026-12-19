@@ -18,9 +18,11 @@ Module names are dot-separated identifiers. A file's module name **MUST** match 
 path relative to the module root, with `/` replaced by `.` and `.ymr` removed. This
 is enforced by the compiler.
 
-When a single file is run or checked on its own (`ymir run f.ymr`, `ymir check f.ymr`),
-the module root is the directory containing it, so its module name **MUST** be the file's
-base name without `.ymr`: `f.ymr` declares `module f` (resolved question R24).
+The module root is found from the file being run or checked and the name it declares
+(resolved questions R24 and R40). `ymir run f.ymr` on a file declaring `module f` has its
+root in the file's own directory; `ymir check util/text.ymr` on one declaring
+`module util.text` has it beside `util/`. A name that does not match the end of the file's
+path is a compile error.
 
 ## Imports
 
@@ -41,7 +43,21 @@ There is **no** wildcard import and no way to bring a member into the local scop
 unqualified. Every non-local name in a file is traceable to an import by reading the
 top of the file.
 
-Import cycles are a compile error.
+`import a.b` loads `a/b.ymr` under the module root. `stdlib.*` is reserved: those modules
+come from the toolchain, never from the module root. Importing a module that does not exist
+is a compile error, and so is an import cycle.
+
+An imported module **MUST NOT** declare `main`; the entry file is the one module that does.
+
+An imported type is written `geo.Point`, its literal `geo.Point{x: 1, y: 2}`, and a variant
+of an imported enum `geo.Shape.Circle(2)`. The unqualified form of a variant (chapter 02
+§Enums) is for enums declared in the same module. Two modules' types are distinct even when
+they share a name.
+
+### Initialization
+
+A module's `var`s are initialized after those of every module it imports, and once, however
+many modules import it. Imports are followed in the order written (resolved question R41).
 
 ## Exports
 
@@ -56,6 +72,10 @@ func helper() -> int { ... }        # private to this module
 
 `export` applies to `func`, `struct`, `enum`, and `const`. **`var` cannot be
 exported** — there are no mutable globals across module boundaries.
+
+A method is a `func` declaration, so it too is private to its module unless exported. The
+fields of an exported struct and the variants of an exported enum are always visible. Naming
+something another module does not export is a compile error (resolved question R42).
 
 ## Constants
 

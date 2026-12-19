@@ -152,7 +152,8 @@ func main() {
 ```
 
 - Code reachable from a `spawn` **MUST NOT** name a module-level `var`. A function
-  reaches every function and method its body mentions, called or not, transitively.
+  reaches every function and method its body mentions, called or not, transitively and
+  across modules.
 - A spawned function literal **MUST NOT** capture a local that is assigned anywhere after
   its declaration, in or out of the literal. Assigning includes `++`, compound
   assignment, storing to a field, and lending it to a `mut` parameter or receiver. Pass

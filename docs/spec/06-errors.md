@@ -177,6 +177,10 @@ match parseErr {                 # parseErr: ParseError
 }
 ```
 
+When two members share a name, having come from different modules, the pattern names the
+module too: `faults.ReadError.NotFound(p)`. An unqualified enum name then means the one
+declared in this module, and is a compile error when neither is (resolved question R43).
+
 Exhaustiveness is computed over the **whole union**: every variant of every member.
 Adding a variant to `IOError` breaks every `match` on every set containing it. That is
 the intent.
