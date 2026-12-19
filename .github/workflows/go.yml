@@ -57,5 +57,9 @@ jobs:
           done
           exit $fail
 
-      - name: type-check the tour
-        run: ./bin/ymir run examples/tour.ymr
+      - name: examples run, pass their tests, and are formatted
+        run: |
+          ./bin/ymir run examples/tour.ymr
+          ./bin/ymir test -v examples
+          ./bin/ymir run examples/tally/tally.ymr -top 3 README.md
+          ./bin/ymir fmt -check examples stdlib

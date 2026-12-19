@@ -5,12 +5,12 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-12-19
-- **Current phase:** Phase 6c (tooling), not started. Phases 0–6b are closed.
-- **Road to the finish:** 6c tooling → **v0.1**, a
-  usable general-purpose language; then 7 quantum and 9 distribution → **v1.0**.
-- **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **370 passed, 0 failed,
-  3 skipped over 373 cases**. The skips are `quantum/*`.
-- **Blocking:** nothing. R1–R47 are resolved and no question is open.
+- **Current phase:** Phase 7 (quantum), not started. Phases 0–6 and 8 are closed, and
+  **v0.1.0** is the release they make up: a usable general-purpose language.
+- **Road to the finish:** 7 quantum, then 9 distribution → **v1.0**.
+- **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **372 passed, 0 failed,
+  3 skipped over 375 cases**. The skips are `quantum/*`.
+- **Blocking:** nothing. R1–R48 are resolved and no question is open.
 
 ---
 
@@ -27,10 +27,10 @@ do. Everything else in the language exists to make that fragment usable.
 Full rationale, the four locked decisions, and all open questions:
 [`docs/spec/00-overview.md`](docs/spec/00-overview.md).
 
-## 2. Why we are rewriting rather than refactoring
+## 2. Why it was rewritten rather than refactored
 
-The Python implementation was assessed in August 2026. Its test suite reports
-`278 passed, 5 skipped`, and that number is not measuring language behavior. Verified
+The Python implementation was assessed in August 2026. Its test suite reported
+`278 passed, 5 skipped`, and that number was not measuring language behavior. Verified
 by direct execution:
 
 - `func main()` runs under LLVM/auto mode and is a **silent no-op** under `-i`. Every
@@ -51,24 +51,25 @@ are inexpressible), and identifiers are bare strings that fall back to string li
 about 4,000 of 5,600 lines. That is a rewrite regardless of what it is called, so it
 is being done deliberately, in a language that hosts the concurrency model natively.
 
-The Python implementation is frozen at [`/ymir-legacy-py/`](ymir-legacy-py/) as an
-executable reference. Its defect catalogue is in its README.
+The Python implementation was deleted before v0.1.0. `git show
+39bb651:ymir-legacy-py/README.md` is its defect catalogue.
 
 ## 3. Repository layout
 
 ```
-docs/spec/            NORMATIVE language definition. Chapters 00-09.
-conformance/          Executable form of the spec. run.py + 267 cases (2026-09-21).
+docs/spec/            NORMATIVE language definition. Chapters 00-10.
+conformance/          Executable form of the spec. run.py + 375 cases (2026-12-19).
                       expected_failures.txt is the CI ratchet.
-examples/tour.ymr     Exercises the full grammar. Keep it parsing.
-ymir-legacy-py/       Frozen Python implementation. Reference only. Delete at Phase 8.
+examples/tour.ymr     Most of the language in one file. CI runs it.
+examples/tally/       A command-line program in several files, with tests. CI runs both.
 
 compiler/token/       EXISTS. Token kinds, closed operator set, positions.
 compiler/lexer/       EXISTS. Maximal munch, escape decoding. Has tests.
 compiler/ast/         EXISTS. Syntax tree, tree printer, Walk/Inspect.
 compiler/parser/      EXISTS. Recursive descent over chapter 09. Has tests.
+compiler/format/      EXISTS. `ymir fmt`: lays out tokens, so it cannot lose a comment.
 compiler/diag/        EXISTS. Errors with position, source excerpt, caret.
-cmd/ymir/             EXISTS. CLI; `parse`, `check`, `build -S`, `run`.
+cmd/ymir/             EXISTS. CLI; `run`, `check`, `test`, `fmt`, `build -S`, `parse`.
 
 compiler/types/       EXISTS. Semantic types, identity, assignability, universe.
 compiler/check/       EXISTS. The whole Phase 2 checker. `ymir check` is the gate.
@@ -78,12 +79,8 @@ compiler/bytecode/    EXISTS. Instruction set, chunk, line table, disassembler.
 vm/                   EXISTS. Tagged Value, stack machine, panics.
 
 editor-support/       VSCode extension, outdated. Retargeted at Phase 9.
-docs/                 Older prose docs. Superseded by docs/spec/ where they conflict.
+docs/*.md             Guides to the deleted Python implementation. Superseded.
 ```
-
-`docs/context.md`, `docs/syntax_guidelines.md`, `docs/concurrency.md`, and
-`docs/stdlib_reference.md` describe the **legacy** language and contain claims we have
-disproved. They are kept for history. **`docs/spec/` wins on every conflict.**
 
 ## 4. The conformance suite is the contract
 
@@ -91,14 +88,13 @@ disproved. They are kept for history. **`docs/spec/` wins on every conflict.**
 python3 conformance/run.py --ymir "./bin/ymir run"                        # Go
 python3 conformance/run.py --ymir "./bin/ymir run" \
   --expect-failures conformance/expected_failures.txt                     # the CI gate
-python3 conformance/run.py --ymir "poetry run ymir run" --cwd ymir-legacy-py  # legacy
 ```
 
 `--expect-failures` is what CI runs: it fails on any failure not listed in
 `conformance/expected_failures.txt` **and** on any listed case that passes, so the suite
-only ratchets forward. The file currently holds exactly the three `concurrency/` cases.
+only ratchets forward. The file is empty.
 
-Baseline against the frozen Python implementation, 2026-08-20:
+Baseline against the Python implementation, 2026-08-20:
 **2 passed, 15 failed.** That is the starting line. Phase exit criteria below are
 stated as conformance categories going green.
 
@@ -397,15 +393,13 @@ per rule in chapter 03 §Imports and §Exports.
 are in `stdlib/*.ymr`; a body of `panic("native")` there is provided by `vm/native.go`. R30
 is implemented and `expected_failures.txt` is empty.
 
-### Phase 6c — Tooling, and v0.1  ← NEXT
+### Phase 6c — Tooling, and v0.1  ✅ closed 2026-12-19
 
-- `ymir test` and `ymir fmt`. The lexer discards comments, so `fmt` has to preserve them
-  first or it would delete them. Standalone `ymir build` is dropped; `build -S` stays.
-- Retire the legacy implementation (Phase 8), rewrite the README, delete the obsolete docs.
-- **Done when:** `ymir fmt` is idempotent over every file in the repository, and
-  `examples/tour.ymr` and a multi-file program run in CI. Tag v0.1.
+`ymir test`, `ymir fmt`, the legacy implementation gone, a README for the language that
+exists. `ymir fmt` is idempotent over every file in the repository that parses
+(`TestIdempotent`), and CI runs the tour and `examples/tally`.
 
-### Phase 7 — Quantum fragment
+### Phase 7 — Quantum fragment  ← NEXT
 
 `qubit`, `qreg[N]`, `bit`, gates, `gate` declarations with `adjoint`/`controlled`,
 `measure`/`reset`/`discard`, and the state-vector simulator.
@@ -415,12 +409,9 @@ is implemented and `expected_failures.txt` is empty.
 - **Done when:** the `quantum/` category passes with `skip` removed, and teleportation
   (chapter 08's worked example) runs and produces correct statistics over many shots.
 
-### Phase 8 — Retire the legacy implementation (done as part of Phase 6c)
+### Phase 8 — Retire the legacy implementation  ✅ closed 2026-12-19, as part of Phase 6c
 
-- Delete `ymir-legacy-py/` in one commit once the Go implementation passes the full
-  suite.
-- Optional and explicitly **not** a prerequisite: a native AOT backend, gated on
-  passing the identical conformance suite.
+A native AOT backend stays optional, gated on passing the identical conformance suite.
 
 ### Phase 9 — Editor support and distribution  ← the last phase
 
@@ -518,7 +509,7 @@ Blocking work. Answer in `docs/spec/00-overview.md`, then update here.
 | R7 | How is a `complex` value written? | — | **resolved: the parser folds `a ± bi`** |
 | R8 | Is a container of a linear type linear, or ill-formed? | — | **resolved: ill-formed** |
 
-All 39 of R1–R39 are recorded in `docs/spec/00-overview.md` under *Resolved questions*,
+R1–R48 are all recorded in `docs/spec/00-overview.md` under *Resolved questions*,
 with the reasoning and the rejected alternatives, and each names the case that pins it.
 Do not reopen them without reading that. No question is open.
 
@@ -531,7 +522,6 @@ Do not reopen them without reading that. No question is open.
    worst bug. Do not reintroduce it, including "just a fast path."
 4. **No silent failure.** Every error path exits non-zero. No bare `except`/`recover`
    that swallows. This is what made legacy's CI meaningless.
-5. **Do not fix `ymir-legacy-py/`.** It is frozen. Its bugs are documentation.
 
 ## 8. Session log
 
@@ -1731,3 +1721,21 @@ should decide Q7 at the same time.
 - **Not in v1:** generic sorting, which waits for generics; `func(mut int)` cannot be
   written as a type, though a `mut` function can be held in an inferred variable.
 - Suite: **370 passed, 0 failed, 3 skipped** over 373 cases (28 added).
+
+### 2026-12-19 — Phase 6c: tooling, the legacy implementation goes, and v0.1.0
+
+- **`ymir test`** (R48) runs the `test_*` functions of `*_test.ymr` files, each in a process
+  of its own, so a deadlock or a leaked task cannot touch the next test. `stdlib.testing` has
+  one function, `check`.
+- **`ymir fmt`** lays out tokens rather than printing a tree, which is why it cannot lose a
+  comment: it compares tokens and comments before and after, and refuses to write if they
+  differ. It does not join or split lines. CI holds `examples` and `stdlib` to it; the
+  conformance cases are left as written, since some exist for their spacing.
+- **`ymir build` without `-S` is a usage error.** There is no standalone executable.
+- **Deleted:** `ymir-legacy-py/` and the four guides to its language. Its CI had already gone
+  (2026-09-02). Five more guides to it remain in `docs/`.
+- `examples/tally` is the first program in several files outside the suite.
+- **Known gap:** the parser reports a long cascade after some mistakes, such as a reserved
+  word used as a function name.
+- Suite: **372 passed, 0 failed, 3 skipped** over 375 cases (2 added).
+- **Next:** Phase 7. Start from `docs/spec/08-quantum.md` and the three skipped cases.

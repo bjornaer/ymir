@@ -1,0 +1,33 @@
+# Counts the words of a file, or of stdin, most frequent first:
+#
+#     ymir run examples/tally/tally.ymr [-top N] [file]
+module tally
+
+import stdlib.io
+import stdlib.os
+import stdlib.strings
+import words.counter
+import words.options
+
+func main() -> ?(io.IOError | options.UsageError) {
+    opts := try options.parse(os.args())
+    text := try read(opts.path)
+    shown := 0
+    for c in counter.ranked(strings.lower(text)) {
+        if shown == opts.top {
+            break
+        }
+        print(c.times, c.word)
+        shown++
+    }
+    return nil
+}
+
+func read(path: ?string) -> (string, ?io.IOError) {
+    if path != nil {
+        text := try io.read_file(path)
+        return text, nil
+    }
+    text := try io.read_all()
+    return text, nil
+}

@@ -1,0 +1,85 @@
+module words.counter
+
+import stdlib.strings
+
+export struct Count {
+    word: string,
+    times: int,
+}
+
+func before(a: Count, b: Count) -> bool {
+    if a.times != b.times {
+        return a.times > b.times
+    }
+    return a.word < b.word
+}
+
+# Merge sort.
+func sorted(xs: array[Count]) -> array[Count] {
+    if len(xs) < 2 {
+        return xs
+    }
+    var left: array[Count] = []
+    var right: array[Count] = []
+    for i, x in enumerate(xs) {
+        if i < len(xs) / 2 {
+            append(left, x)
+        } else {
+            append(right, x)
+        }
+    }
+    left = sorted(left)
+    right = sorted(right)
+    var out: array[Count] = []
+    i := 0
+    j := 0
+    while i < len(left) || j < len(right) {
+        if j == len(right) || (i < len(left) && before(left[i], right[j])) {
+            append(out, left[i])
+            i++
+        } else {
+            append(out, right[j])
+            j++
+        }
+    }
+    return out
+}
+
+# A word without the punctuation around it.
+func bare(word: string) -> string {
+    cs := strings.split(word, "")
+    start := 0
+    end := len(cs)
+    while start < end && is_mark(cs[start]) {
+        start++
+    }
+    while end > start && is_mark(cs[end - 1]) {
+        end--
+    }
+    var kept: array[string] = []
+    for i in range(start, end) {
+        append(kept, cs[i])
+    }
+    return strings.join(kept, "")
+}
+
+func is_mark(c: string) -> bool {
+    return strings.contains(".,;:!?()\"'", c)
+}
+
+# Every word of text with how often it occurs, the most frequent first.
+export func ranked(text: string) -> array[Count] {
+    var times: map[string, int] = {}
+    for field in strings.fields(text) {
+        word := bare(field)
+        if word != "" {
+            n, _ := times[word]
+            times[word] = n + 1
+        }
+    }
+    var counts: array[Count] = []
+    for word, n in times {
+        append(counts, Count{word: word, times: n})
+    }
+    return sorted(counts)
+}

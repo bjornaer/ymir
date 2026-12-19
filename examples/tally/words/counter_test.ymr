@@ -1,0 +1,24 @@
+module words.counter_test
+
+import stdlib.testing
+import words.counter
+
+func test_most_frequent_first() {
+    got := counter.ranked("b a b")
+    testing.check(len(got) == 2, "two words")
+    testing.check(got[0] == counter.Count{word: "b", times: 2}, "b leads")
+}
+
+func test_ties_are_alphabetical() {
+    got := counter.ranked("c a b")
+    testing.check(got[0].word == "a" && got[2].word == "c", "a before c")
+}
+
+func test_punctuation_is_dropped() {
+    got := counter.ranked("(été), été! ...")
+    testing.check(got == [counter.Count{word: "été", times: 2}], "one word, twice")
+}
+
+func test_nothing() {
+    testing.check(len(counter.ranked(" \n")) == 0, "no words")
+}

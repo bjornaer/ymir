@@ -1,0 +1,14 @@
+#@ case stdlib/testing_check
+#@ spec 10-stdlib.md#stdlibtesting
+#@ exit 0
+#@ stdout
+#@ | reached
+
+module testing_check
+
+import stdlib.testing
+
+func main() {
+    testing.check(1 + 1 == 2, "arithmetic")
+    print("reached")
+}

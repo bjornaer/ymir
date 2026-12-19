@@ -4,26 +4,20 @@ Thank you for your interest in contributing to Ymir! This document provides guid
 
 ## Getting Started
 
-> **Ymir is mid-rewrite.** Read [`PLAN.md`](PLAN.md) before starting — it has the
-> current phase, what is blocked, and what is not worth working on yet. The language
-> itself is defined by [`docs/spec/`](docs/spec/), which is normative.
+Read [`PLAN.md`](PLAN.md) before starting: it has the current phase and what is not worth
+working on yet. The language itself is defined by [`docs/spec/`](docs/spec/), which is
+normative.
 
 1. Fork the repository
 2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/ymir.git`
 3. Create a new branch: `git checkout -b feature/your-feature-name`
 
-The Python implementation in `ymir-legacy-py/` is **frozen**. Please do not send
-fixes for it — its bugs are documentation for the rewrite, catalogued in
-[`ymir-legacy-py/README.md`](ymir-legacy-py/README.md).
-
 ## Development Guidelines
 
 ### Code Style
-- Go code: standard `gofmt`, no exceptions
+- Go code: standard `gofmt`, no exceptions. Ymir code: `ymir fmt`
 - Use meaningful variable and function names
-- Add docstrings to functions and classes
 - Keep functions focused and single-purpose
-- Use type hints where possible
 
 ### Testing
 - Language behavior is tested by the conformance suite, not by unit tests:
@@ -78,10 +72,8 @@ When reporting bugs:
 
 ## Development Environment
 
-- Use Poetry for dependency management
-- Recommended IDE: VS Code with Python extension
-- Enable linting (flake8, mypy)
-- Configure git hooks for pre-commit checks
+- Go for the toolchain, and Python 3 for the conformance runner. Nothing else.
+- The commands to run before a pull request are in [`CLAUDE.md`](CLAUDE.md#commands).
 
 ## Language Features
 

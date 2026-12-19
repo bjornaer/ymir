@@ -1,0 +1,42 @@
+module words.options
+
+import stdlib.strings
+
+export enum UsageError {
+    MissingValue(string),
+    NotANumber(string),
+    UnknownFlag(string),
+    ExtraArgument(string),
+}
+
+export struct Options {
+    path: ?string,  # nil for stdin
+    top: int,
+}
+
+export func parse(args: array[string]) -> (Options, ?UsageError) {
+    opts := Options{path: nil, top: 10}
+    i := 0
+    while i < len(args) {
+        arg := args[i]
+        if arg == "-top" {
+            i++
+            if i == len(args) {
+                return opts, UsageError.MissingValue(arg)
+            }
+            n, err := strings.parse_int(args[i])
+            if err != nil {
+                return opts, UsageError.NotANumber(args[i])
+            }
+            opts.top = n
+        } else if strings.starts_with(arg, "-") {
+            return opts, UsageError.UnknownFlag(arg)
+        } else if opts.path != nil {
+            return opts, UsageError.ExtraArgument(arg)
+        } else {
+            opts.path = arg
+        }
+        i++
+    }
+    return opts, nil
+}

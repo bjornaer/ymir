@@ -11,14 +11,14 @@ For deep compiler work, use the `ymir-compiler` agent (`.claude/agents/`).
 
 ## What this project is
 
-Ymir is being rewritten from Python to Go: a statically typed language with ADTs,
+A statically typed language, implemented in Go, with ADTs,
 **error sets** (errors as values, `-> (T, ?(IOError | ParseError))`, propagated with
 `try`), **nullable types** (`?T`, general), Go-style concurrency, and a **linearly typed quantum fragment** where
 no-cloning and use-after-measurement are compile errors. Execution is a bytecode VM
 shipped as one static binary.
 
-The old Python implementation is **frozen** at `ymir-legacy-py/`. It is a reference
-for what the language used to do, not an authority on what it should do.
+It replaced a Python implementation, deleted before v0.1.0. "Legacy" in the spec and in
+comments means that one; `git show 39bb651:ymir-legacy-py/README.md` lists its defects.
 
 ## Standing rules
 
@@ -35,7 +35,6 @@ for what the language used to do, not an authority on what it should do.
 5. **No silent failure.** Every error path exits non-zero. No bare `except`/`recover`
    that swallows an error. Legacy's CLI always exited 0, which made its CI incapable
    of failing.
-6. **Do not fix `ymir-legacy-py/`.** It is frozen. Its bugs are documentation.
 
 ## Things that look wrong but are intentional
 
@@ -43,11 +42,7 @@ for what the language used to do, not an authority on what it should do.
   D3: linear typing constrains the type checker's core design and cannot be retrofitted.
 - The linearity machinery (chapter 02, rules L1–L6) is built in Phase 2, months before
   any linear type exists. Same reason.
-- Older docs (`docs/context.md`, `docs/syntax_guidelines.md`, `docs/concurrency.md`,
-  `docs/stdlib_reference.md`) describe the legacy language and contain disproved
-  claims. Kept for history. `docs/spec/` wins on every conflict.
-- `conformance/` cases currently fail. That is the point — they assert the target
-  behavior, and the legacy baseline is 2 passed / 15 failed.
+- The `quantum/` conformance cases are skipped until Phase 7. Every other case passes.
 
 ## Commands
 
@@ -78,15 +73,10 @@ python3 conformance/run.py --ymir "./bin/ymir run"
 # a listed case that passes must be deleted from the file
 python3 conformance/run.py --ymir "./bin/ymir run" --expect-failures conformance/expected_failures.txt
 
-# conformance against the frozen Python reference (baseline: 2 pass / 19 fail / 2 skip)
-python3 conformance/run.py --ymir "poetry run ymir run" --cwd ymir-legacy-py
-
-# legacy test suite (needs Python 3.13 — it does NOT build on 3.14)
-cd ymir-legacy-py && poetry run pytest --no-cov -q
+# the Ymir sources: layout, tests, and the two example programs
+./bin/ymir fmt -check examples stdlib
+./bin/ymir test examples
 ```
-
-`poetry install` fails on Python 3.14: llvmlite 0.43 has no 3.14 wheel and
-`pyproject.toml` allows `<3.15`. Setup steps are in `ymir-legacy-py/README.md`.
 
 ## Conventions
 

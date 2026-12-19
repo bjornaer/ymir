@@ -1,0 +1,15 @@
+#@ case stdlib/testing_check_panics
+#@ spec 10-stdlib.md#stdlibtesting
+#@ exit 2
+#@ stdout
+#@ stderr-contains
+#@ | arithmetic
+
+module testing_check_panics
+
+import stdlib.testing
+
+func main() {
+    testing.check(1 + 1 == 3, "arithmetic")
+    print("not reached")
+}

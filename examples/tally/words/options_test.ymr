@@ -1,0 +1,27 @@
+module words.options_test
+
+import stdlib.testing
+import words.options
+
+func test_defaults() -> ?error {
+    opts, err := options.parse([])
+    if err != nil {
+        return Error(str(err))
+    }
+    testing.check(opts == options.Options{path: nil, top: 10}, "stdin, ten words")
+    return nil
+}
+
+func test_flag_and_path() -> ?options.UsageError {
+    opts := try options.parse(["-top", "3", "f.txt"])
+    testing.check(opts == options.Options{path: "f.txt", top: 3}, "both are read")
+    return nil
+}
+
+func test_unknown_flag() {
+    _, err := options.parse(["-x"])
+    match err {
+        UnknownFlag(flag) => testing.check(flag == "-x", "names the flag"),
+        _                 => panic("-x was accepted"),
+    }
+}

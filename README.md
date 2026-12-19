@@ -1,210 +1,104 @@
-# Ymir Programming Language
+# Ymir
 <p align="center">
   <img src="assets/ymir_logo.png" alt="Ymir Logo"/>
 </p>
 
+Ymir is a statically typed language with algebraic data types, errors as values, and
+Go-style tasks and channels that cannot share mutable state. It is one binary with
+no dependencies.
 
-> ## Status: being rewritten
->
-> Ymir is moving from its Python implementation to a **bytecode VM written in Go**,
-> with a redesigned language: algebraic data types, errors as values, and a
-> **linearly typed quantum fragment** where no-cloning and use-after-measurement are
-> compile errors.
->
-> - **[`docs/spec/`](docs/spec/)** — the normative language definition
-> - **[`PLAN.md`](PLAN.md)** — migration plan, current phase, open questions
-> - **[`conformance/`](conformance/)** — the executable form of the spec
->
-> The documentation below describes the **frozen Python implementation**, now at
-> [`ymir-legacy-py/`](ymir-legacy-py/). It has known defects catalogued in that
-> directory's README, and it is a reference — not a description of where Ymir is going.
+It is being built towards a **linearly typed quantum fragment**, in which copying a qubit
+or using it after measurement is a compile error. That part is
+[specified](docs/spec/08-quantum.md) and not implemented yet; everything below runs today.
 
-Ymir is a modern programming language inspired by Norse mythology, designed to be powerful and efficient for quantum computing simulations. Ymir combines Python's ease of use with Go's concurrency model, featuring advanced mathematical support with GPU acceleration.
+## Install
 
-## Features
-
-- **LLVM-Powered Execution:** JIT compilation via LLVM for high-performance native code execution
-- **Intuitive Hybrid Syntax:** Clean syntax combining Python's readability with Go's structure
-- **Go-Style Concurrency:** Spawn tasks and communicate via channels for easy parallel processing
-- **GPU-Accelerated Matrix Operations:** Built-in matrix support powered by JAX with automatic CPU fallback
-- **Async HTTP Server & Client:** Built on aiohttp for high-performance web applications
-- **Go-Style Package Management:** Install dependencies directly from GitHub/GitLab repos
-- **Type Safety:** Strongly typed with type inference and checking
-- **Dual Execution Modes:** LLVM compilation (default) or pure interpretation for debugging
-- **Standard Library:** Comprehensive stdlib including math, HTTP, server, collections, and more
-- **Cross-Platform:** Runs on Linux, macOS, and Windows
-
-## Instalation
+With [Go](https://go.dev/dl/):
 
 ```bash
-brew tap bjornaer/ymir
-brew install ymir
-# to add gpu support, also install jax
-pip install jax jaxlib
+go install github.com/bjornaer/ymir/cmd/ymir@latest
 ```
 
-Or install from source
-```bash
-poetry build
-pipx install /Users/YOUR_NAME/ymir/dist/ymir-X.X.X-py3-none-any.whl --force
-which ymir
-```
+Or from a clone: `go build -o bin/ymir ./cmd/ymir`.
 
-## Development
+## A look at it
 
-To develop Ymir, use the package manager [Poetry](https://python-poetry.org/):
-
-```bash
-pip install poetry
-```
-
-Clone the repository and install dependencies:
-
-```bash
-git clone https://github.com/bjornaer/ymir.git
-cd ymir
-poetry install
-```
-
-## Quick Start
-
-### 1. Concurrency with Spawn and Channels
 ```ymr
-module example
+module hello
 
-func worker(id: int, ch: any) {
-    result = id * 2
-    ch <- result  # Send to channel
+import stdlib.strings
+
+enum Shape {
+    Circle(float),
+    Rect(float, float),
 }
 
-func main() {
-    ch = make_channel(10)
-    
-    # Spawn concurrent tasks
-    spawn worker(1, ch)
-    spawn worker(2, ch)
-    
-    # Receive results
-    result1 <- ch
-    result2 <- ch
-    
-    print("Results: " + str(result1) + ", " + str(result2))
-}
-```
-
-### 2. GPU-Accelerated Matrix Operations
-```ymr
-module matrix_example
-
-func main() {
-    # Check GPU availability
-    if matrix_gpu_available() {
-        print("GPU available!")
+# Leaving a variant out is a compile error.
+func area(s: Shape) -> float {
+    match s {
+        Circle(r)  => return 3.14159 * r * r,
+        Rect(w, h) => return w * h,
     }
-    
-    # Matrix operations
-    a = [[1.0, 2.0], [3.0, 4.0]]
-    b = [[5.0, 6.0], [7.0, 8.0]]
-    
-    result = a @ b  # Matrix multiplication
-    print(str(result))
+}
+
+# A failure is a value in the signature. `try` passes it on; ignoring it is a
+# compile error.
+func parse_size(text: string) -> (float, float, ?strings.ParseError) {
+    sides := strings.split(text, "x")
+    w := try strings.parse_float(sides[0])
+    h := try strings.parse_float(sides[1])
+    return w, h, nil
+}
+
+func main() -> ?strings.ParseError {
+    w, h := try parse_size("3x4")
+    areas := make_chan[float]()
+    for s in [Circle(1.0), Rect(w, h)] {
+        spawn measure_area(s, areas)
+    }
+    print(<-areas + <-areas)
+    return nil
+}
+
+func measure_area(s: Shape, out: chan[float]) {
+    out <- area(s)
 }
 ```
 
-### 3. HTTP Server
-```ymr
-module server_example
-
-import stdlib.server
-
-func handle_hello(request: Request) -> Response {
-    return Response(200, "Hello, World!")
-}
-
-func main() {
-    server = HTTPServer("0.0.0.0", 8080)
-    server.route("/hello", handle_hello)
-    server.run()
-}
+```console
+$ ymir run hello.ymr
+15.14159
 ```
 
-## Usage
+- [`examples/tour.ymr`](examples/tour.ymr) shows most of the language in one file.
+- [`examples/tally/`](examples/tally/) is a small command-line program in several files,
+  with tests.
 
-### Running Ymir Scripts
+## Commands
 
-Ymir compiles and executes scripts using LLVM by default for maximum performance, if Ymir is installed simply execute the commands, otherwise prefix the commands with `poetry run`
+| | |
+|---|---|
+| `ymir run file.ymr [arguments]` | run a program |
+| `ymir check file.ymr` | type-check a file and what it imports |
+| `ymir test [path]` | run the `test_*` functions of `*_test.ymr` files |
+| `ymir fmt path` | rewrite files in the standard layout; `-check` only lists them |
+| `ymir build -S file.ymr` | print the bytecode |
 
-```bash
-# Run with LLVM compilation (default)
-ymir run examples/main.ymr
+The [standard library](docs/spec/10-stdlib.md) covers math, strings, files and stdin,
+arguments and environment, time, and testing. There are no user-defined generics, HTTP, or package
+manager in this version.
 
-# Run with interpreter mode (useful for debugging)
-ymir run examples/main.ymr --interpreter
-# or shorthand:
-ymir run examples/main.ymr -i
+## More
 
-# Skip standard library loading for faster startup
-ymir run examples/main.ymr --no-stdlib
+- [`docs/spec/`](docs/spec/) defines the language. Where the implementation disagrees, the
+  implementation is wrong.
+- [`conformance/`](conformance/) is that definition as executable cases.
+- [`PLAN.md`](PLAN.md) has the status and what comes next.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
-# Set execution mode explicitly
-ymir run examples/main.ymr --mode llvm      # LLVM only (fail if compilation fails)
-ymir run examples/main.ymr --mode interpret # Pure interpretation
-ymir run examples/main.ymr --mode auto      # Try LLVM, fallback to interpreter
-```
+Ymir began as a Python implementation, which this one replaced. It remains in the git
+history before `v0.1.0`.
 
-### Execution Modes
+## License
 
-Ymir supports dual execution modes for flexibility and performance:
-
-#### LLVM Mode (Default with Auto Fallback)
-- JIT compilation for maximum performance
-- Automatically falls back to interpreter for unsupported features
-- Best for production use
-- Supports: functions, arithmetic, control flow, basic types
-
-#### Interpreter Mode
-- Pure Python interpretation
-- Full feature support including concurrency, async, networking
-- Better error messages for debugging
-- Slower but more flexible
-
-#### Choosing a Mode
-```bash
-ymir run script.ymr              # Auto mode: LLVM with fallback (recommended)
-ymir run script.ymr --mode llvm  # LLVM only: fail on unsupported features
-ymir run script.ymr -i           # Interpreter only: full feature support
-```
-
-See [LLVM_STATUS.md](ymir-legacy-py/LLVM_STATUS.md) for detailed feature support and known issues.
-
-### Building Binaries
-Build Ymir scripts into standalone executables:
-```bash
-ymir build examples/main.ymr --output dist/myapp
-```
-
-### Package Management
-```bash
-# Add a dependency from GitHub/GitLab
-ymir add github.com/user/awesome-lib
-
-# Install all dependencies
-ymir install
-
-# List dependencies
-ymir list
-
-# Remove a dependency
-ymir remove awesome-lib
-```
-
-### Contributing
-We welcome contributions to Ymir! Please read our CONTRIBUTING.md for guidelines on how to contribute.
-
-### License
-Ymir is licensed under the MIT License. See the LICENSE file for more information.
-
-### Contact
-For any questions or feedback, please feel free to open an issue or contact me at max@schlk.in.
-
-![Ymir Banner](assets/ymir_banner.png)
+[MIT](LICENSE)

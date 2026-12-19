@@ -78,6 +78,9 @@ func (l *Lexer) pos(offset int) token.Position {
 	}
 }
 
+// Offset is where the text of the last token ends.
+func (l *Lexer) Offset() int { return l.offset }
+
 func (l *Lexer) atEnd() bool { return l.offset >= len(l.src) }
 
 func (l *Lexer) peek() byte {

@@ -3,8 +3,7 @@
 Executable form of `/docs/spec/`. Every normative rule in the spec **SHOULD** have a
 case here. A spec change without a corresponding case change is incomplete.
 
-This suite is the contract between the frozen Python implementation and the Go one.
-It is deliberately implementation-agnostic: it drives a binary, reads stdout and the
+This suite is the contract. It is deliberately implementation-agnostic: it drives a binary, reads stdout and the
 exit code, and knows nothing else.
 
 ## Running
@@ -17,9 +16,6 @@ python3 conformance/run.py --ymir "./bin/ymir run"
 
 # what CI runs: pass iff exactly the cases in expected_failures.txt fail
 python3 conformance/run.py --ymir "./bin/ymir run" --expect-failures conformance/expected_failures.txt
-
-# against the frozen Python one
-python3 conformance/run.py --ymir "poetry run ymir run" --cwd ymir-legacy-py
 ```
 
 Exit code is 0 only if every non-skipped case passes. With `--expect-failures`, it is 0
@@ -92,7 +88,7 @@ it.
 ## Rules
 
 1. A case asserts **one** rule. If it fails, the reason must be unambiguous.
-2. Cases that encode legacy defects use `skip` with a reason naming the defect, so the
+2. A case for something not yet implemented uses `skip` with the reason, so the
    suite is honest about what does not yet work rather than omitting it.
 3. Never weaken a case to make an implementation pass. Fix the implementation, or
    change the spec and say so in the commit message.

@@ -23,16 +23,22 @@ import (
 	"github.com/bjornaer/ymir/vm"
 )
 
+// version is the release this source is, or is working towards.
+const version = "0.1.0"
+
 const usage = `ymir - the Ymir toolchain
 
 usage:
-  ymir parse [-tokens] <file.ymr>   parse a file and print its syntax tree
-  ymir check <file.ymr>            parse and type-check a file
-  ymir build -S <file.ymr>         print the bytecode listing
-  ymir run <file.ymr> [arguments]  type-check, compile and run a file
+  ymir run <file.ymr> [arguments]        run a program
+  ymir check [-q] <file.ymr>             type-check a file and what it imports
+  ymir test [-v] [file or directory]...  run the tests of *_test.ymr files
+  ymir fmt [-check] <file or directory>...
+                                         rewrite files in the standard layout
+  ymir build -S <file.ymr>               print the bytecode listing
+  ymir parse [-tokens] [-q] <file.ymr>   print the syntax tree
   ymir version
 
-See PLAN.md and docs/spec/.
+The language is defined in docs/spec/.
 `
 
 func main() { os.Exit(run()) }
@@ -52,8 +58,12 @@ func run() int {
 		return cmdBuild(os.Args[2:])
 	case "run":
 		return cmdRun(os.Args[2:])
+	case "test":
+		return cmdTest(os.Args[2:])
+	case "fmt":
+		return cmdFmt(os.Args[2:])
 	case "version":
-		fmt.Println("ymir 0.6.0-dev")
+		fmt.Println("ymir " + version)
 		return 0
 	case "-h", "--help", "help":
 		fmt.Print(usage)
@@ -111,67 +121,55 @@ func cmdCheck(args []string) int {
 		return 2
 	}
 
-	path := fs.Arg(0)
-	mods, errs, err := load.Load(path)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "ymir: %v\n", err)
-		return 1
-	}
-	if errs.Empty() {
-		_, errs = check.Program(mods)
-	}
-	if errs.Empty() && !*quiet {
+	mods, _, code := checkFile(fs.Arg(0))
+	if code == 0 && !*quiet {
 		fmt.Printf("%s: ok\n", mods[len(mods)-1].Path)
 	}
-	return finish(errs)
+	return code
 }
 
-// compileFile runs the whole front half of the pipeline on a file and all it
-// imports: load, check, compile. The program is nil when a stage failed, and
-// the code is then the one to exit with.
+// checkFile loads a file and all it imports, and type-checks them. A non-zero
+// code means a stage failed and has been reported.
 //
 // The stages run in order and stop at the first that fails, because checking a
 // broken tree or compiling an unchecked one produces confident nonsense.
-func compileFile(path string) (*bytecode.Program, int) {
+func checkFile(path string) ([]*check.Source, *check.Info, int) {
 	mods, errs, err := load.Load(path)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ymir: %v\n", err)
-		return nil, 1
+		return nil, nil, 1
 	}
 	if !errs.Empty() {
-		return nil, finish(errs)
+		return nil, nil, finish(errs)
 	}
 	info, errs := check.Program(mods)
-	if !errs.Empty() {
-		return nil, finish(errs)
+	return mods, info, finish(errs)
+}
+
+// compileFile is checkFile and then the bytecode compiler.
+func compileFile(path string) (*bytecode.Program, int) {
+	mods, info, code := checkFile(path)
+	if code != 0 {
+		return nil, code
 	}
 	prog, errs := bytecode.CompileProgram(mods, info)
-	if !errs.Empty() {
-		return nil, finish(errs)
-	}
-	return prog, 0
+	return prog, finish(errs)
 }
 
 // cmdBuild compiles a file and prints its bytecode listing.
 func cmdBuild(args []string) int {
 	fs := flag.NewFlagSet("build", flag.ContinueOnError)
-	listing := fs.Bool("S", false, "print the bytecode listing instead of writing a binary")
+	listing := fs.Bool("S", false, "print the bytecode listing (required: Ymir programs run from source)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if fs.NArg() != 1 {
+	if fs.NArg() != 1 || !*listing {
 		fmt.Fprint(os.Stderr, "usage: ymir build -S <file.ymr>\n")
-		return 2
-	}
-	if !*listing {
-		// Writing an executable is Phase 6 (`ymir build`). Saying so beats
-		// silently doing nothing.
-		fmt.Fprint(os.Stderr, "ymir: only `build -S` is implemented; see PLAN.md phase 6\n")
 		return 2
 	}
 
 	prog, code := compileFile(fs.Arg(0))
-	if prog == nil {
+	if code != 0 {
 		return code
 	}
 	if err := prog.Disassemble(os.Stdout); err != nil {
@@ -193,34 +191,41 @@ func cmdRun(args []string) int {
 	}
 
 	prog, code := compileFile(fs.Arg(0))
-	if prog == nil {
+	if code != 0 {
 		return code
 	}
 
+	code, _ = runProgram(prog, fs.Args()[1:])
+	return code
+}
+
+// runProgram executes a program, reports how it failed if it did, and returns
+// the status to exit with. exited is true when os.exit chose it.
+func runProgram(prog *bytecode.Program, args []string) (code int, exited bool) {
 	machine := vm.New(prog, os.Stdout)
-	machine.Args = fs.Args()[1:]
+	machine.Args = args
 	result, err := machine.Run()
 	if err != nil {
 		var exit *vm.Exit
 		if errors.As(err, &exit) {
-			return exit.Code
+			return exit.Code, true
 		}
 		var p *vm.Panic
 		if errors.As(err, &p) {
 			p.Report(os.Stderr)
-			return 2
+			return 2, false
 		}
 		fmt.Fprintf(os.Stderr, "ymir: %v\n", err)
-		return 1
+		return 1, false
 	}
 
 	// Resolved question R9: `func main() -> ?error` returning non-nil writes
 	// str(err) to stderr and exits 1.
 	if !result.IsNil() {
 		fmt.Fprintf(os.Stderr, "%s\n", result.Display())
-		return 1
+		return 1, false
 	}
-	return 0
+	return 0, false
 }
 
 // readSource reads a file and shortens its path for diagnostics. The returned
@@ -244,11 +249,13 @@ func finish(errs *diag.List) int {
 	}
 	errs.Sort()
 	fmt.Fprint(os.Stderr, errs.Render())
-	n := errs.Len()
-	noun := "errors"
-	if n == 1 {
-		noun = "error"
-	}
-	fmt.Fprintf(os.Stderr, "\n%d %s\n", n, noun)
+	fmt.Fprintf(os.Stderr, "\n%d %s\n", errs.Len(), plural(errs.Len(), "error"))
 	return 1
+}
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return noun
+	}
+	return noun + "s"
 }

@@ -5,7 +5,6 @@ Implementation-agnostic: drives a command that executes a .ymr file, then checks
 stdout and exit code against the `#@` directives in the file's header.
 
   python3 conformance/run.py --ymir "./bin/ymir run"
-  python3 conformance/run.py --ymir "poetry run ymir run" --cwd ymir-legacy-py
 """
 import argparse
 import pathlib

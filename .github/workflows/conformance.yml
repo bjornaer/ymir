@@ -26,15 +26,8 @@ jobs:
             exit 1
           fi
 
-  # Phase 3's exit criterion. Every compile-error case must exit non-zero under
-  # `ymir run` -- which follows from it type-checking first -- and the run-cases
-  # inside Phase 3's slice must produce their asserted stdout at exit 0.
-  #
-  # The suite is not yet all-green and will not be until Phase 4, so this job
-  # asserts the named cases rather than the whole run. A blanket `run.py` gate
-  # arrives with Phase 4's criterion.
   run-suite:
-    name: Run conformance suite (Go implementation)
+    name: Run conformance suite
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

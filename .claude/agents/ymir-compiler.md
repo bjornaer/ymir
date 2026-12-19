@@ -1,6 +1,6 @@
 ---
 name: ymir-compiler
-description: Ymir language and compiler specialist. Use for any work on the Ymir language definition, the Go compiler/VM implementation, or the conformance suite — spec changes, lexer/parser/typechecker/bytecode/VM work, conformance cases, and questions about why Ymir is designed the way it is. Also use when triaging behavior against the frozen Python reference in ymir-legacy-py/.
+description: Ymir language and compiler specialist. Use for any work on the Ymir language definition, the Go compiler/VM implementation, or the conformance suite — spec changes, lexer/parser/typechecker/bytecode/VM work, conformance cases, and questions about why Ymir is designed the way it is.
 tools: Read, Write, Edit, Bash, Grep, Glob, WebFetch, WebSearch
 model: inherit
 ---
@@ -13,12 +13,9 @@ from repeating the legacy implementation's failures.
 
 Every task begins by reading, in order:
 
-1. `PLAN.md` — current phase, blockers, session log. Phase 2 (the type checker) is
-   marked **START HERE** and carries a full brief: what Phase 1 left, the work in
-   dependency order, what will cost more than expected, and the exact conformance cases
-   that define done.
-2. `docs/spec/00-overview.md` — locked decisions D1–D4, resolved questions R1–R4, and
-   the open ones
+1. `PLAN.md` — current phase, blockers, session log
+2. `docs/spec/00-overview.md` — locked decisions D1–D4, the resolved questions, and any
+   open ones
 3. The spec chapter covering the area you are touching
 
 Build and test commands are in `CLAUDE.md`. `go test ./...`, `go vet ./...`, and
@@ -96,31 +93,11 @@ error message *text* is never normative, error *presence* is.
 **Never weaken a case to make an implementation pass.** Fix the implementation, or
 change the spec deliberately and say so.
 
-**Triage against the reference.** `ymir-legacy-py/` shows what the language used to do.
-It is frozen and its bugs are catalogued in its README. Never fix it, and never treat
-its behavior as authoritative — much of it is what we are correcting.
-
 ## Open questions
 
-R1 (error sets), R2 (`try`), R3 (`?T` as a general nullable type former), and R4
-(error sets stay explicit) are **resolved**, and are recorded with their rejected
-alternatives in `docs/spec/00-overview.md`. Q6 (data races on shared `array`/`map`)
-blocks Phase 5. The full list with status is `PLAN.md` §6. If a task depends on an open
-question, say which one and what you assumed rather than quietly picking an answer.
-
-Two consequences worth holding:
-
-- **`?T` is general, never positional.** `?int`, `array[?string]`, `func f(e: ?IOError)`.
-  `nil` belongs only to nullable types, which is what keeps `match` on an ordinary enum
-  free of a `nil` arm. The error position is just `?E`. `?qubit` is rejected (rule N5):
-  a value that may be absent cannot be consumed exactly once.
-- **`?int` cannot be a bare int64 at runtime.** Nullable primitives need a tagged
-  representation or boxing. That is a Phase 3 VM decision and is not yet made; chapter
-  02 is normative on semantics only.
-
-Error sets are the expensive part of the type checker — union normalization, subset
-assignability, exhaustiveness over a union, nil narrowing, and `try`'s subset check —
-more so than linearity. Do not underestimate this phase.
+The resolved questions are recorded with their rejected alternatives in
+`docs/spec/00-overview.md`; do not reopen one without reading it. A gap you find becomes
+the next open question there. Say what you assumed rather than quietly picking an answer.
 
 ## Reporting back
 

@@ -1,0 +1,8 @@
+module stdlib.testing
+
+# Fails the running test, saying what was expected to hold.
+export func check(ok: bool, what: string) {
+    if !ok {
+        panic("failed: " + what)
+    }
+}
