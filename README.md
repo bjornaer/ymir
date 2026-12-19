@@ -32,7 +32,8 @@ On Windows, unpack
 With Go: `go install github.com/bjornaer/ymir/cmd/ymir@latest`.
 
 For VS Code, download `ymir-vscode.vsix` from the same release and run
-`code --install-extension ymir-vscode.vsix`. Any other editor can use the language server,
+`code --install-extension ymir-vscode.vsix`. For Vim and Neovim, see
+[`editor-support/vim`](editor-support/vim/). Any other editor can use the language server,
 `ymir lsp`.
 
 ## A look at it

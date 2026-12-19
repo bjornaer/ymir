@@ -78,7 +78,7 @@ stdlib/               EXISTS. Standard library modules in Ymir, embedded in the 
 compiler/bytecode/    EXISTS. Instruction set, chunk, line table, disassembler.
 vm/                   EXISTS. Tagged Value, stack machine, panics.
 
-editor-support/       VS Code extension: a client for `ymir lsp`, and a grammar.
+editor-support/       VS Code extension and Vim plugin: clients for `ymir lsp`, and highlighting.
 release.sh            Builds a release into dist/. install.sh installs one.
 ```
 
@@ -1779,4 +1779,6 @@ should decide Q7 at the same time.
   1. Set `version` in `cmd/ymir` and the extension's `package.json`, and push the tag. The workflow makes the GitHub release.
   2. Copy `ymir.rb` from that release to `Formula/ymir.rb` in `bjornaer/homebrew-ymir`.
   3. Marketplace, which needs a publisher account: see `editor-support/vscode/README.md`.
+- **Vim and Neovim:** `editor-support/vim/`, with highlighting, indentation and `:make`. Neovim
+  0.11 also starts `ymir lsp`. Checked by hand in Vim 9.1 and Neovim 0.12.
 - **Deferred past v1.0:** tree-sitter, Scoop and WinGet, hover and completion.
