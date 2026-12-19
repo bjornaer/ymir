@@ -1,0 +1,7 @@
+module lib.cycle_a
+
+import lib.cycle_b
+
+export func a() -> int {
+    return cycle_b.b()
+}

@@ -1,0 +1,5 @@
+module lib.has_main
+
+func main() {
+    print("wrong")
+}

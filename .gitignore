@@ -172,3 +172,6 @@ dist/
 
 # Go build output
 /bin/
+
+# modules the conformance cases import
+!conformance/cases/*/lib/

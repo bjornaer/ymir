@@ -1,0 +1,46 @@
+module lib.geo
+
+export const SCALE: int = 10
+
+const SECRET: int = 7
+
+var calls: int = 0
+
+export struct Point {
+    x: int,
+    y: int,
+}
+
+struct Hidden {
+    n: int,
+}
+
+export enum Shape {
+    Circle(int),
+    Origin,
+}
+
+export func add(a: int, b: int) -> int {
+    return helper(a, b)
+}
+
+func helper(a: int, b: int) -> int {
+    return a + b
+}
+
+export func (p: Point) sum() -> int {
+    return p.x + p.y
+}
+
+func (p: Point) secret() -> int {
+    return SECRET
+}
+
+export func (p: mut Point) shift(by: int) {
+    p.x = p.x + by
+}
+
+export func count() -> int {
+    calls = calls + 1
+    return calls
+}

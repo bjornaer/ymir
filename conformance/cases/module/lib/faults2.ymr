@@ -1,0 +1,5 @@
+module lib.faults2
+
+export enum ReadError {
+    NotFound(string),
+}

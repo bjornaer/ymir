@@ -1,0 +1,5 @@
+module lib.broken
+
+export func f() -> int {
+    return cuont
+}

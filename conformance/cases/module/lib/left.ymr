@@ -1,0 +1,9 @@
+module lib.left
+
+import lib.nested.base
+
+var seen: string = base.note("left")
+
+export func get() -> string {
+    return seen
+}

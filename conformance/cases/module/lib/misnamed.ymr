@@ -1,0 +1,5 @@
+module lib.another
+
+export func f() -> int {
+    return 1
+}

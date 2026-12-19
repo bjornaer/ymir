@@ -1,0 +1,8 @@
+module lib.nested.base
+
+var log: string = "base"
+
+export func note(s: string) -> string {
+    log = log + " " + s
+    return log
+}

@@ -1,0 +1,17 @@
+module lib.faults
+
+export enum ReadError {
+    NotFound(string),
+    Denied,
+}
+
+export func fail() {
+    panic("from the library")
+}
+
+export func read(name: string) -> (string, ?ReadError) {
+    if name == "" {
+        return "", ReadError.NotFound("empty")
+    }
+    return name, nil
+}
