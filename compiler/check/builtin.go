@@ -9,8 +9,8 @@ import (
 // Builtin calls.
 //
 // Each is typed ad hoc rather than through a types.Func, because most are
-// polymorphic in a way no Func can express before Q3 answers whether users can
-// write generic functions. `print` is variadic for the same reason, which
+// polymorphic in a way no Func can express: v1 has no user-facing generics
+// (R33). `print` is variadic for the same reason, which
 // chapter 04 calls a wart to be removed once generics land.
 
 // measureResult is the result list of a consuming quantum operation.

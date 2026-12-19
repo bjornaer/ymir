@@ -81,6 +81,10 @@ discard   gate      measure   qubit     reset
 scope. They can be shadowed by a local binding, which is legal but a lint warning.
 *(The legacy lexer made these keywords, which made `func str(...)` unparseable.)*
 
+**`as` and `default` are not keywords.** They are contextual: `as` is special only after
+an import path, `default` only after `case` in a `select`, and both are ordinary
+identifiers everywhere else (resolved question R35).
+
 ## Identifiers
 
 ```

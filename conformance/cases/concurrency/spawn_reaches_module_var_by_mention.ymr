@@ -1,0 +1,24 @@
+#@ case concurrency/spawn_reaches_module_var_by_mention
+#@ spec 07-concurrency.md#what-a-spawned-call-may-reach
+#@ compile-error
+#@ | module-level var total
+
+module spawn_reaches_module_var_by_mention
+
+# Naming a function is enough to reach it: worker never calls bump directly, but
+# the value it makes can.
+var total: int = 0
+
+func bump() {
+    total = total + 1
+}
+
+func worker() {
+    f := bump
+    f()
+}
+
+func main() {
+    spawn worker()
+    print("started")
+}

@@ -545,7 +545,7 @@ of `nil`, which N3 forbids.)*
 
 ## Open questions affecting this chapter
 
-- **Q3 (generics).** `array[T]` and `map[K, V]` are built-in generics. Whether users
-  can declare generic functions or types is undecided.
+- **Generics** beyond the built-in parameterized types are not in v1 (resolved question
+  R33).
 - Whether `matrix[T]` stays built-in or becomes a stdlib type over `array` once
   generics exist.

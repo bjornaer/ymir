@@ -1,0 +1,16 @@
+#@ case concurrency/spawn_func_value
+#@ spec 07-concurrency.md#what-a-spawned-call-may-reach
+#@ compile-error
+#@ | sendable
+
+module spawn_func_value
+
+# A function value carries its captures, which the other task would then share.
+func main() {
+    n := 0
+    f := func() {
+        n = n + 1
+    }
+    spawn f()
+    print("started")
+}

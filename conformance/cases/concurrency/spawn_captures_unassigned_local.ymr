@@ -1,0 +1,20 @@
+#@ case concurrency/spawn_captures_unassigned_local
+#@ spec 07-concurrency.md#what-a-spawned-call-may-reach
+#@ exit 0
+#@ stdout
+#@ | 42
+#@ | true
+
+module spawn_captures_unassigned_local
+
+# The other side of the rule: a sendable local that nothing reassigns is safe to
+# capture, because no task can change it.
+func main() {
+    done := make_chan[bool]()
+    n := 42
+    spawn func() {
+        print(n)
+        done <- true
+    }()
+    print(<-done)
+}

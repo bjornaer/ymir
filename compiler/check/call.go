@@ -60,8 +60,8 @@ func (c *checker) call(scope *Scope, x *ast.CallExpr) []types.Type {
 
 	case *ast.IndexExpr:
 		// `make_chan[int](10)`: a builtin applied to a type argument. It is the
-		// only one, and it exists because Q3 has not answered whether users can
-		// write generic functions.
+		// only one, and it exists because v1 has no user-facing generics
+		// (R33).
 		if id, ok := fun.X.(*ast.Ident); ok && id.Name == "make_chan" {
 			if o, _ := scope.LookupParent(id.Name); o != nil && o.Kind == Builtin {
 				c.info.Uses[id] = o

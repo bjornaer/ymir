@@ -25,9 +25,7 @@ A spawned call **MUST NOT** be passed a linear value (rule L5, chapter 02), and
 **MUST NOT** be passed or capture a value that is not sendable (§Sendability).
 
 The program exits when `main` returns, **without** waiting for spawned tasks.
-Coordinate with channels if you need to wait. *(Open: whether to add structured
-concurrency — a scope that joins its tasks — instead of this. Go's choice here is
-widely considered its worst concurrency decision.)*
+Coordinate with channels if you need to wait (resolved question R32).
 
 ## Channels
 
@@ -103,7 +101,7 @@ A type is **sendable** when a value of it can cross a task boundary. Sendable ty
 `array[T]` and `map[K, V]` are **not** sendable, whatever their elements, and neither is
 any struct, enum or tuple that transitively contains one. Those two have reference
 semantics (chapter 02), so passing one to another task would give two tasks the same
-storage.
+storage. A `func` is not sendable either: it carries whatever it captured.
 
 A value of a non-sendable type crosses a task boundary in exactly three ways, and each is
 a **compile error** naming the type and the capture or send that carries it:
@@ -118,6 +116,37 @@ ch := make_chan[array[int]]()      # ERROR: a channel's element type must be sen
 Send the elements, or a struct of primitives, or a channel of either. That is the cost of
 the guarantee, and it is deliberate (resolved question R28).
 
+### What a spawned call may reach
+
+Three more ways to share storage do not pass through a value's type, and each is a
+**compile error** (resolved question R31):
+
+```ymr
+var total: int = 0
+
+func bump() { total = total + 1 }
+
+func main() {
+    spawn bump()                     # ERROR: bump reaches the module-level var total
+    n := 0
+    spawn func() { print(n) }()      # ERROR: captures n, which is assigned below
+    n = 1
+    p := Point{x: 1.0, y: 2.0}
+    spawn p.scale(2.0)               # ERROR: scale borrows its receiver as mut
+}
+```
+
+- Code reachable from a `spawn` **MUST NOT** name a module-level `var`. A function
+  reaches every function and method its body mentions, called or not, transitively.
+- A spawned function literal **MUST NOT** capture a local that is assigned anywhere after
+  its declaration, in or out of the literal. Assigning includes `++`, compound
+  assignment, storing to a field, and lending it to a `mut` parameter or receiver. Pass
+  the value as an argument instead.
+- A spawned call **MUST NOT** have a `mut` parameter or receiver.
+
+The callee of a `spawn` is a declared function, a method, or a function literal; a
+variable holding a function is not sendable and so cannot be spawned.
+
 *This rule may be relaxed later* — an explicit transfer, a copy on send, or an ownership
 transfer that proves the sender gave the value up — and any such relaxation only makes
 rejected programs legal. Nothing written against this rule breaks.
@@ -129,9 +158,10 @@ is the only ordering guarantee Ymir provides, and channels are the only sanction
 means of communication between tasks.
 
 Ymir has no mutexes, atomics, or shared-memory primitives in v1, and needs none: the
-only types with reference semantics are not sendable (§Sendability), so two tasks cannot
-hold the same `array` or `map`. There is no data race to describe, which is what closes
-the last hole in "no undefined behaviour in safe code" (resolved question R28). *(This
+only types with reference semantics are not sendable, and spawned code reaches no
+module-level `var`, reassigned local or `mut` borrow (§Sendability), so two tasks never
+hold the same mutable storage. There is no data race to describe, which is what closes
+the last hole in "no undefined behaviour in safe code" (resolved questions R28 and R31). *(This
 section previously called a concurrent mutation of a shared array "unspecified".)*
 
 ## Worked example

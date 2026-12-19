@@ -1,6 +1,6 @@
 #@ case quantum/no_cloning
 #@ spec 08-quantum.md#no-cloning
-#@ skip gate names are unresolved (open question Q14); the linearity rule it asserts is covered by quantum/no_cloning_by_move
+#@ skip gate names are unresolved (resolved question R34); the linearity rule it asserts is covered by quantum/no_cloning_by_move
 #@ compile-error
 #@ | moved
 

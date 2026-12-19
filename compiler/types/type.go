@@ -364,7 +364,7 @@ func (q *QReg) String() string { return "qreg[" + strconv.Itoa(q.N) + "]" }
 // Builtins
 
 // Builtin is a predeclared function. Several of them (len, append, make_chan)
-// are polymorphic in a way no Func can express until Q3 is answered, so the
+// are polymorphic in a way no Func can express without generics (R33), so the
 // checker types every call to one ad hoc rather than by assignability.
 type Builtin struct {
 	Name string

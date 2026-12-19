@@ -1,0 +1,15 @@
+#@ case concurrency/chan_of_func_rejected
+#@ spec 07-concurrency.md#sendability
+#@ compile-error
+#@ | sendable
+
+module chan_of_func_rejected
+
+# A func is not sendable: it would carry its captures to the receiving task.
+func run(jobs: chan[func() -> int]) {
+    print("ran")
+}
+
+func main() {
+    print("started")
+}

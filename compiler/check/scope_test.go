@@ -374,7 +374,7 @@ func TestGenericArity(t *testing.T) {
 }
 
 func TestUserTypesTakeNoTypeArguments(t *testing.T) {
-	// Until Q3 is answered, nothing a user declares is parameterized.
+	// Nothing a user declares is parameterized in v1 (R33).
 	mustReport(t, `module t
 
 struct Box {

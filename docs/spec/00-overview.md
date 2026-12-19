@@ -621,81 +621,80 @@ legal value unusable.
 rule. Chapter 02 §Rendering, chapter 04 §Operand typing. Cases
 `types/str_of_cyclic_value`, `types/cyclic_values_compare_equal`.
 
+### R31 — The races R28 left → **spawned code shares nothing mutable** (2026-12-19)
+
+R28 made `array` and `map` unsendable, but three ways to share storage between tasks
+never go through a sendable type at all. Each is a compile error:
+
+- **A module-level `var`.** Code reachable from a `spawn` may not read or write one.
+  Reachable is by *mention*: a spawned function reaches every function and method its
+  body names, called or not, transitively. Function values are not sendable, so every
+  function a task can run is one that the code it reaches names.
+- **A captured local.** Closures capture by reference, so a spawned function literal may
+  capture a local only if nothing assigns it after its declaration, in either task.
+  Assigning includes `++`, a compound assignment, storing to a field, and lending it to
+  a `mut` parameter or receiver. The fix is to pass the value as an argument.
+- **A `mut` borrow.** A spawned call may not have a `mut` parameter or receiver: the
+  borrow would outlive the statement that made it.
+
+It also settles that `func` is **not sendable**, since a function value carries its
+captures. A `spawn` therefore names a declared function, a method, or a function literal,
+never a variable holding a function.
+
+*Why:* without these, `n = n + 1` in two tasks is a data race in a program that
+typechecks, which is the hole in goal 1 that R28 claimed to close.
+
+*Cost:* conservative. A module-level `var` that is never assigned is still refused (use a
+`const`), and so is a local assigned only before the `spawn`. *Rejected:* locking every
+module-level `var`, which makes single accesses safe and leaves `n = n + 1` wrong; and
+giving each task its own copy, which silently changes what a `var` means.
+
+*Reversible:* relaxing any of the three only legalizes rejected programs. Chapter 07
+§Sendability. Cases `concurrency/spawn_reaches_module_var`,
+`concurrency/spawn_reaches_module_var_by_mention`,
+`concurrency/spawn_captures_assigned_local`,
+`concurrency/spawn_captures_unassigned_local`, `concurrency/spawn_mut_parameter`,
+`concurrency/spawn_func_value`, `concurrency/chan_of_func_rejected`.
+
+### R32 — Structured concurrency instead of a detached `spawn`? → **no; `spawn` is detached** (2026-12-19)
+
+`main` returning ends the program without waiting for spawned tasks, as chapter 07 says.
+A scope that joins its tasks can be added later as a new form without changing this one.
+(Was Q7.)
+
+### R33 — User-facing generics → **not in v1** (2026-12-19)
+
+`array`, `map`, `chan`, `matrix` and `tuple` remain the only parameterized types. The
+cost is that stdlib helpers are written against concrete types. Adding generics later is
+additive. (Was Q3.)
+
+### R34 — Where do the built-in gates live? → **`stdlib.quantum`** (2026-12-19)
+
+Gates are reached as `quantum.h(q)` after `import stdlib.quantum`. In universe scope, `x`,
+`y`, `z`, `s` and `t` would turn a typo into a Pauli gate instead of an undefined name.
+The cost is a qualifier on every application; `import stdlib.quantum as q` shortens it.
+Chapter 08's examples and the gate-applying `quantum/` cases are requalified in Phase 7.
+(Was Q14.)
+
+### R35 — Are `as` and `default` reserved? → **no, they are contextual** (2026-12-19)
+
+`as` is special only after an import path and `default` only after `case` in a `select`.
+Both are ordinary identifiers elsewhere. Chapter 01 §Keywords. Case
+`lexical/contextual_identifiers`. (Was Q12.)
+
+### R36 — Is `Result[T, E]` in the stdlib? → **no** (2026-12-19)
+
+Error sets (R1) cover what it was wanted for, and it would need generics (R33). (Was Q2.)
+
+### R37 — Are a struct field's methods promoted to the outer struct? → **no** (2026-12-19)
+
+Write the forwarding method. Promotion would make a struct's method set depend on its
+fields' types and needs an ambiguity rule, the start of the method resolution order D2
+removed. It is additive if it is ever wanted. (Was Q29.)
+
 ## Open questions
 
-Unresolved. Do not treat any of these as decided.
-
-### Q29 — Should a struct field's methods be promoted to the outer struct?
-
-Not a question about inheritance: D2 locks Ymir to composition — no classes, no
-inheritance, no method resolution order — and D1 removed interfaces. This is about
-*sugar over composition*. Given
-
-```ymr
-struct Server {
-    log: Logger,
-    port: int,
-}
-```
-
-may `s.info("started")` mean `s.log.info("started")`, as Go's embedding would, or must
-`Server` declare a forwarding method that calls `log.info`?
-
-*For:* delegation boilerplate is the standard ergonomic complaint about
-composition-only languages, and it grows with the number of fields worth delegating to.
-Every forwarding method is a line that says nothing.
-
-*Against:* it adds a name-resolution step over field *types* — which is the thing D2
-removed a method resolution order to avoid — and it makes a struct's method set depend
-on its fields' method sets, so adding a method to `Logger` silently adds one to
-`Server`. Two fields whose types share a method name need an ambiguity rule of their
-own, and that rule is the beginning of a resolution order.
-
-Purely **additive**: a program that writes its forwarding methods by hand stays valid
-and keeps its meaning if promotion is added later, so deferring costs nothing.
-**Blocks nothing**; revisit in Phase 6, where the stdlib is the first place the
-boilerplate would show up.
-
-### Q2 — Is `Result[T, E]` in the stdlib alongside `(T, error)`?
-
-Largely mooted by R1 — error sets cover what `Result` was wanted for. Kept open only
-in case a chaining/combinator API turns out to be wanted. Current lean: no. Requires
-generics (Q3).
-
-### Q3 — Generics: in v1, or after?
-
-`array[T]` and `map[K, V]` are built-in generic types. Whether *users* can write
-`func map(xs, f)` generically is unanswered. Monomorphizing in a bytecode compiler is
-straightforward; the type checker cost is real, and R1 already added to it. Deferring
-means the stdlib is written against concrete types and later needs revision.
-
-
-### Q7 — Structured concurrency instead of Go's detached `spawn`?
-
-`main` returning does not wait for spawned tasks. Go's choice here is widely regarded as
-its worst concurrency decision.
-
-
-### Q14 — Where do the built-in quantum gates live?
-
-[Chapter 08](08-quantum.md) lists `h`, `x`, `y`, `z`, `s`, `t`, `rx`, `ry`, `rz`, `cnot`,
-`cz`, `swap` and `toffoli` as bare `func` signatures without saying what scope they are
-in. Universe scope is the obvious reading and the wrong one: `x`, `y`, `z`, `s` and `t`
-are among the most common variable names in any program, and putting them there means a
-typo'd `x` resolves to the Pauli-X gate instead of being reported as undefined. A local
-binding would shadow them, per chapter 01, but only where one exists.
-
-A `stdlib.quantum` module reached as `quantum.h(q)` avoids that entirely and matches
-chapter 03's rule that every non-local name is traceable to an import. It costs a
-qualifier on every gate application, in a fragment where gate application is most of the
-code. Found while implementing linearity in Phase 2. **Blocks the `quantum/` conformance
-cases and Phase 7**, not Phase 2.
-
-### Q12 — Are `as` and `default` reserved words or contextual identifiers?
-
-`as` (import alias) and `default` (a `select` case) are parsed as contextual identifiers,
-which chapter 01's keyword list does not mention. Either reserve them or document them as
-contextual. Found while implementing Phase 1. **Blocks nothing before Phase 6.**
+None. File the next one here as Q38.
 
 ## Relationship to the legacy implementation
 

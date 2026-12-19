@@ -1,0 +1,21 @@
+#@ case concurrency/spawn_mut_parameter
+#@ spec 07-concurrency.md#what-a-spawned-call-may-reach
+#@ compile-error
+#@ | mut
+
+module spawn_mut_parameter
+
+# A mut borrow lasts for the call, and a spawned call outlives the statement.
+struct Counter {
+    n: int,
+}
+
+func (c: mut Counter) bump() {
+    c.n = c.n + 1
+}
+
+func main() {
+    c := Counter{n: 0}
+    spawn c.bump()
+    print("started")
+}

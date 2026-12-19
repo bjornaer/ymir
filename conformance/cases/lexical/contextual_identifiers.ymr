@@ -1,0 +1,14 @@
+#@ case lexical/contextual_identifiers
+#@ spec 01-lexical.md#keywords
+#@ exit 0
+#@ stdout
+#@ | 3
+
+module contextual_identifiers
+
+# as and default are special only in an import and a select case.
+func main() {
+    as := 1
+    default := 2
+    print(as + default)
+}

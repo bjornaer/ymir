@@ -108,12 +108,12 @@ func (c *checker) resolveGeneric(scope *Scope, x *ast.GenericType) types.Type {
 	name := x.Name.Name
 	arity, known := types.GenericNames[name]
 	if !known {
-		// Not a built-in. Until Q3 answers whether users can declare generic
-		// types, nothing else can be applied to type arguments.
+		// Not a built-in. v1 has no user-declared generic types
+		// (R33), so nothing else can be applied to type arguments.
 		if o, _ := scope.LookupParent(name); o != nil && o.Kind == TypeName {
 			c.hint(x.Name.NamePos,
 				name+" does not take type arguments",
-				"user-defined generic types are not in v1; see open question Q3")
+				"user-defined generic types are not in v1; see resolved question R33")
 		} else {
 			c.errorf(x.Name.NamePos, "undefined type: %s", name)
 		}

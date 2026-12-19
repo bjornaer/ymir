@@ -109,7 +109,7 @@ Circle(2.0)          # enum variant construction
 
 Argument count and types **MUST** match exactly. There are no default parameters, no
 variadic user functions, and no keyword arguments in v1. *(`print` is variadic; it is a
-builtin, and that is a wart to be removed once generics land — see Q3.)*
+builtin, and that is a wart to be removed if generics land; they are not in v1, see R33.)*
 
 A multi-valued call may appear only as the entire right-hand side of a destructuring
 assignment or a `return`. It **MUST NOT** be nested inside another expression:

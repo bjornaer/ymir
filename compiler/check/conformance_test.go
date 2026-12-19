@@ -32,8 +32,8 @@ import (
 // still be required to typecheck — most of the quantum ones are exactly that —
 // so honouring run.py's skip here would silently drop them from the gate.
 var checkerSkips = map[string]string{
-	"quantum/no_cloning":    "applies the gate `h`, and where the built-in gates live is open question Q14",
-	"quantum/qreg_register": "applies the gates `h` and `cnot`; see open question Q14",
+	"quantum/no_cloning":    "applies the gate `h`, and where the built-in gates live is resolved question R34",
+	"quantum/qreg_register": "applies the gates `h` and `cnot`; see resolved question R34",
 }
 
 // want is one expected diagnostic.

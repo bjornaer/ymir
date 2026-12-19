@@ -1,0 +1,23 @@
+#@ case concurrency/spawn_reaches_module_var
+#@ spec 07-concurrency.md#what-a-spawned-call-may-reach
+#@ compile-error
+#@ | module-level var total
+
+module spawn_reaches_module_var
+
+# Two tasks updating one module-level var is a data race, however deep the call
+# that reaches it.
+var total: int = 0
+
+func bump() {
+    total = total + 1
+}
+
+func worker() {
+    bump()
+}
+
+func main() {
+    spawn worker()
+    print("started")
+}

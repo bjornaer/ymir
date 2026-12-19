@@ -93,6 +93,10 @@ func swap(a: mut qubit, b: mut qubit)
 func toffoli(a: mut qubit, b: mut qubit, t: mut qubit)
 ```
 
+These live in `stdlib.quantum`, not in universe scope: a program imports it and writes
+`quantum.h(q)` (resolved question R34). The examples in this chapter omit the qualifier
+and will be requalified when Phase 7 implements them.
+
 Two `mut` borrows in one call **MUST** refer to distinct qubits. `cnot(q, q)` is a
 compile error where aliasing is statically visible, and a panic otherwise.
 

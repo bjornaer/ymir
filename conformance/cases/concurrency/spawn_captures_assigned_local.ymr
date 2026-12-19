@@ -1,0 +1,19 @@
+#@ case concurrency/spawn_captures_assigned_local
+#@ spec 07-concurrency.md#what-a-spawned-call-may-reach
+#@ compile-error
+#@ | captures n
+
+module spawn_captures_assigned_local
+
+# Closures capture by reference, so the two tasks would share n.
+func main() {
+    done := make_chan[bool]()
+    n := 0
+    spawn func() {
+        print(n)
+        done <- true
+    }()
+    n = 1
+    ok := <-done
+    print(ok)
+}

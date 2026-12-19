@@ -46,7 +46,7 @@ var BitEnum = &Named{
 // These are NOT in universe scope. Chapter 08 lists them as bare `func h(...)`
 // signatures without saying where they live, and h, x, y, z, s and t in universe
 // scope would shadow nothing but would make a typo'd `x` resolve to the Pauli-X
-// gate rather than being reported as undefined. See open question Q14; the table
+// gate rather than being reported as undefined. See resolved question R34; the table
 // is kept here so the answer is a one-line change.
 var Gates = map[string]*Func{
 	"h":    qubitGate(1),
@@ -96,7 +96,7 @@ var Predeclared = map[string]Type{
 // the number of type arguments each takes. qreg's argument is a compile-time
 // integer constant rather than a type.
 //
-// A user cannot declare one of these until Q3 is answered; the parser accepts
+// A user cannot declare one of these in v1 (R33); the parser accepts
 // any arity, so the checker enforces these numbers.
 var GenericNames = map[string]int{
 	"array":  1,
@@ -109,7 +109,7 @@ var GenericNames = map[string]int{
 
 // Builtins are the predeclared functions.
 //
-// Most are polymorphic in a way no Func can express before Q3, so the checker
+// Most are polymorphic in a way no Func can express without generics (R33), so the checker
 // types each call ad hoc rather than through Assignable. print is variadic,
 // which chapter 04 calls a wart to be removed once generics land.
 var Builtins = map[string]*Builtin{
