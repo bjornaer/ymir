@@ -5,8 +5,8 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-12-19
-- **Current phase:** Phase 9 (editor support and distribution), built and tested. What is left is to
-  publish: the `v1.0.0` tag, the Homebrew tap and the VS Code marketplace. Every other phase is closed. **v0.1.0** is the last release, and does not have the quantum part.
+- **Current phase:** Phase 9 (editor support and distribution), all but closed: **v1.0.0** is released,
+  on GitHub and Homebrew. Only the VS Code marketplace is left, which needs an account. Every other phase is closed.
 - **Road to the finish:** 9 distribution → **v1.0**.
 - **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **406 passed, 0 failed,
   0 skipped over 406 cases**.
@@ -1774,10 +1774,9 @@ should decide Q7 at the same time.
 - **`release.sh`** builds the archives, checksums and Homebrew formula. `release.yml` runs it on
   every push, then installs the result on Linux, macOS and Windows, and publishes it only
   for a tag, which must match `version` in `cmd/ymir`.
-- **The version is 1.0.0**, and not tagged yet.
-- **To publish v1.0.0:**
-  1. Push the tag `v1.0.0`. The workflow makes the GitHub release.
-  2. Copy `ymir.rb` from that release to `Formula/ymir.rb` in `bjornaer/homebrew-ymir`, and add
-     `brew install bjornaer/ymir/ymir` to the README.
+- **v1.0.0 is out:** steps 1 and 2 below are done, and step 3 is left.
+- **To publish a release:**
+  1. Set `version` in `cmd/ymir` and the extension's `package.json`, and push the tag. The workflow makes the GitHub release.
+  2. Copy `ymir.rb` from that release to `Formula/ymir.rb` in `bjornaer/homebrew-ymir`.
   3. Marketplace, which needs a publisher account: see `editor-support/vscode/README.md`.
 - **Deferred past v1.0:** tree-sitter, Scoop and WinGet, hover and completion.
