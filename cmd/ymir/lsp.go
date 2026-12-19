@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/textproto"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -30,7 +29,7 @@ func cmdLSP(args []string) int {
 		return 2
 	}
 	s := &server{
-		in:        textproto.NewReader(bufio.NewReader(os.Stdin)),
+		in:        bufio.NewReader(os.Stdin),
 		out:       os.Stdout,
 		open:      map[string]document{},
 		published: map[string]bool{},
@@ -43,7 +42,7 @@ func cmdLSP(args []string) int {
 }
 
 type server struct {
-	in  *textproto.Reader
+	in  *bufio.Reader
 	out io.Writer
 
 	open      map[string]document // by absolute path
@@ -84,16 +83,12 @@ type lspDiagnostic struct {
 func (s *server) serve() error {
 	shutdown := false
 	for {
-		header, err := s.in.ReadMIMEHeader()
+		n, err := s.contentLength()
 		if err != nil {
 			return err // including EOF: an editor says `exit` first
 		}
-		n, err := strconv.Atoi(header.Get("Content-Length"))
-		if err != nil || n < 0 {
-			return fmt.Errorf("bad Content-Length %q", header.Get("Content-Length"))
-		}
 		body := make([]byte, n)
-		if _, err := io.ReadFull(s.in.R, body); err != nil {
+		if _, err := io.ReadFull(s.in, body); err != nil {
 			return err
 		}
 		var m message
@@ -121,6 +116,32 @@ func (s *server) serve() error {
 			return err
 		}
 	}
+}
+
+// contentLength reads a message's header.
+//
+// By hand, because net/textproto imports net, which links cgo on Linux, and that
+// turns off the Go runtime's deadlock detection for every `ymir run` (R39).
+func (s *server) contentLength() (int, error) {
+	n := -1
+	for {
+		line, err := s.in.ReadString('\n')
+		if err != nil {
+			return 0, err
+		}
+		if line = strings.TrimSpace(line); line == "" {
+			break
+		}
+		if name, value, _ := strings.Cut(line, ":"); strings.EqualFold(name, "Content-Length") {
+			if n, err = strconv.Atoi(strings.TrimSpace(value)); err != nil {
+				return 0, err
+			}
+		}
+	}
+	if n < 0 {
+		return 0, fmt.Errorf("a message has no Content-Length")
+	}
+	return n, nil
 }
 
 func (s *server) send(v any) error {
