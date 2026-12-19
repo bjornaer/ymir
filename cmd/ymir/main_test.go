@@ -8,25 +8,28 @@ import (
 	"testing"
 )
 
-// TestMain lets the test binary stand in for ymir, which also covers `ymir
-// test` starting itself again for each test.
+// bin is the command, built as a user builds it. Not under -race: on Linux that
+// links cgo, which turns off the deadlock detection these tests rely on.
+var bin string
+
 func TestMain(m *testing.M) {
-	if os.Getenv("YMIR_TEST_AS_CLI") != "" {
-		os.Exit(run())
+	dir, err := os.MkdirTemp("", "ymir")
+	if err != nil {
+		panic(err)
 	}
-	os.Exit(m.Run())
+	bin = filepath.Join(dir, "ymir.exe")
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		panic(string(out))
+	}
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
 }
 
 func ymir(t *testing.T, dir string, args ...string) (out string, code int) {
 	t.Helper()
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(self, args...)
+	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
-	// Under -race every process would otherwise sleep a second before exiting.
-	cmd.Env = append(os.Environ(), "YMIR_TEST_AS_CLI=1", "GORACE=atexit_sleep_ms=0")
 	b, _ := cmd.CombinedOutput()
 	return string(b), cmd.ProcessState.ExitCode()
 }
