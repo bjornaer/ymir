@@ -161,6 +161,8 @@ type Source struct {
 	Path string // for diagnostics
 	Src  string
 	File *ast.File
+
+	Stdlib bool // from the toolchain, not from the module root
 }
 
 // program is what the modules of one program share. Objects and declarations

@@ -57,6 +57,9 @@ type frame struct {
 // Tasks share the program and the output; everything else here is the task's
 // own. They also see the same globals, which spawned code never touches (R31).
 type VM struct {
+	// Args is what os.args() returns.
+	Args []string
+
 	prog    *bytecode.Program
 	stack   []Value
 	frames  []frame
@@ -87,7 +90,8 @@ func New(prog *bytecode.Program, out io.Writer) *VM {
 // form, and Nil otherwise. A *Panic means the program failed at runtime.
 //
 // The program ends when main does, without waiting for spawned tasks (R32), or
-// when any task panics, whatever main is doing at the time (R39).
+// when any task panics or calls os.exit, whatever main is doing at the time
+// (R39). An *Exit means the program chose its status.
 func (v *VM) Run() (Value, error) {
 	type outcome struct {
 		result Value
@@ -205,9 +209,6 @@ func (v *VM) run() error {
 
 		case bytecode.OpStr:
 			x := v.pop()
-			if cyclic(x) {
-				return v.newPanic("cannot render a value that contains itself")
-			}
 			v.push(Str(x.Display()))
 
 		case bytecode.OpMakeEnum:
@@ -406,10 +407,10 @@ func (v *VM) run() error {
 			v.push(MakeCell(v.pop()))
 
 		case bytecode.OpUnbox:
-			v.push(v.pop().AsCell().V)
+			v.push(v.pop().Ref.(reference).load())
 
 		case bytecode.OpSetBoxed:
-			v.stack[f.base+int(in.A)].AsCell().V = v.pop()
+			v.stack[f.base+int(in.A)].Ref.(reference).store(v.pop())
 
 		case bytecode.OpGetUpval:
 			v.push(f.closure.Upvals[in.A].V)
@@ -444,11 +445,52 @@ func (v *VM) run() error {
 			if c == nil {
 				return v.panicf("internal: calling a value that is not a function")
 			}
+			if c.Recv != nil {
+				// A bound method: the receiver is its first argument.
+				v.stack[at] = *c.Recv
+				v.frames = append(v.frames, frame{fn: c.Fn, base: at})
+				break
+			}
 			// Slide the arguments down over the callee, so they are the
 			// frame's first slots exactly as for a direct call.
 			copy(v.stack[at:], v.stack[at+1:])
 			v.stack = v.stack[:len(v.stack)-1]
 			v.frames = append(v.frames, frame{fn: c.Fn, base: at, closure: c})
+
+		case bytecode.OpRefLocal:
+			v.push(Value{Kind: KindCell, Ref: slotRef{v, f.base + int(in.A)}})
+
+		case bytecode.OpRefGlobal:
+			v.push(Value{Kind: KindCell, Ref: placeRef{&v.globals[in.A]}})
+
+		case bytecode.OpRefField:
+			v.push(Value{Kind: KindCell, Ref: placeRef{&v.pop().AsStruct().Fields[in.A]}})
+
+		case bytecode.OpRefIndex:
+			i := v.pop()
+			x := v.pop()
+			if m := x.AsMap(); m != nil {
+				x, ok := m.Get(i)
+				if !ok {
+					return v.panicf("key %s not in map", keyText(i))
+				}
+				v.push(Value{Kind: KindCell, Ref: &entryRef{m, i, x}})
+				break
+			}
+			a := x.AsArray()
+			if err := v.checkIndex(a, i); err != nil {
+				return err
+			}
+			v.push(Value{Kind: KindCell, Ref: elemRef{a, i.N}})
+
+		case bytecode.OpBindMethod:
+			recv := v.pop()
+			v.push(MakeFunc(&Closure{Fn: v.prog.Funcs[in.A], Recv: &recv}))
+
+		case bytecode.OpNative:
+			if err := v.native(v.prog.Natives[in.A], v.stack[f.base:f.base+f.fn.Arity]); err != nil {
+				return err
+			}
 
 		case bytecode.OpMakeTuple:
 			n := int(in.A)
@@ -542,9 +584,6 @@ func (v *VM) doPrint(argc int) error {
 	args := v.stack[len(v.stack)-argc:]
 	parts := make([]string, argc)
 	for i, a := range args {
-		if cyclic(a) {
-			return v.newPanic("cannot render a value that contains itself")
-		}
 		parts[i] = a.Display()
 	}
 	v.stack = v.stack[:len(v.stack)-argc]

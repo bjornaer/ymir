@@ -1,0 +1,11 @@
+#@ case types/tuple_element_not_assignable
+#@ spec 02-types.md#tuplet1-t2
+#@ compile-error
+#@ | immutable
+
+module tuple_element_not_assignable
+
+func main() {
+    t := (1, 2)
+    t.0 = 3
+}

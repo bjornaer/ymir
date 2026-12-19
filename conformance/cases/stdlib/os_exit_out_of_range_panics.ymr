@@ -1,0 +1,14 @@
+#@ case stdlib/os_exit_out_of_range_panics
+#@ spec 10-stdlib.md#stdlibos
+#@ exit 2
+#@ stderr-contains
+#@ | 256
+
+module os_exit_out_of_range_panics
+
+import stdlib.os
+
+# The system would keep only the low byte, and report success.
+func main() {
+    os.exit(256)
+}

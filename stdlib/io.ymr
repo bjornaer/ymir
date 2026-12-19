@@ -1,0 +1,71 @@
+module stdlib.io
+
+# Each carries the path, or "stdin". NotText is input that is not valid UTF-8,
+# which a string must be; Other carries the system's message instead.
+export enum IOError {
+    NotFound(string),
+    Denied(string),
+    NotText(string),
+    Other(string),
+}
+
+# The codes are those of vm/native.go.
+func failure(code: int, path: string, message: string) -> ?IOError {
+    if code == 0 {
+        return nil
+    }
+    if code == 1 {
+        return IOError.NotFound(path)
+    }
+    if code == 2 {
+        return IOError.Denied(path)
+    }
+    if code == 3 {
+        return IOError.NotText(path)
+    }
+    return IOError.Other(message)
+}
+
+func read(path: string) -> (string, int, string) { panic("native") }
+func store(path: string, text: string, at_end: bool) -> (int, string) { panic("native") }
+func next_line() -> (string, int, string) { panic("native") }
+func read_stdin() -> (string, int, string) { panic("native") }
+
+export func read_file(path: string) -> (string, ?IOError) {
+    text, code, message := read(path)
+    return text, failure(code, path, message)
+}
+
+# Creates the file, or replaces what it holds.
+export func write_file(path: string, text: string) -> ?IOError {
+    code, message := store(path, text, false)
+    return failure(code, path, message)
+}
+
+# Creates the file if it does not exist.
+export func append_file(path: string, text: string) -> ?IOError {
+    code, message := store(path, text, true)
+    return failure(code, path, message)
+}
+
+# The next line of stdin without its line ending, or nil at the end.
+export func read_line() -> (?string, ?IOError) {
+    text, code, message := next_line()
+    if code == 5 {
+        return nil, nil
+    }
+    if code != 0 {
+        return nil, failure(code, "stdin", message)
+    }
+    return text, nil
+}
+
+# The rest of stdin.
+export func read_all() -> (string, ?IOError) {
+    text, code, message := read_stdin()
+    return text, failure(code, "stdin", message)
+}
+
+# To stdout and to stderr, adding no newline.
+export func write(text: string) { panic("native") }
+export func write_error(text: string) { panic("native") }

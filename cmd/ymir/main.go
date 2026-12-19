@@ -29,7 +29,7 @@ usage:
   ymir parse [-tokens] <file.ymr>   parse a file and print its syntax tree
   ymir check <file.ymr>            parse and type-check a file
   ymir build -S <file.ymr>         print the bytecode listing
-  ymir run <file.ymr>              type-check, compile and run a file
+  ymir run <file.ymr> [arguments]  type-check, compile and run a file
   ymir version
 
 See PLAN.md and docs/spec/.
@@ -187,8 +187,8 @@ func cmdRun(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if fs.NArg() != 1 {
-		fmt.Fprint(os.Stderr, "usage: ymir run <file.ymr>\n")
+	if fs.NArg() < 1 {
+		fmt.Fprint(os.Stderr, "usage: ymir run <file.ymr> [arguments]\n")
 		return 2
 	}
 
@@ -197,8 +197,14 @@ func cmdRun(args []string) int {
 		return code
 	}
 
-	result, err := vm.New(prog, os.Stdout).Run()
+	machine := vm.New(prog, os.Stdout)
+	machine.Args = fs.Args()[1:]
+	result, err := machine.Run()
 	if err != nil {
+		var exit *vm.Exit
+		if errors.As(err, &exit) {
+			return exit.Code
+		}
 		var p *vm.Panic
 		if errors.As(err, &p) {
 			p.Report(os.Stderr)

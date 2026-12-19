@@ -1,0 +1,30 @@
+#@ case stdlib/read_lines
+#@ spec 10-stdlib.md#stdlibio
+#@ stdin
+#@ | one
+#@ | 
+#@ | three
+#@ exit 0
+#@ stdout
+#@ | [one]
+#@ | []
+#@ | [three]
+#@ | end
+
+module read_lines
+
+import stdlib.io
+
+# An empty line is not the end of the input.
+func main() -> ?io.IOError {
+    while true {
+        line := try io.read_line()
+        if line != nil {
+            print("[" + line + "]")
+        } else {
+            break
+        }
+    }
+    print("end")
+    return nil
+}

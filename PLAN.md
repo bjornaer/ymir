@@ -5,13 +5,12 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-12-19
-- **Current phase:** Phase 6b (stdlib), not started. Phases 0–6a are closed.
-- **Road to the finish:** 6b stdlib, 6c tooling → **v0.1**, a
+- **Current phase:** Phase 6c (tooling), not started. Phases 0–6b are closed.
+- **Road to the finish:** 6c tooling → **v0.1**, a
   usable general-purpose language; then 7 quantum and 9 distribution → **v1.0**.
-- **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **340 passed, 2 failed,
-  3 skipped over 345 cases**. The failures are R30 (Phase 6b), listed in
-  `conformance/expected_failures.txt`; the skips are `quantum/*`.
-- **Blocking:** nothing. R1–R43 are resolved and no question is open.
+- **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **370 passed, 0 failed,
+  3 skipped over 373 cases**. The skips are `quantum/*`.
+- **Blocking:** nothing. R1–R47 are resolved and no question is open.
 
 ---
 
@@ -392,19 +391,13 @@ so nothing there needs correcting first.
 order, and `bytecode.CompileProgram` links them into one program. Multi-file cases pass, one
 per rule in chapter 03 §Imports and §Exports.
 
-### Phase 6b — Stdlib  ← NEXT
+### Phase 6b — Stdlib  ✅ closed 2026-12-19
 
-`stdlib/math.ymr` exists with `PI` and `sqrt`, enough for the tour; a module is added by
-adding a file there.
+`math`, `strings`, `io`, `os` and `time` (chapter 10), embedded in the binary. Declarations
+are in `stdlib/*.ymr`; a body of `panic("native")` there is provided by `vm/native.go`. R30
+is implemented and `expected_failures.txt` is empty.
 
-- Embedded in the binary: `math`, `strings` (with number parsing), `io` (files, stdin),
-  `os` (args, exit), `time`. In Ymir where possible, in Go where it must be. HTTP, server,
-  datetime and collections wait for a program that needs them.
-- **R30: rendering and comparing a value that contains itself.** The runtime panics until
-  then. This empties `expected_failures.txt`.
-- **Done when:** a non-trivial program can be written using only the stdlib.
-
-### Phase 6c — Tooling, and v0.1
+### Phase 6c — Tooling, and v0.1  ← NEXT
 
 - `ymir test` and `ymir fmt`. The lexer discards comments, so `fmt` has to preserve them
   first or it would delete them. Standalone `ymir build` is dropped; `build -S` stays.
@@ -1719,3 +1712,22 @@ should decide Q7 at the same time.
   passes the checker, but the bytecode compiler reports it "not implemented yet". Method values
   (`f := p.get`) do the same. Both must close before v0.1.
 - Suite: **340 passed, 2 failed, 3 skipped** over 345 cases (32 added).
+
+### 2026-12-19 — Phase 6b: the standard library, and the phase closes
+
+- **Runs:** `math`, `strings` (with number parsing), `io` (files, stdin), `os` (args, env,
+  exit), `time` (with `after`, a timeout for `select`). `ymir run f.ymr a b` passes
+  arguments. `stdlib/word_count` is a whole program using only the library.
+- **R30:** a value that contains itself renders with `...` and compares. The rule's wording
+  disagreed with its own example about structs; R30 now says a struct has no identity.
+- **The two gaps Phase 6a recorded are closed:** `mut` parameters work for every type, as
+  references to the caller's variable, field or element, and may be rebound; `p.method` is a
+  function value.
+- **Soundness holes found on the way, all older than this phase:** a non-`mut` parameter
+  could be lent to a `mut` one and written through it, against R25; `append(p.xs, v)` and
+  `p.inner.shift()` did the same through a field; an `int` could be lent as a `?int` and come
+  back `nil`; `s[0] = 65` and `t.0 = 3` passed the checker. All are compile errors (R44).
+- **Harness:** cases may give `args` and `stdin`.
+- **Not in v1:** generic sorting, which waits for generics; `func(mut int)` cannot be
+  written as a type, though a `mut` function can be held in an inferred variable.
+- Suite: **370 passed, 0 failed, 3 skipped** over 373 cases (28 added).

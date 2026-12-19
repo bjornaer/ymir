@@ -64,11 +64,64 @@ type Value struct {
 // frame and every closure over it shares it (see bytecode/funcs.go).
 type Cell struct{ V Value }
 
+// A reference is what the slot of a boxed binding or a `mut` parameter holds
+// (bytecode.OpRefLocal): somewhere a value lives. The others besides Cell never
+// outlive the call they were made for, since a closure may not capture a `mut`
+// parameter and a spawned call may not have one.
+type reference interface {
+	load() Value
+	store(Value)
+}
+
+func (c *Cell) load() Value   { return c.V }
+func (c *Cell) store(x Value) { c.V = x }
+
+// slotRef is a local of a caller. An index, because the stack may move.
+type slotRef struct {
+	vm   *VM
+	slot int
+}
+
+func (r slotRef) load() Value   { return r.vm.stack[r.slot] }
+func (r slotRef) store(x Value) { r.vm.stack[r.slot] = x }
+
+// placeRef is a global or a struct field, neither of which ever moves.
+type placeRef struct{ at *Value }
+
+func (r placeRef) load() Value   { return *r.at }
+func (r placeRef) store(x Value) { *r.at = x }
+
+// elemRef is an array element. The array may be appended to while it is held,
+// which moves its elements but never removes one.
+type elemRef struct {
+	a *Array
+	i int64
+}
+
+func (r elemRef) load() Value   { return r.a.Elems[r.i] }
+func (r elemRef) store(x Value) { r.a.Elems[r.i] = x }
+
+// entryRef is a map entry. If the entry is deleted while it is held, a read
+// still needs a value, so it keeps the last one; a write puts the entry back.
+type entryRef struct {
+	m         *Map
+	key, last Value
+}
+
+func (r *entryRef) load() Value {
+	if x, ok := r.m.Get(r.key); ok {
+		r.last = x
+	}
+	return r.last
+}
+func (r *entryRef) store(x Value) { r.m.Set(r.key, x) }
+
 // A Closure is a function value: the function, and the cells it captured. A
 // declared function is a Closure with no cells.
 type Closure struct {
 	Fn     *bytecode.Function
 	Upvals []*Cell
+	Recv   *Value // the receiver of a method value, `p.get`; else nil
 }
 
 // A Tuple is immutable (chapter 02 §tuple), so copies of the Value may share
@@ -346,7 +399,27 @@ func (v Value) String() string {
 //
 // This is user-visible output, so it is part of the language's observable
 // behaviour and the conformance suite asserts it.
+//
+// A value that contains itself shows `...` where it repeats (R30).
 func (v Value) Display() string {
+	if cyclic(v) {
+		return v.render(&[]Value{})
+	}
+	return v.render(nil)
+}
+
+// render is Display. path is what is being rendered around v, outermost first,
+// or nil for a value known not to contain itself.
+func (v Value) render(path *[]Value) string {
+	if path != nil && (v.Kind == KindArray || v.Kind == KindMap || v.Kind == KindStruct) {
+		for _, p := range *path {
+			if same(p, v) {
+				return "..."
+			}
+		}
+		*path = append(*path, v)
+		defer func() { *path = (*path)[:len(*path)-1] }()
+	}
 	switch v.Kind {
 	case KindNil:
 		return "nil"
@@ -367,7 +440,7 @@ func (v Value) Display() string {
 		s, _ := v.Ref.(string)
 		return s
 	case KindEnum:
-		return v.AsEnum().display()
+		return v.AsEnum().display(path)
 	case KindStruct:
 		s := v.AsStruct()
 		var b strings.Builder
@@ -379,32 +452,32 @@ func (v Value) Display() string {
 			}
 			b.WriteString(s.Type.Fields[i])
 			b.WriteString(": ")
-			b.WriteString(f.element())
+			b.WriteString(f.element(path))
 		}
 		b.WriteByte('}')
 		return b.String()
 	case KindArray:
-		return "[" + joinElements(v.AsArray().Elems) + "]"
+		return "[" + joinElements(v.AsArray().Elems, path) + "]"
 	case KindTuple:
 		elems := v.AsTuple().Elems
 		if len(elems) == 1 {
 			// A one-element tuple is written `(a,)`, and renders that way.
-			return "(" + elems[0].element() + ",)"
+			return "(" + elems[0].element(path) + ",)"
 		}
-		return "(" + joinElements(elems) + ")"
+		return "(" + joinElements(elems, path) + ")"
 	case KindMap:
 		m := v.AsMap()
 		keys, vals := m.Entries()
 		parts := make([]string, len(keys))
 		for i := range keys {
-			parts[i] = keys[i].element() + ": " + vals[i].element()
+			parts[i] = keys[i].element(path) + ": " + vals[i].element(path)
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
 	case KindMatrix:
 		m := v.AsMatrix()
 		rows := make([]string, m.Rows)
 		for i := range rows {
-			rows[i] = "[" + joinElements(m.Elems[i*m.Cols:(i+1)*m.Cols]) + "]"
+			rows[i] = "[" + joinElements(m.Elems[i*m.Cols:(i+1)*m.Cols], path) + "]"
 		}
 		return "[" + strings.Join(rows, ", ") + "]"
 	}
@@ -417,17 +490,17 @@ func (v Value) Display() string {
 // tuple or matrix — where a string is quoted so the output reads back as the
 // same literal (chapter 02 §Rendering, resolved question R12). Everything else,
 // an enum included, renders by its own str().
-func (v Value) element() string {
+func (v Value) element(path *[]Value) string {
 	if v.Kind == KindString {
 		return quote(v.String())
 	}
-	return v.Display()
+	return v.render(path)
 }
 
-func joinElements(vs []Value) string {
+func joinElements(vs []Value, path *[]Value) string {
 	parts := make([]string, len(vs))
 	for i, v := range vs {
-		parts[i] = v.element()
+		parts[i] = v.element(path)
 	}
 	return strings.Join(parts, ", ")
 }
@@ -466,26 +539,29 @@ func quote(s string) string {
 // never qualified, with any payload in parentheses, each element by its own
 // str() and joined by ", ". The predeclared error's Msg renders as its message
 // alone, so `main` returning Error("could not start") writes exactly that.
-func (e *Enum) display() string {
+func (e *Enum) display(path *[]Value) string {
 	if e.Variant.IsError && len(e.Payload) == 1 {
-		return e.Payload[0].Display()
+		return e.Payload[0].render(path)
 	}
 	if len(e.Payload) == 0 {
 		return e.Variant.Name
 	}
 	parts := make([]string, len(e.Payload))
 	for i, p := range e.Payload {
-		parts[i] = p.Display()
+		parts[i] = p.render(path)
 	}
 	return e.Variant.Name + "(" + strings.Join(parts, ", ") + ")"
 }
 
-func allEqual(a, b []Value) bool {
+// A pair is two arrays or two maps being compared.
+type pair struct{ a, b any }
+
+func allEqual(a, b []Value, seen *map[pair]bool) bool {
 	if len(a) != len(b) {
 		return false
 	}
 	for i := range a {
-		if !Equal(a[i], b[i]) {
+		if !equal(a[i], b[i], seen) {
 			return false
 		}
 	}
@@ -519,11 +595,30 @@ func signOf(f float64) string {
 // its elements are, an enum when it is the same variant with equal payloads, a
 // struct when it is the same type with equal fields, a map when it has the same
 // keys with equal values.
+//
+// Every cycle goes through an array or a map, so a pair of those met again is
+// taken as equal, which ends the comparison (R30): had it been found unequal,
+// the whole comparison would already be over.
 func Equal(a, b Value) bool {
+	var seen map[pair]bool // allocated by the first array or map
+	return equal(a, b, &seen)
+}
+
+func equal(a, b Value, seen *map[pair]bool) bool {
 	if a.Kind != b.Kind {
 		// Only nil compares across kinds, and the checker has already required
 		// the other side to be nullable (rule N3).
 		return false
+	}
+	if a.Kind == KindArray || a.Kind == KindMap {
+		p := pair{a.Ref, b.Ref}
+		if (*seen)[p] {
+			return true
+		}
+		if *seen == nil {
+			*seen = map[pair]bool{}
+		}
+		(*seen)[p] = true
 	}
 	switch a.Kind {
 	case KindNil:
@@ -538,14 +633,14 @@ func Equal(a, b Value) bool {
 		return a.String() == b.String()
 	case KindEnum:
 		x, y := a.AsEnum(), b.AsEnum()
-		return x.Variant == y.Variant && allEqual(x.Payload, y.Payload)
+		return x.Variant == y.Variant && allEqual(x.Payload, y.Payload, seen)
 	case KindStruct:
 		x, y := a.AsStruct(), b.AsStruct()
-		return x.Type == y.Type && allEqual(x.Fields, y.Fields)
+		return x.Type == y.Type && allEqual(x.Fields, y.Fields, seen)
 	case KindArray:
-		return allEqual(a.AsArray().Elems, b.AsArray().Elems)
+		return allEqual(a.AsArray().Elems, b.AsArray().Elems, seen)
 	case KindTuple:
-		return allEqual(a.AsTuple().Elems, b.AsTuple().Elems)
+		return allEqual(a.AsTuple().Elems, b.AsTuple().Elems, seen)
 	case KindFunc:
 		// Reference identity (chapter 04). A declared function is one
 		// Closure per program (VM.funcRef), so `f == f` holds.
@@ -557,7 +652,7 @@ func Equal(a, b Value) bool {
 		// "Equal shape and equal elements; different shapes are unequal"
 		// (chapter 04 §Operand typing, resolved question R22).
 		x, y := a.AsMatrix(), b.AsMatrix()
-		return x.Rows == y.Rows && x.Cols == y.Cols && allEqual(x.Elems, y.Elems)
+		return x.Rows == y.Rows && x.Cols == y.Cols && allEqual(x.Elems, y.Elems, seen)
 	case KindMap:
 		x, y := a.AsMap(), b.AsMap()
 		if x.Len() != y.Len() {
@@ -565,7 +660,7 @@ func Equal(a, b Value) bool {
 		}
 		for h, e := range x.entries {
 			f, ok := y.entries[h]
-			if !ok || !Equal(e.val, f.val) {
+			if !ok || !equal(e.val, f.val, seen) {
 				return false
 			}
 		}
@@ -579,9 +674,6 @@ func Equal(a, b Value) bool {
 //
 // Structs have value semantics, but a struct field of array type shares
 // storage, so `append(n.kids, n)` builds a value that contains itself.
-// Rendering or comparing one would recurse forever, which crashes the process
-// rather than failing as a program: the VM panics instead (see OpPrint). What
-// the language *should* do here is open question Q28.
 func cyclic(v Value) bool { return findCycle(v, map[any]bool{}) }
 
 func findCycle(v Value, path map[any]bool) bool {
@@ -616,4 +708,32 @@ func findCycle(v Value, path map[any]bool) bool {
 		}
 	}
 	return false
+}
+
+// same reports whether two values are one, which is what makes a repeat in a
+// rendering. An array or a map is itself by identity. A struct is a value with
+// no identity of its own, so it is the same when its fields are.
+func same(a, b Value) bool {
+	if a.Kind != b.Kind {
+		return false
+	}
+	all := func(x, y []Value) bool {
+		for i := range x {
+			if len(x) != len(y) || !same(x[i], y[i]) {
+				return false
+			}
+		}
+		return len(x) == len(y)
+	}
+	switch a.Kind {
+	case KindStruct:
+		x, y := a.AsStruct(), b.AsStruct()
+		return x == y || x.Type == y.Type && all(x.Fields, y.Fields)
+	case KindEnum:
+		x, y := a.AsEnum(), b.AsEnum()
+		return x == y || x.Variant == y.Variant && all(x.Payload, y.Payload)
+	case KindTuple:
+		return all(a.AsTuple().Elems, b.AsTuple().Elems)
+	}
+	return a == b // primitives by value, the rest by identity
 }

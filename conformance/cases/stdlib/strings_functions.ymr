@@ -1,0 +1,28 @@
+#@ case stdlib/strings_functions
+#@ spec 10-stdlib.md#stdlibstrings
+#@ exit 0
+#@ stdout
+#@ | ["a", "", "b"]
+#@ | ["x", "y"]
+#@ | a-b
+#@ | ab AB aab
+#@ | ha-ha-
+#@ | true false true
+#@ | ["a", "b"] ["b", "a"]
+#@ | 3.14
+
+module strings_functions
+
+import stdlib.strings
+
+func main() {
+    print(strings.split("a,,b", ","))
+    print(strings.fields("  x \t y\n"))
+    print(strings.join(["a", "b"], "-"))
+    print(strings.trim("  ab "), strings.upper("ab"), strings.replace("xxb", "x", "a"))
+    print(strings.repeat("ha-", 2))
+    print(strings.starts_with("abc", "ab"), strings.ends_with("c", "bc"), strings.contains("abc", "b"))
+    xs := ["b", "a"]
+    print(strings.sorted(xs), xs)
+    print(strings.format_float(3.14159, 2))
+}

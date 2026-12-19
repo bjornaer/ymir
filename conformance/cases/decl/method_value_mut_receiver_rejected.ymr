@@ -1,0 +1,21 @@
+#@ case decl/method_value_mut_receiver_rejected
+#@ spec 03-declarations.md#functions-as-values-and-closures
+#@ compile-error
+#@ | shift
+#@ | mut
+
+module method_value_mut_receiver_rejected
+
+struct Point {
+    x: int,
+}
+
+func (p: mut Point) shift() {
+    p.x = p.x + 1
+}
+
+func main() {
+    p := Point{x: 1}
+    f := p.shift
+    f()
+}

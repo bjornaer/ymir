@@ -1,0 +1,13 @@
+#@ case stdlib/os_exit_from_a_task
+#@ spec 10-stdlib.md#stdlibos
+#@ exit 4
+
+module os_exit_from_a_task
+
+import stdlib.os
+
+func main() {
+    ch := make_chan[int]()
+    spawn os.exit(4)
+    print(<-ch)
+}

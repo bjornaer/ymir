@@ -1,0 +1,103 @@
+module stdlib.strings
+
+# Positions and lengths are in bytes, as `len` and `s[i]` are.
+
+export enum ParseError {
+    Invalid(string),
+    OutOfRange(string),
+}
+
+# An empty separator splits between characters.
+export func split(s: string, sep: string) -> array[string] { panic("native") }
+
+# The words of s, separated by any run of whitespace.
+export func fields(s: string) -> array[string] { panic("native") }
+export func join(parts: array[string], sep: string) -> string { panic("native") }
+
+# A new array in ascending byte order.
+export func sorted(xs: array[string]) -> array[string] { panic("native") }
+
+# s without the whitespace at either end.
+export func trim(s: string) -> string { panic("native") }
+export func upper(s: string) -> string { panic("native") }
+export func lower(s: string) -> string { panic("native") }
+export func replace(s: string, old: string, with: string) -> string { panic("native") }
+export func repeat(s: string, count: int) -> string { panic("native") }
+
+# The bytes from start up to but not including end. Panics when out of range,
+# and when either would split a character.
+export func slice(s: string, start: int, end: int) -> string { panic("native") }
+
+# The reverse of the builtin `chars`.
+export func from_chars(cs: array[int]) -> string { panic("native") }
+
+func find(s: string, part: string) -> int { panic("native") }
+
+# Where part first occurs, or nil.
+export func index(s: string, part: string) -> ?int {
+    i := find(s, part)
+    if i < 0 {
+        return nil
+    }
+    return i
+}
+
+export func contains(s: string, part: string) -> bool {
+    return find(s, part) >= 0
+}
+
+export func starts_with(s: string, prefix: string) -> bool {
+    n := len(prefix)
+    if n > len(s) {
+        return false
+    }
+    for i in range(n) {
+        if s[i] != prefix[i] {
+            return false
+        }
+    }
+    return true
+}
+
+export func ends_with(s: string, suffix: string) -> bool {
+    skip := len(s) - len(suffix)
+    if skip < 0 {
+        return false
+    }
+    for i in range(len(suffix)) {
+        if s[skip + i] != suffix[i] {
+            return false
+        }
+    }
+    return true
+}
+
+func scan_int(s: string) -> (int, int) { panic("native") }
+func scan_float(s: string) -> (float, int) { panic("native") }
+
+# A decimal int with an optional sign, and nothing else around it.
+export func parse_int(s: string) -> (int, ?ParseError) {
+    n, code := scan_int(s)
+    if code == 1 {
+        return 0, ParseError.Invalid(s)
+    }
+    if code == 2 {
+        return 0, ParseError.OutOfRange(s)
+    }
+    return n, nil
+}
+
+# Accepts whatever `str` writes for a float, and an int.
+export func parse_float(s: string) -> (float, ?ParseError) {
+    x, code := scan_float(s)
+    if code == 1 {
+        return 0.0, ParseError.Invalid(s)
+    }
+    if code == 2 {
+        return 0.0, ParseError.OutOfRange(s)
+    }
+    return x, nil
+}
+
+# x with exactly this many digits after the point.
+export func format_float(x: float, decimals: int) -> string { panic("native") }

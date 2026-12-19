@@ -1,0 +1,53 @@
+#@ case decl/mut_scalar_parameter
+#@ spec 03-declarations.md#parameter-passing
+#@ exit 0
+#@ stdout
+#@ | 2
+#@ | 3 5
+#@ | 8
+#@ | on
+
+module mut_scalar_parameter
+
+enum Light {
+    Off,
+    On,
+}
+
+struct Box {
+    n: int,
+}
+
+var total: int = 7
+
+func bump(n: mut int) {
+    n = n + 1
+}
+
+func turn_on(l: mut Light) {
+    l = On
+}
+
+func name(l: Light) -> string {
+    match l {
+        Off => return "off",
+        On  => return "on",
+    }
+}
+
+# The parameter refers to the caller's variable, field, element or module var.
+func main() {
+    a := 1
+    bump(a)
+    print(a)
+    b := Box{n: 2}
+    xs := [4]
+    bump(b.n)
+    bump(xs[0])
+    print(b.n, xs[0])
+    bump(total)
+    print(total)
+    l := Off
+    turn_on(l)
+    print(name(l))
+}

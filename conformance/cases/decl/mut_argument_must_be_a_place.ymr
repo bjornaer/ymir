@@ -1,0 +1,14 @@
+#@ case decl/mut_argument_must_be_a_place
+#@ spec 03-declarations.md#parameter-passing
+#@ compile-error
+#@ | mut
+
+module mut_argument_must_be_a_place
+
+func bump(n: mut int) {
+    n = n + 1
+}
+
+func main() {
+    bump(1 + 2)
+}

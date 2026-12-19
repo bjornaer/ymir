@@ -84,6 +84,7 @@ func (l *loader) visit(m *check.Source) *diag.List {
 			return errs
 		}
 		dep, depErrs := parse(found.Path, found.Src)
+		dep.Stdlib = found.Stdlib
 		if !depErrs.Empty() {
 			return depErrs
 		}
@@ -109,7 +110,7 @@ func (l *loader) read(name string) (m *check.Source, problem string) {
 		if err != nil {
 			return nil, "the standard library has no module " + name
 		}
-		return &check.Source{Path: strings.ReplaceAll(name, ".", "/") + ".ymr", Src: string(src)}, ""
+		return &check.Source{Path: strings.ReplaceAll(name, ".", "/") + ".ymr", Src: string(src), Stdlib: true}, ""
 	}
 	path := filepath.Join(l.root, filepath.FromSlash(strings.ReplaceAll(name, ".", "/"))+".ymr")
 	src, err := os.ReadFile(path)

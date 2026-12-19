@@ -1,7 +1,53 @@
 module stdlib.math
 
 export const PI: float = 3.141592653589793
+export const E: float = 2.718281828459045
 
-export func sqrt(x: float) -> float {
-    return x ** 0.5
+export func sqrt(x: float) -> float { panic("native") }
+export func exp(x: float) -> float { panic("native") }
+
+# The natural logarithm, then bases 2 and 10.
+export func log(x: float) -> float { panic("native") }
+export func log2(x: float) -> float { panic("native") }
+export func log10(x: float) -> float { panic("native") }
+
+# Angles are in radians.
+export func sin(x: float) -> float { panic("native") }
+export func cos(x: float) -> float { panic("native") }
+export func tan(x: float) -> float { panic("native") }
+export func asin(x: float) -> float { panic("native") }
+export func acos(x: float) -> float { panic("native") }
+export func atan(x: float) -> float { panic("native") }
+export func atan2(y: float, x: float) -> float { panic("native") }
+
+# `round` takes a half away from zero.
+export func floor(x: float) -> float { panic("native") }
+export func ceil(x: float) -> float { panic("native") }
+export func round(x: float) -> float { panic("native") }
+
+# NaN if any argument is NaN.
+export func abs(x: float) -> float { panic("native") }
+export func min(a: float, b: float) -> float { panic("native") }
+export func max(a: float, b: float) -> float { panic("native") }
+
+# The same for int, which needs its own names without generics.
+export func iabs(n: int) -> int {
+    if n < 0 {
+        return -n
+    }
+    return n
+}
+
+export func imin(a: int, b: int) -> int {
+    if b < a {
+        return b
+    }
+    return a
+}
+
+export func imax(a: int, b: int) -> int {
+    if b > a {
+        return b
+    }
+    return a
 }

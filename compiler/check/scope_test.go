@@ -207,7 +207,7 @@ func TestAssignmentTargets(t *testing.T) {
 		"not mutable")
 
 	// A `mut` parameter is a mutable reference.
-	mustCheckClean(t, "module t\n\nfunc f(n: mut int) {\n    n = 2\n}\n\nfunc main() {\n    f(1)\n}\n")
+	mustCheckClean(t, "module t\n\nfunc f(n: mut int) {\n    n = 2\n}\n\nfunc main() {\n    k := 1\n    f(k)\n}\n")
 
 	mustReport(t, wrap("    undeclared = 1"), "undefined: undeclared")
 }

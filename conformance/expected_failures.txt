@@ -1,7 +1,2 @@
 # Cases known to fail. CI (run.py --expect-failures) fails on any other failure,
 # and on any case listed here that passes: delete its line when it goes green.
-
-# R30 (rendering and comparing a value that contains itself): decided, and
-# implemented in Phase 6. The runtime panics until then.
-types/cyclic_values_compare_equal
-types/str_of_cyclic_value

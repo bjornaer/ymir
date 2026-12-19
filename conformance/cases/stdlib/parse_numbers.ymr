@@ -1,0 +1,33 @@
+#@ case stdlib/parse_numbers
+#@ spec 10-stdlib.md#stdlibstrings
+#@ exit 0
+#@ stdout
+#@ | -42 nil
+#@ | 1.5 nil
+#@ | 0 Invalid(4x)
+#@ | 0 Invalid( 4)
+#@ | 0 OutOfRange(9223372036854775808)
+#@ | 0.0 Invalid()
+
+module parse_numbers
+
+import stdlib.strings
+
+func show_int(s: string) {
+    n, err := strings.parse_int(s)
+    print(n, err)
+}
+
+func show_float(s: string) {
+    x, err := strings.parse_float(s)
+    print(x, err)
+}
+
+func main() {
+    show_int("-42")
+    show_float("1.5")
+    show_int("4x")
+    show_int(" 4")
+    show_int("9223372036854775808")
+    show_float("")
+}

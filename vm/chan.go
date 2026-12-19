@@ -59,6 +59,7 @@ func (o *output) close() {
 // discarded; its panic ends the program.
 func (v *VM) spawn(f frame, argc int) {
 	task := &VM{
+		Args:     v.Args,
 		prog:     v.prog,
 		stack:    append([]Value(nil), v.stack[len(v.stack)-argc:]...),
 		frames:   []frame{f},

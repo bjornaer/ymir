@@ -1,0 +1,17 @@
+#@ case stdlib/time_measures
+#@ spec 10-stdlib.md#stdlibtime
+#@ exit 0
+#@ stdout
+#@ | true
+#@ | true
+
+module time_measures
+
+import stdlib.time
+
+func main() {
+    start := time.clock()
+    time.sleep(0.02)
+    print(time.clock() - start >= 0.02)
+    print(time.now() > 1700000000.0)
+}

@@ -1,0 +1,56 @@
+#@ case stdlib/word_count
+#@ spec 10-stdlib.md#scope
+#@ stdin
+#@ | the cat and the dog
+#@ | the end
+#@ exit 0
+#@ stdout
+#@ | 3 the
+#@ | 1 and
+#@ | 1 cat
+#@ | 1 dog
+#@ | 1 end
+
+module word_count
+
+import stdlib.io
+import stdlib.strings
+
+struct Count {
+    word: string,
+    n: int,
+}
+
+func before(a: Count, b: Count) -> bool {
+    if a.n != b.n {
+        return a.n > b.n
+    }
+    return a.word < b.word
+}
+
+func sort(xs: mut array[Count]) {
+    for i in range(1, len(xs)) {
+        j := i
+        while j > 0 && before(xs[j], xs[j - 1]) {
+            xs[j], xs[j - 1] = xs[j - 1], xs[j]
+            j--
+        }
+    }
+}
+
+func main() -> ?io.IOError {
+    var counts: map[string, int] = {}
+    for w in strings.fields(try io.read_all()) {
+        n, _ := counts[w]
+        counts[w] = n + 1
+    }
+    var all: array[Count] = []
+    for w, n in counts {
+        append(all, Count{word: w, n: n})
+    }
+    sort(all)
+    for c in all {
+        print(c.n, c.word)
+    }
+    return nil
+}

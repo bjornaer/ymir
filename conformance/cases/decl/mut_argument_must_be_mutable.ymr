@@ -1,0 +1,19 @@
+#@ case decl/mut_argument_must_be_mutable
+#@ spec 03-declarations.md#parameter-passing
+#@ compile-error
+#@ | not mutable
+
+module mut_argument_must_be_mutable
+
+func grow(xs: mut array[int]) {
+    append(xs, 1)
+}
+
+func sneak(xs: array[int]) {
+    grow(xs)
+}
+
+func main() {
+    xs := [0]
+    sneak(xs)
+}

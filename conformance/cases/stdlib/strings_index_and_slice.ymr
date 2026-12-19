@@ -1,0 +1,20 @@
+#@ case stdlib/strings_index_and_slice
+#@ spec 10-stdlib.md#stdlibstrings
+#@ exit 0
+#@ stdout
+#@ | 3
+#@ | nil
+#@ | hé
+#@ | hé
+
+module strings_index_and_slice
+
+import stdlib.strings
+
+# Positions are bytes, and é is two of them.
+func main() {
+    print(strings.index("héllo", "l"))
+    print(strings.index("héllo", "z"))
+    print(strings.slice("héllo", 0, 3))
+    print(strings.from_chars(chars("hé")))
+}

@@ -194,14 +194,6 @@ func (c *compiler) store(lhs []ast.Expr, pos token.Position, push func() int) {
 				t.store = func(int32) {} // a deliberate discard (chapter 06)
 				break
 			}
-			if o := c.info.ObjectOf(lhs); o != nil && o.Borrowed && isStorage(o.Type) {
-				// The caller's storage is shared, so element writes, append
-				// and delete reach it; rebinding the caller's variable needs
-				// a reference to the binding itself, which does not exist yet.
-				c.unsupported(pos, "reassigning a `mut` "+o.Type.String()+" parameter")
-				c.endScope(pos)
-				return
-			}
 			if structOf(c.typeOf(lhs)) != nil {
 				// Overwrite the binding's object in place, so a `mut`
 				// parameter updates the caller's binding (see OpMakeStruct).

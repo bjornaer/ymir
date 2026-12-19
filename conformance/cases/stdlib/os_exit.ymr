@@ -1,0 +1,15 @@
+#@ case stdlib/os_exit
+#@ spec 10-stdlib.md#stdlibos
+#@ exit 3
+#@ stdout
+#@ | before
+
+module os_exit
+
+import stdlib.os
+
+func main() {
+    print("before")
+    os.exit(3)
+    print("after")
+}

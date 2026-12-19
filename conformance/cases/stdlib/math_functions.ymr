@@ -1,0 +1,21 @@
+#@ case stdlib/math_functions
+#@ spec 10-stdlib.md#stdlibmath
+#@ exit 0
+#@ stdout
+#@ | 1.5 2.0 1.0
+#@ | 3.0 -3.0 4.0
+#@ | 1.0 2.0
+#@ | 3 4 5
+#@ | 0.0 1.0 0.0
+
+module math_functions
+
+import stdlib.math
+
+func main() {
+    print(math.sqrt(2.25), math.log10(100.0), math.log(math.E))
+    print(math.round(2.5), math.round(-2.5), math.ceil(3.1))
+    print(math.min(1.0, 2.0), math.max(1.0, 2.0))
+    print(math.iabs(-3), math.imax(4, 2), math.imin(9, 5))
+    print(math.sin(0.0), math.cos(0.0), math.atan2(0.0, 1.0))
+}

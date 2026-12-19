@@ -777,9 +777,15 @@ func (c *checker) requireAssignableTarget(scope *Scope, l ast.Expr, what string)
 			c.errorf(t.Pos(), "cannot assign to %s %s of another module", o.Kind, calleeName(t))
 			return
 		}
-		c.requireMutable(rootOf(t), what+" "+t.Sel.Name)
+		c.requireMutable(t, what+" "+t.Sel.Name)
+	case *ast.TupleIndexExpr:
+		c.hint(t.Pos(), "cannot assign to an element of a tuple: a tuple is immutable", "build a new one")
 	case *ast.IndexExpr:
-		c.requireMutable(rootOf(t), what+" an element of "+calleeName(rootOf(t)))
+		if types.Identical(c.info.Types[t.X], types.String) {
+			c.errorf(t.Pos(), "cannot assign to a byte of a string: a string is immutable")
+			return
+		}
+		c.requireMutable(t, what+" an element of "+calleeName(rootOf(t)))
 	}
 
 	if id, ok := l.(*ast.Ident); ok {

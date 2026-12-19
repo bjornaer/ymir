@@ -1,0 +1,24 @@
+#@ case stdlib/read_missing_file
+#@ spec 10-stdlib.md#stdlibio
+#@ args $TMP/none
+#@ exit 1
+#@ stdout
+#@ | not found
+#@ stderr-contains
+#@ | NotFound(
+
+module read_missing_file
+
+import stdlib.io
+import stdlib.os
+
+func main() -> ?io.IOError {
+    path := os.args()[0]
+    _, err := io.read_file(path)
+    match err {
+        NotFound(_) => print("not found"),
+        nil         => print("read it"),
+        _           => print("something else"),
+    }
+    return err
+}

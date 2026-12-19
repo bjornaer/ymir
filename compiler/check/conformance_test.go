@@ -51,6 +51,14 @@ type want struct {
 // Every entry names the milestone that added it, so an unexplained gap is
 // visible.
 var expected = map[string][]want{
+	// Phase 6b — `mut` arguments, method values, immutable elements.
+	"decl/mut_argument_must_be_a_place":       {{13, 10, []string{"mut"}}},
+	"decl/mut_argument_type_is_exact":         {{15, 11, []string{"?int"}}},
+	"decl/mut_argument_must_be_mutable":       {{13, 10, []string{"not mutable"}}},
+	"decl/method_value_mut_receiver_rejected": {{19, 12, []string{"shift", "mut"}}},
+	"types/string_byte_not_assignable":        {{10, 5, []string{"immutable"}}},
+	"types/tuple_element_not_assignable":      {{10, 5, []string{"immutable"}}},
+
 	// Modules. A position may be in a file the case imports.
 	"module/alias_replaces_name":             {{12, 11, []string{"undefined", "geo"}}},
 	"module/assign_to_imported_const":        {{12, 5, []string{"cannot assign", "SCALE"}}},
@@ -403,10 +411,10 @@ func parseHeader(src string) (*header, error) {
 				arg = "no reason given"
 			}
 			h.skip = arg
-		case "spec", "exit", "stdout", "stdout-contains", "stderr-contains":
+		case "spec", "exit", "stdout", "stdout-contains", "stderr-contains", "args", "stdin":
 			// Not consulted here. The output directives are block directives,
 			// so their continuation lines must still be absorbed.
-			if key != "spec" && key != "exit" {
+			if key != "spec" && key != "exit" && key != "args" {
 				var discard []string
 				block = &discard
 			}

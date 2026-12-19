@@ -361,6 +361,20 @@ func (c *checker) selector(scope *Scope, s *ast.SelectorExpr) types.Type {
 		return types.Invalid
 	}
 
+	if f := named.LookupField(s.Sel.Name); f != nil {
+		return f.Type
+	}
+	if m := c.visibleMethod(named, s.Sel); m != nil {
+		// A method value: a function holding a copy of the receiver, which a
+		// `mut` receiver could not write back through (R45).
+		if m.mutRecv {
+			c.hint(s.Sel.Pos(),
+				"method "+s.Sel.Name+" cannot be used as a value, because it borrows its receiver as mut",
+				"wrap the call in a function literal")
+			return types.Invalid
+		}
+		return m.sig
+	}
 	if named.Kind == types.Enum {
 		// "Enum values are inspected only by match. There is no field access,
 		// no cast, and no 'is this variant' predicate." (chapter 02 §Enums)
@@ -368,15 +382,6 @@ func (c *checker) selector(scope *Scope, s *ast.SelectorExpr) types.Type {
 			"an enum value has no fields; "+named.Name+" is inspected only by match",
 			"write `match x { "+s.Sel.Name+" => ... }`")
 		return types.Invalid
-	}
-
-	if f := named.LookupField(s.Sel.Name); f != nil {
-		return f.Type
-	}
-	if m := c.visibleMethod(named, s.Sel); m != nil {
-		// A method value. Chapter 03 makes functions first class, so this is a
-		// func with the receiver already bound.
-		return m.sig
 	}
 	c.errorf(s.Sel.Pos(), "%s has no field or method %s", named.Name, s.Sel.Name)
 	return types.Invalid

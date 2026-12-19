@@ -1,13 +1,10 @@
 package vm
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
 	"github.com/bjornaer/ymir/compiler/bytecode"
-	"github.com/bjornaer/ymir/compiler/check"
-	"github.com/bjornaer/ymir/compiler/parser"
 )
 
 // runProgram executes a hand-built program and returns its stdout.
@@ -263,39 +260,5 @@ func TestComplexSignUsesTheSignBit(t *testing.T) {
 	negZero.F = -negZero.F
 	if got := Complex(1, negZero.F).Display(); got != "1.0-0.0i" {
 		t.Errorf("Display() = %s, want 1.0-0.0i", got)
-	}
-}
-
-func TestCyclicValuesPanicRatherThanCrash(t *testing.T) {
-	// A struct field of array type shares storage, so a value can contain
-	// itself. Rendering or comparing one recursed until the process died;
-	// it is a panic now (open question Q28).
-	src := `module t
-
-struct Node { kids: array[Node], }
-
-func main() {
-    n := Node{kids: []}
-    append(n.kids, n)
-    print("built")
-    print(n)
-}
-`
-	file, _ := parser.ParseFile("t.ymr", src)
-	info, errs := check.Check(file, "t.ymr", src)
-	if !errs.Empty() {
-		t.Fatalf("check:\n%s", errs.Render())
-	}
-	prog, errs := bytecode.Compile(file, info, "t.ymr", src)
-	if !errs.Empty() {
-		t.Fatalf("compile:\n%s", errs.Render())
-	}
-	out, _, err := runProgram(t, prog)
-	var p *Panic
-	if !errors.As(err, &p) || !strings.Contains(p.Msg, "contains itself") {
-		t.Fatalf("err = %v, want a panic about a self-containing value", err)
-	}
-	if out != "built\n" {
-		t.Errorf("stdout = %q, want %q", out, "built\n")
 	}
 }

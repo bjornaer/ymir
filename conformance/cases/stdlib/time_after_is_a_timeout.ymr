@@ -1,0 +1,19 @@
+#@ case stdlib/time_after_is_a_timeout
+#@ spec 10-stdlib.md#stdlibtime
+#@ exit 0
+#@ stdout
+#@ | timeout
+
+module time_after_is_a_timeout
+
+import stdlib.time
+
+func main() {
+    never := make_chan[int]()
+    select {
+        case v := <-never:
+            print(v)
+        case <-time.after(0.01):
+            print("timeout")
+    }
+}

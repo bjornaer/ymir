@@ -126,15 +126,12 @@ func TestUnimplementedConstructsReportRatherThanVanish(t *testing.T) {
 	// to nothing and the program silently did nothing. A construct the checker
 	// accepts but the compiler cannot yet handle must say so, with a position.
 	//
-	// A method value is the probe. As each
-	// milestone lands, this test needs a construct that is still pending —
-	// which is the point: when nothing is left to probe, the compiler has caught
-	// up with the checker.
-	_, errs := compileSrc(t, "module t\n\nstruct P { x: int, }\n\nfunc (p: P) get() -> int { return p.x }\n\nfunc main() {\n    p := P{x: 1}\n    f := p.get\n}\n")
+	// Allocating a qubit is the probe, until Phase 7.
+	_, errs := compileSrc(t, "module t\n\nfunc main() {\n    q := qubit()\n    discard(q)\n}\n")
 	if errs == "" {
-		t.Fatal("a method value compiled silently; it is not implemented yet")
+		t.Fatal("qubit() compiled silently; it is not implemented yet")
 	}
-	for _, want := range []string{"not implemented yet", "t.ymr:9"} {
+	for _, want := range []string{"not implemented yet", "t.ymr:4"} {
 		if !strings.Contains(errs, want) {
 			t.Errorf("diagnostics do not contain %q:\n%s", want, errs)
 		}
@@ -157,22 +154,5 @@ func TestLineTableTracksTheSource(t *testing.T) {
 	chunk := &prog.Funcs[prog.Main].Chunk
 	if got := chunk.LineAt(0); got != 4 {
 		t.Errorf("first instruction is on line %d, want 4; a stack trace would point at the wrong place", got)
-	}
-}
-
-func TestUnsupportedFormsReport(t *testing.T) {
-	// What is left for the compiler to refuse after R12-R27: a `mut`
-	// parameter that is not a struct, array or map needs a reference to the
-	// caller's binding, which the VM does not have, and rebinding a `mut`
-	// array or map parameter needs the same. Each must say so rather than
-	// compile to a guess.
-	for src, want := range map[string]string{
-		"module t\n\nfunc inc(n: mut int) {\n    n = n + 1\n}\n\nfunc main() {\n    k := 1\n    inc(k)\n}\n":                 "`mut` parameter",
-		"module t\n\nfunc f(xs: mut array[int]) {\n    xs = [1]\n}\n\nfunc main() {\n    var ys: array[int]\n    f(ys)\n}\n": "reassigning a `mut` array[int] parameter",
-	} {
-		_, errs := compileSrc(t, src)
-		if !strings.Contains(errs, want) {
-			t.Errorf("diagnostics do not mention %q:\n%s\nsource:\n%s", want, errs, src)
-		}
 	}
 }

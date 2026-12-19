@@ -61,12 +61,32 @@ func CompileProgram(mods []*check.Source, info *check.Info) (*Program, *diag.Lis
 }
 
 func (c *compiler) enter(m *check.Source) {
-	c.file, c.errs = m.Path, diag.NewList(m.Path, m.Src)
+	c.file, c.native, c.errs = m.Path, m.Stdlib, diag.NewList(m.Path, m.Src)
+}
+
+// isNative recognizes a standard library function the VM provides, whose body
+// is written `panic("native")`. Anywhere else that is an ordinary panic.
+func isNative(d *ast.FuncDecl) bool {
+	if len(d.Body.Stmts) != 1 {
+		return false
+	}
+	s, _ := d.Body.Stmts[0].(*ast.ExprStmt)
+	if s == nil {
+		return false
+	}
+	call, _ := s.X.(*ast.CallExpr)
+	if call == nil || len(call.Args) != 1 {
+		return false
+	}
+	fun, _ := call.Fun.(*ast.Ident)
+	lit, _ := call.Args[0].(*ast.BasicLit)
+	return fun != nil && fun.Name == "panic" && lit != nil && lit.Value == "native"
 }
 
 type compiler struct {
 	info    *check.Info
 	file    string // the module being compiled
+	native  bool   // it may hold functions the VM provides
 	errs    *diag.List
 	program *Program
 
@@ -210,6 +230,7 @@ func (c *compiler) initFunction(file *ast.File) {
 	c.locals = c.locals[:0]
 	c.scopes = c.scopes[:0]
 	c.obj = map[*check.Object]int32{}
+	c.markBoxed(file)
 
 	// Every global starts at its type's zero value, before any initializer
 	// runs. Without this a global naming one declared below it read the VM's
@@ -256,15 +277,20 @@ func (c *compiler) function(d *ast.FuncDecl, idx int) {
 	if d.Recv != nil {
 		params = append([]*ast.Param{d.Recv}, params...)
 	}
-	c.checkMutList(params)
+	c.markRefs(params)
 	for _, p := range params {
 		c.addLocal(p.Name.Name, c.info.ObjectOf(p.Name))
 	}
 	c.boxParams(params, d.Name.Pos())
 
-	if d.Body != nil {
-		c.block(d.Body)
+	if c.native && isNative(d) {
+		c.emit(OpNative, int32(len(c.program.Natives)), d.Name.Pos())
+		c.program.Natives = append(c.program.Natives, c.fn.Name)
+		c.emit(OpReturn, int32(len(d.Results)), d.Name.Pos())
+		c.fn.Slots = c.slots
+		return
 	}
+	c.block(d.Body)
 
 	// Every function ends in a return. The checker has already proved that a
 	// function with results returns on every path (chapter 05), so this is

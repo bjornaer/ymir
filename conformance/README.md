@@ -55,6 +55,8 @@ func main() {
 |---|---|
 | `case <id>` | unique identifier; **MUST** match the file's path under `cases/` |
 | `spec <file>#<anchor>` | the spec section this case pins; required |
+| `args <words>` | arguments for the program; `$TMP` in one is an empty directory deleted afterwards |
+| `stdin` + `\| <line>` | what the program reads on stdin, which is otherwise empty |
 | `exit <n>` | required exit code |
 | `exit nonzero` | any non-zero exit code |
 | `stdout` + `\| <line>` | exact expected stdout, line by line |
@@ -85,6 +87,7 @@ it.
 | `errors/` | 06 |
 | `concurrency/` | 07 |
 | `quantum/` | 08 |
+| `stdlib/` | 10 |
 
 ## Rules
 

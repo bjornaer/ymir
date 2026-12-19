@@ -125,10 +125,6 @@ func (v *VM) arith(op bytecode.Op) (bool, error) {
 	// unrestricted type
 	case bytecode.OpEq, bytecode.OpNe:
 		b, a := v.pop(), v.pop()
-		if cyclic(a) || cyclic(b) {
-			// Deep equality would recurse forever; see cyclic() and Q28.
-			return true, v.newPanic("cannot compare a value that contains itself")
-		}
 		eq := Equal(a, b)
 		v.push(Bool(eq == (op == bytecode.OpEq)))
 

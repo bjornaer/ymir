@@ -1,0 +1,14 @@
+#@ case stdlib/os_args
+#@ spec 10-stdlib.md#stdlibos
+#@ args one -two
+#@ exit 0
+#@ stdout
+#@ | ["one", "-two"]
+
+module os_args
+
+import stdlib.os
+
+func main() {
+    print(os.args())
+}

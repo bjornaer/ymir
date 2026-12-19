@@ -1,0 +1,17 @@
+#@ case decl/mut_argument_type_is_exact
+#@ spec 03-declarations.md#parameter-passing
+#@ compile-error
+#@ | ?int
+
+module mut_argument_type_is_exact
+
+func clear(n: mut ?int) {
+    n = nil
+}
+
+# An int may go where a ?int is wanted, but not here: n would become nil.
+func main() {
+    n := 1
+    clear(n)
+    print(n)
+}

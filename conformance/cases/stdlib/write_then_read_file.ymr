@@ -1,0 +1,36 @@
+#@ case stdlib/write_then_read_file
+#@ spec 10-stdlib.md#stdlibio
+#@ args $TMP/f.txt
+#@ exit 0
+#@ stdout
+#@ | ["new", "more", ""]
+
+module write_then_read_file
+
+import stdlib.io
+import stdlib.os
+import stdlib.strings
+
+func main() -> ?error {
+    path := os.args()[0]
+    match save(path) {
+        nil => print(strings.split(load(path), "\n")),
+        _   => return Error("could not write"),
+    }
+    return nil
+}
+
+func save(path: string) -> ?io.IOError {
+    try io.write_file(path, "old\n")
+    try io.write_file(path, "new\n")
+    try io.append_file(path, "more\n")
+    return nil
+}
+
+func load(path: string) -> string {
+    text, err := io.read_file(path)
+    if err != nil {
+        return str(err)
+    }
+    return text
+}

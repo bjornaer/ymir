@@ -1,0 +1,24 @@
+#@ case stdlib/read_all_and_write
+#@ spec 10-stdlib.md#stdlibio
+#@ stdin
+#@ | a
+#@ | b
+#@ exit 0
+#@ stdout
+#@ | a
+#@ | b
+#@ | c
+#@ stderr-contains
+#@ | oops
+
+module read_all_and_write
+
+import stdlib.io
+
+func main() -> ?io.IOError {
+    io.write(try io.read_all())
+    io.write("c")
+    io.write("\n")
+    io.write_error("oops\n")
+    return nil
+}

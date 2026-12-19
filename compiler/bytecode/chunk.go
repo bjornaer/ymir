@@ -143,6 +143,10 @@ type Program struct {
 	// Selects is every select statement's cases, indexed by OpSelect.
 	Selects [][]SelectCase
 
+	// Natives names the functions the VM provides, as module.name, indexed by
+	// OpNative.
+	Natives []string
+
 	// Main indexes Funcs, or is -1 when the module declares no main.
 	Main int
 

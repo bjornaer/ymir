@@ -151,9 +151,16 @@ func (c *compiler) selector(x *ast.SelectorExpr) {
 		c.copyIfStruct(c.typeOf(x), x.Sel.Pos())
 		return
 	}
-	// A method named without being called is a function value, which arrives
-	// with closures.
-	c.unsupported(x.Pos(), "a method value")
+	// A method named without being called: a function value holding a copy of
+	// the receiver. The checker has refused a `mut` receiver here.
+	if recv, ok := c.typeOf(x.X).(*types.Named); ok {
+		if idx, ok := c.methodIdx[methodKey{recv, x.Sel.Name}]; ok {
+			c.expr(x.X)
+			c.emit(OpBindMethod, int32(idx), x.Sel.Pos())
+			return
+		}
+	}
+	c.unsupported(x.Pos(), "this selector")
 }
 
 func (c *compiler) copyIfStruct(t types.Type, pos token.Position) {
@@ -209,47 +216,77 @@ func (c *compiler) methodCall(x *ast.CallExpr, sel *ast.SelectorExpr) (int, bool
 }
 
 // args pushes a call's arguments left to right (chapter 04 §Evaluation
-// order). A `mut` parameter gets the caller's object uncopied, which is what
-// makes it a reference; any other gets a copy.
+// order): a reference to the caller's place for a `mut` parameter, and a copy
+// for any other.
 func (c *compiler) args(fn int, args []ast.Expr) {
 	muts := c.muts[fn]
 	for i, a := range args {
 		if i < len(muts) && muts[i] {
-			c.place(a)
+			c.borrow(a)
 		} else {
 			c.expr(a)
 		}
 	}
 }
 
-// checkMutList reports a `mut` parameter the VM cannot yet honour.
-//
-// A mut struct is a reference by sharing its object. A mut array or map shares
-// its storage, which covers element writes, append and delete; rebinding it is
-// refused where it is written (assign). A mut int or enum would need a reference
-// to the caller's *binding*, which does not exist yet; compiling it as a copy
-// would silently drop the caller's update.
-func (c *compiler) checkMutList(ps []*ast.Param) {
-	for _, p := range ps {
-		if !p.Mut {
-			continue
-		}
-		o := c.info.ObjectOf(p.Name)
-		if o == nil {
-			continue
-		}
-		if !isStorage(o.Type) && structOf(o.Type) == nil {
-			c.unsupported(p.Name.Pos(), "a `mut` parameter that is not a struct, array or map")
-		}
+// borrow pushes what a `mut` parameter receives. A struct is its own object,
+// uncopied; anything else needs a reference to the place that holds it. The
+// checker has required the argument to be a place of exactly the parameter's
+// type, so both sides agree on which it is.
+func (c *compiler) borrow(e ast.Expr) {
+	if structOf(c.typeOf(e)) != nil {
+		c.place(e)
+		return
 	}
+	switch x := e.(type) {
+	case *ast.ParenExpr:
+		c.borrow(x.X)
+		return
+	case *ast.Ident:
+		o := c.info.ObjectOf(x).Origin()
+		if i, ok := c.upvals[o]; ok {
+			c.emit(OpGetUpvalBox, i, x.Pos())
+			return
+		}
+		if slot, ok := c.resolveLocal(x); ok {
+			if c.boxed[o] {
+				c.emit(OpGetLocal, slot, x.Pos()) // already a cell or a reference
+			} else {
+				c.emit(OpRefLocal, slot, x.Pos())
+			}
+			return
+		}
+		if slot, ok := c.globals[o]; ok {
+			c.emit(OpRefGlobal, slot, x.Pos())
+			return
+		}
+	case *ast.SelectorExpr:
+		if _, i := c.field(x); i >= 0 {
+			c.place(x.X)
+			c.emit(OpRefField, int32(i), x.Sel.Pos())
+			return
+		}
+	case *ast.IndexExpr:
+		c.place(x.X)
+		c.expr(x.Index)
+		c.emit(OpRefIndex, 0, x.Rbrack)
+		return
+	}
+	c.errs.Addf(e.Pos(), "internal: a `mut` argument that is not a place")
 }
 
-// isStorage reports whether t is an array or a map: a reference to shared
-// storage (chapter 02 §array[T], §map[K, V]).
-func isStorage(t types.Type) bool {
-	switch t.(type) {
-	case *types.Array, *types.Map:
-		return true
+// isRef reports whether a parameter's slot holds a reference (see borrow).
+func (c *compiler) isRef(p *ast.Param) bool {
+	o := c.info.ObjectOf(p.Name)
+	return p.Mut && o != nil && structOf(o.Type) == nil
+}
+
+// markRefs makes every use of a reference parameter go through it, exactly as
+// a use of a boxed binding goes through its cell.
+func (c *compiler) markRefs(ps []*ast.Param) {
+	for _, p := range ps {
+		if c.isRef(p) {
+			c.boxed[c.info.ObjectOf(p.Name)] = true
+		}
 	}
-	return false
 }

@@ -1,0 +1,15 @@
+#@ case stdlib/os_env
+#@ spec 10-stdlib.md#stdlibos
+#@ exit 0
+#@ stdout
+#@ | true
+#@ | nil
+
+module os_env
+
+import stdlib.os
+
+func main() {
+    print(os.env("PATH") != nil)
+    print(os.env("YMIR_CONFORMANCE_UNSET"))
+}

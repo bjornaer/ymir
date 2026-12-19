@@ -1,0 +1,23 @@
+#@ case decl/mut_array_parameter_rebinds
+#@ spec 03-declarations.md#parameter-passing
+#@ exit 0
+#@ stdout
+#@ | [7]
+#@ | [1, 2]
+
+module mut_array_parameter_rebinds
+
+# Rebinding a `mut` array rebinds the caller's variable. Storage another
+# variable shares is untouched by that, and changed by the append before it.
+func replace(xs: mut array[int]) {
+    append(xs, 2)
+    xs = [7]
+}
+
+func main() {
+    a := [1]
+    b := a
+    replace(a)
+    print(a)
+    print(b)
+}

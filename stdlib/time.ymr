@@ -1,0 +1,25 @@
+module stdlib.time
+
+# Every time is in seconds.
+
+# Since 1970-01-01 UTC.
+export func now() -> float { panic("native") }
+
+# Since the program started. Never goes back, so use it to measure.
+export func clock() -> float { panic("native") }
+
+# Returns at once when seconds is zero or less.
+export func sleep(seconds: float) { panic("native") }
+
+func fire(ch: chan[bool], seconds: float) {
+    sleep(seconds)
+    ch <- true
+}
+
+# A channel that receives true once, after this many seconds: a timeout for
+# `select`.
+export func after(seconds: float) -> chan[bool] {
+    ch := make_chan[bool](1)
+    spawn fire(ch, seconds)
+    return ch
+}

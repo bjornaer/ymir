@@ -210,6 +210,27 @@ const (
 	OpFuncRef
 	OpCallValue
 
+	// --- `mut` parameters. A `mut` struct parameter shares the caller's
+	// object. Any other type is passed as a reference to the caller's place,
+	// which the callee's slot holds like a cell, so OpUnbox and OpSetBoxed
+	// read and write through it.
+	//
+	// OpRefLocal and OpRefGlobal push a reference to local or global A.
+	// OpRefField pops a struct and refers to its field A. OpRefIndex pops an
+	// index and an array or a map, and fails as OpIndex and OpMapGet do.
+	OpRefLocal
+	OpRefGlobal
+	OpRefField
+	OpRefIndex
+
+	// OpBindMethod pops a receiver and pushes a closure over method A with
+	// that receiver bound: the value of `p.get`.
+	OpBindMethod
+
+	// OpNative calls Program.Natives[A] on the running function's parameters
+	// and pushes its results.
+	OpNative
+
 	// --- tuples. Immutable, value semantics (chapter 02 §tuple). OpMakeTuple
 	// pops A elements, first deepest. OpTupleGet pops a tuple and pushes
 	// element A. OpEnumerate pops an array and pushes enumerate(xs), an array
@@ -357,6 +378,12 @@ var opNames = [...]string{
 	OpClosure:     "Closure",
 	OpFuncRef:     "FuncRef",
 	OpCallValue:   "CallValue",
+	OpRefLocal:    "RefLocal",
+	OpRefGlobal:   "RefGlobal",
+	OpRefField:    "RefField",
+	OpRefIndex:    "RefIndex",
+	OpBindMethod:  "BindMethod",
+	OpNative:      "Native",
 	OpMakeTuple:   "MakeTuple",
 	OpTupleGet:    "TupleGet",
 	OpEnumerate:   "Enumerate",

@@ -1,0 +1,29 @@
+#@ case decl/method_value
+#@ spec 03-declarations.md#functions-as-values-and-closures
+#@ exit 0
+#@ stdout
+#@ | 3 12
+#@ | 10
+
+module method_value
+
+struct Point {
+    x: int,
+}
+
+func (p: Point) plus(n: int) -> int {
+    return p.x + n
+}
+
+func apply(f: func(int) -> int) -> int {
+    return f(9)
+}
+
+# The receiver is copied when the value is made.
+func main() {
+    p := Point{x: 1}
+    f := p.plus
+    p.x = 10
+    print(f(2), p.plus(2))
+    print(apply(f))
+}

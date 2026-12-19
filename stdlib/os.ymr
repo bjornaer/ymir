@@ -1,0 +1,18 @@
+module stdlib.os
+
+# What followed the file on the command line.
+export func args() -> array[string] { panic("native") }
+
+# Ends the program at once, in every task. The status must be 0 to 255.
+export func exit(status: int) { panic("native") }
+
+func lookup(name: string) -> (string, bool) { panic("native") }
+
+# An environment variable, or nil when it is not set.
+export func env(name: string) -> ?string {
+    value, ok := lookup(name)
+    if !ok {
+        return nil
+    }
+    return value
+}

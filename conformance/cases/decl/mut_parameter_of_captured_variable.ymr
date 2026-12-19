@@ -1,0 +1,19 @@
+#@ case decl/mut_parameter_of_captured_variable
+#@ spec 03-declarations.md#parameter-passing
+#@ exit 0
+#@ stdout
+#@ | 2
+
+module mut_parameter_of_captured_variable
+
+func bump(n: mut int) {
+    n++
+}
+
+func main() {
+    count := 0
+    inc := func() { bump(count) }
+    inc()
+    inc()
+    print(count)
+}

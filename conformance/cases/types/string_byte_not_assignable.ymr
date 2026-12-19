@@ -1,0 +1,11 @@
+#@ case types/string_byte_not_assignable
+#@ spec 02-types.md#string
+#@ compile-error
+#@ | immutable
+
+module string_byte_not_assignable
+
+func main() {
+    s := "abc"
+    s[0] = 65
+}

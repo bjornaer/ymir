@@ -94,7 +94,7 @@ func (c *compiler) markBoxed(body ast.Node) {
 func (c *compiler) boxParams(params []*ast.Param, pos token.Position) {
 	for _, p := range params {
 		o := c.info.ObjectOf(p.Name)
-		if o == nil || !c.boxed[o] {
+		if o == nil || !c.boxed[o] || c.isRef(p) {
 			continue
 		}
 		slot := c.obj[o]
@@ -262,7 +262,7 @@ func (c *compiler) funcLit(x *ast.FuncLit) {
 	for _, p := range x.Params {
 		c.addLocal(p.Name.Name, c.info.ObjectOf(p.Name))
 	}
-	c.checkMutList(x.Params)
+	c.markRefs(x.Params)
 	c.boxParams(x.Params, x.Pos())
 	c.block(x.Body)
 	c.emit(OpReturn, 0, x.Body.Rbrace)
@@ -286,7 +286,7 @@ func (c *compiler) callValue(x *ast.CallExpr) int {
 	c.expr(x.Fun)
 	for i, a := range x.Args {
 		if sig.MutAt(i) {
-			c.place(a)
+			c.borrow(a)
 		} else {
 			c.expr(a)
 		}

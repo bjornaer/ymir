@@ -1,0 +1,13 @@
+#@ case stdlib/slice_inside_character_panics
+#@ spec 10-stdlib.md#stdlibstrings
+#@ exit nonzero
+#@ stderr-contains
+#@ | character
+
+module slice_inside_character_panics
+
+import stdlib.strings
+
+func main() {
+    print(strings.slice("é", 0, 1))
+}

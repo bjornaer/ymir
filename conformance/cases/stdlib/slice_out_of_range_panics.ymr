@@ -1,0 +1,13 @@
+#@ case stdlib/slice_out_of_range_panics
+#@ spec 10-stdlib.md#stdlibstrings
+#@ exit nonzero
+#@ stderr-contains
+#@ | out of range
+
+module slice_out_of_range_panics
+
+import stdlib.strings
+
+func main() {
+    print(strings.slice("abc", 1, 4))
+}

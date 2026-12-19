@@ -12,6 +12,7 @@ import pathlib
 import shlex
 import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
 CASES = ROOT / "cases"
@@ -30,6 +31,8 @@ class Case:
         self.stderr_contains = None  # list[str] | None
         self.compile_error = None # list[str] | None
         self.skip = None
+        self.args = []            # passed to the program; $TMP is an empty directory
+        self.stdin = []           # empty unless given
         self._parse()
 
     def _parse(self):
@@ -67,6 +70,10 @@ class Case:
                 self.stderr_contains = block = []
             elif key == "compile-error":
                 self.compile_error = block = []
+            elif key == "args":
+                self.args = val.split()
+            elif key == "stdin":
+                self.stdin = block = []
             elif key == "skip":
                 self.skip = val or "no reason given"
             else:
@@ -83,10 +90,15 @@ class Case:
             raise ValueError(f"{self.path}: case id '{self.id}' != path '{expected_id}'")
 
     def run(self, cmd, cwd, timeout):
+        with tempfile.TemporaryDirectory() as tmp:
+            return self._run(cmd, cwd, timeout, [a.replace("$TMP", tmp) for a in self.args])
+
+    def _run(self, cmd, cwd, timeout, args):
         target = self.path if cwd is None else self.path.resolve()
         try:
             p = subprocess.run(
-                shlex.split(cmd) + [str(target)],
+                shlex.split(cmd) + [str(target)] + args,
+                input="".join(l + "\n" for l in self.stdin),
                 capture_output=True, text=True, errors="replace", timeout=timeout, cwd=cwd,
             )
         except subprocess.TimeoutExpired:

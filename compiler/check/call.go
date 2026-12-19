@@ -95,7 +95,7 @@ func (c *checker) call(scope *Scope, x *ast.CallExpr) []types.Type {
 	c.callSig = sig
 	args := c.argTypesWant(scope, x, sig.Params)
 	c.callSig = saved
-	c.checkArgs(x, calleeName(x.Fun), sig.Params, args)
+	c.checkArgs(x, calleeName(x.Fun), sig, args)
 	c.checkNoAliasedBorrows(x, calleeName(x.Fun), sig)
 	return sig.Results
 }
@@ -103,7 +103,7 @@ func (c *checker) call(scope *Scope, x *ast.CallExpr) []types.Type {
 // callWithParams types arguments against known parameter types and checks them.
 func (c *checker) callWithParams(scope *Scope, x *ast.CallExpr, name string, params []types.Type) {
 	args := c.argTypesWant(scope, x, params)
-	c.checkArgs(x, name, params, args)
+	c.checkArgs(x, name, &types.Func{Params: params}, args)
 }
 
 // callWithSig is callWithParams for a signature that carries `mut` markers, so
@@ -113,7 +113,7 @@ func (c *checker) callWithSig(scope *Scope, x *ast.CallExpr, name string, sig *t
 	c.callSig = sig
 	args := c.argTypesWant(scope, x, sig.Params)
 	c.callSig = saved
-	c.checkArgs(x, name, sig.Params, args)
+	c.checkArgs(x, name, sig, args)
 }
 
 // qualifiedCall handles `a.b(...)`: a module member, a qualified enum variant,
@@ -156,7 +156,7 @@ func (c *checker) qualifiedCall(scope *Scope, x *ast.CallExpr, sel *ast.Selector
 	}
 	c.callWithSig(scope, x, recv.String()+"."+sel.Sel.Name, m.sig)
 	if m.mutRecv {
-		c.requireMutable(sel.X, "call "+sel.Sel.Name+", which takes a mut receiver")
+		c.requireBorrowable(sel.X, recv, recv, sel.Sel.Name)
 	}
 	return m.sig.Results, true
 }
@@ -322,12 +322,16 @@ func (c *checker) paramBorrows(i int) bool {
 }
 
 // checkArgs enforces exact arity and assignability.
-func (c *checker) checkArgs(x *ast.CallExpr, name string, params, args []types.Type) {
+func (c *checker) checkArgs(x *ast.CallExpr, name string, sig *types.Func, args []types.Type) {
+	params := sig.Params
 	if !c.wantArity(x, name, len(params), args) {
 		return
 	}
 	for i, p := range params {
-		c.assignableTo(x.Args[i].Pos(), args[i], p, "the call to "+name)
+		ok := c.assignableTo(x.Args[i].Pos(), args[i], p, "the call to "+name)
+		if ok && sig.MutAt(i) {
+			c.requireBorrowable(x.Args[i], args[i], p, name)
+		}
 	}
 }
 
@@ -354,12 +358,41 @@ func calleeName(e ast.Expr) string {
 	return "this call"
 }
 
+// requireBorrowable checks an argument to a `mut` parameter, which the callee
+// may assign: it must be a place, one this code may itself write, and of exactly
+// the parameter's type, since the callee may store any value of that (R44).
+func (c *checker) requireBorrowable(e ast.Expr, got, want types.Type, name string) {
+	switch x := unparen(e).(type) {
+	case *ast.Ident:
+	case *ast.IndexExpr:
+		if types.Identical(c.info.Types[x.X], types.String) {
+			c.errorf(e.Pos(), "cannot pass a byte of a string to the mut parameter of %s: a string is immutable", name)
+			return
+		}
+	case *ast.SelectorExpr:
+		if c.info.Uses[x.Sel] != nil {
+			c.errorf(e.Pos(), "cannot pass %s of another module to the mut parameter of %s", calleeName(x), name)
+			return
+		}
+	default:
+		c.hint(e.Pos(), "the mut parameter of "+name+" needs a variable, a field or an element",
+			"the callee writes to it; bind the value to a variable first")
+		return
+	}
+	if !types.IsInvalid(got) && !types.Identical(got, want) {
+		c.hint(e.Pos(), "cannot pass "+got.String()+" to the mut parameter of "+name+", which is "+want.String(),
+			"the callee may store any "+want.String()+" there, so the types must match exactly")
+		return
+	}
+	c.requireMutable(e, "pass to the mut parameter of "+name)
+}
+
 // requireMutable reports when a mutable receiver is taken from something that
 // cannot provide one.
 func (c *checker) requireMutable(e ast.Expr, what string) {
-	id, ok := e.(*ast.Ident)
+	id, ok := rootOf(e).(*ast.Ident)
 	if !ok {
-		return // a field or index target; M6 tracks their mutability
+		return // reached through a call's result, which nothing else names
 	}
 	o := c.info.Uses[id]
 	if o == nil {
