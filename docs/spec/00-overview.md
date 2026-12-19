@@ -778,13 +778,21 @@ It joins R39's list of what ends a program. Out of range is a panic, because the
 would truncate 256 to 0 and report success. Chapter 10 §stdlib.os. Cases `stdlib/os_exit`,
 `stdlib/os_exit_from_a_task`, `stdlib/os_exit_out_of_range_panics`.
 
+### R48 — How is a program tested? → **`test_*` functions in `*_test.ymr` files, run by `ymir test`** (2026-12-19)
+
+No syntax is added. A test is an ordinary function that panics or returns an error, each run
+as its own program so that one cannot affect the next. *Rejected:* a `test` keyword, and
+letting a test file see what its subject does not export. Chapter 10 §stdlib.testing. Cases
+`stdlib/testing_check`, `stdlib/testing_check_panics`; `cmd/ymir` tests the command itself.
+
+*Invalidates:* R46's list of modules, which gains `testing`.
+
 ## Open questions
 
-None. File the next one here as Q48.
+None. File the next one here as Q49.
 
 ## Relationship to the legacy implementation
 
-`/ymir-legacy-py/` holds the frozen Python implementation. It is a *reference for what
-the language used to do*, not an authority on what it should do. Its known defects are
-catalogued in `/ymir-legacy-py/README.md`; several conformance cases exist specifically
-to assert the opposite of what it does.
+Ymir was first implemented in Python. Where these chapters say "legacy", they mean that
+implementation, whose defects several rules and conformance cases exist to rule out. It was
+deleted before v0.1.0 and is in the git history.

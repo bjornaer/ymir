@@ -19,7 +19,7 @@ Version: **0.1.0-draft** · Status: **in design, nothing frozen**
 | 07 | [Concurrency](07-concurrency.md) | draft | `spawn`, channels, `select` |
 | 08 | [Quantum](08-quantum.md) | draft, unimplemented | `qubit`, linear typing, gates, measurement |
 | 09 | [Grammar](09-grammar.md) | draft | Consolidated EBNF |
-| 10 | [Standard library](10-stdlib.md) | draft | `math`, `strings`, `io`, `os`, `time` |
+| 10 | [Standard library](10-stdlib.md) | draft | `math`, `strings`, `io`, `os`, `testing`, `time` |
 
 ## How to change this spec
 

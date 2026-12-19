@@ -88,6 +88,29 @@ A last line with no newline after it is still a line.
 `exit` panics unless the status is 0 to 255. Systems keep only the low byte, so `exit(256)`
 would otherwise report success.
 
+## `stdlib.testing`
+
+`check(ok, what)` panics, naming `what`, unless `ok` is true.
+
+`ymir test` runs the tests of every file whose name ends in `_test.ymr`. A test is a function
+whose name starts with `test_`, with one of the two forms `main` may have (R9). Each **MUST**
+run as a program of its own, starting from freshly initialized module-level variables. A test
+fails if it panics, returns an error, deadlocks, or calls `os.exit`, whatever the status.
+`ymir test` exits non-zero if a test fails, or if there is nothing to run.
+
+```ymr
+module stack_test
+
+import stdlib.testing
+import stack
+
+func test_pop_empty() {
+    testing.check(stack.empty().pop() == nil, "nothing to pop")
+}
+```
+
+A test file is a module like any other, so it sees only what another module exports.
+
 ## `stdlib.time`
 
 Every time is a `float` in seconds.
