@@ -692,9 +692,34 @@ Write the forwarding method. Promotion would make a struct's method set depend o
 fields' types and needs an ambiguity rule, the start of the method resolution order D2
 removed. It is additive if it is ever wanted. (Was Q29.)
 
+### R38 — Receiving from a closed channel whose element type has no zero value → **panic, or a compile error** (2026-12-19)
+
+Chapter 07 says a closed, drained channel yields the zero value, and an enum, a bare
+union or a `chan` has none (chapter 02). A single-value receive **panics** there; the
+two-value form `v, ok := <-ch` is a **compile error**, as it is for a map (R18). `for v in
+ch` and `case <-ch:` never need the value, so both work for every element type.
+
+Cases `concurrency/receive_closed_without_zero_value_panics`,
+`concurrency/two_value_receive_needs_zero_value`, `concurrency/range_over_channel`.
+
+### R39 — Failure in a concurrent program → **any panic ends it, and a deadlock is reported** (2026-12-19)
+
+- A panic in **any** task ends the whole program, with that task's stack trace and a
+  non-zero status, whatever `main` is doing.
+- When every task is blocked and none can proceed, the program **MUST** report a deadlock
+  on stderr and exit non-zero. It must not hang.
+- `make_chan` with a negative capacity panics.
+- `spawn` takes a declared function, a method or a function literal. A builtin, a
+  conversion or a `try` is a compile error; wrap it in a function literal.
+
+*Why:* a task that fails quietly, or a program that hangs, is the silent failure goal 1
+rules out. Chapter 07 §Tasks. Cases `concurrency/task_panic_ends_program`,
+`concurrency/deadlock_is_reported`, `concurrency/make_chan_negative_capacity_panics`,
+`concurrency/spawn_builtin_rejected`, `concurrency/spawn_try_rejected`.
+
 ## Open questions
 
-None. File the next one here as Q38.
+None. File the next one here as Q40.
 
 ## Relationship to the legacy implementation
 

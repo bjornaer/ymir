@@ -107,7 +107,7 @@ UnaryExpr    = [ "-" | "!" | "<-" ] PostfixExpr
 TryExpr      = "try" PostfixExpr .                (* operand must be a call *)
 PostfixExpr  = PrimaryExpr { CallSuffix | IndexSuffix | SelectorSuffix } .
 CallSuffix   = "(" [ ExprList [ "," ] ] ")" .
-IndexSuffix  = "[" Expr "]" .
+IndexSuffix  = "[" ( Expr | Type ) "]" .                (* Type only after make_chan *)
 SelectorSuffix = "." ( ident | IntLit ) .
 
 PrimaryExpr  = Literal | ident | "(" Expr ")" | CompositeLit | FuncLit .
@@ -153,3 +153,6 @@ Literal      = IntLit | FloatLit | ComplexLit | StringLit | "true" | "false" | "
 
 7. **`try` binds tighter than any binary operator.** `try f() + 1` is `(try f()) + 1`.
    Its operand must be a call, so `try x` for a non-call `x` is a syntax error.
+
+8. **`make_chan[...]`.** The brackets after the name `make_chan` hold a `Type`, so that
+   `make_chan[?int]()` can be written. Everywhere else they hold an `Expr`.

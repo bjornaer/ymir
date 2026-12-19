@@ -282,8 +282,10 @@ panic("unreachable: parser reached state " + str(s))
 The runtime panics on: array or string index out of range, single-value map access on
 an absent key, integer division or modulo by zero, integer overflow (R5), `int()` of a
 NaN/infinite/out-of-range float, `range` with a step of zero, a matrix shape mismatch in
-`@`, `+`, `-` or `*` that was not known statically, send on a closed channel, and close
-of a closed channel. *(This list said "close of a closed or `nil` channel"; a `chan[T]` is
+`@`, `+`, `-` or `*` that was not known statically, send on a closed channel, close
+of a closed channel, a single-value receive from a closed channel whose element type has
+no zero value (R38), and `make_chan` with a negative capacity (R39). A panic in any task
+ends the whole program (chapter 07 §Tasks). *(This list said "close of a closed or `nil` channel"; a `chan[T]` is
 never `nil`, per chapter 02 and resolved question R26.)*
 
 A panic **MUST** write the message and a stack trace to stderr and exit with a

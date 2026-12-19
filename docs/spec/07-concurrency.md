@@ -27,12 +27,18 @@ A spawned call **MUST NOT** be passed a linear value (rule L5, chapter 02), and
 The program exits when `main` returns, **without** waiting for spawned tasks.
 Coordinate with channels if you need to wait (resolved question R32).
 
+A panic in any task ends the whole program, as a panic in `main` does. If every task is
+blocked and none can proceed, the program **MUST** report a deadlock on stderr and exit
+with a non-zero status (resolved question R39).
+
 ## Channels
 
 ```ymr
 ch := make_chan[int]()        # unbuffered (synchronous)
 ch := make_chan[int](10)      # buffered, capacity 10
 ```
+
+A negative capacity panics.
 
 `chan[T]` is a typed conduit. Channels are reference values with **no zero value**
 (chapter 02 §Zero values): `nil` belongs only to nullable types, so a `chan[T]` is never
@@ -64,6 +70,10 @@ After close: further sends **panic**; receives drain the buffer, then yield the 
 value with `ok == false` forever. Closing an already-closed channel panics.
 Only the sending side should close a channel.
 
+An element type with no zero value (chapter 02 §Zero values) has nothing to yield: there a
+single-value receive panics once the channel is closed and drained, and the two-value form
+is a compile error. Use `for v in ch` (resolved question R38).
+
 A closed channel is what makes `for v in ch` terminate:
 
 ```ymr
@@ -83,6 +93,11 @@ select {
     case default:        print("nothing ready")
 }
 ```
+
+A case is one send or one receive. A receive may declare (`v := <-ch`, `v, ok := <-ch`),
+assign (`v = <-ch`), or discard (`<-ch`). Every case's channel, and every value to be sent,
+is evaluated once, in source order, before any case is chosen. There is at most one
+`default`. `break` and `continue` in a case apply to the enclosing loop.
 
 If several cases are ready, one is chosen **pseudo-randomly** — this is normative, to
 prevent starvation and to stop programs depending on case order. With no `default` and
@@ -145,7 +160,8 @@ func main() {
 - A spawned call **MUST NOT** have a `mut` parameter or receiver.
 
 The callee of a `spawn` is a declared function, a method, or a function literal; a
-variable holding a function is not sendable and so cannot be spawned.
+variable holding a function is not sendable and so cannot be spawned. A builtin or a `try`
+cannot be either; wrap it in a function literal.
 
 *This rule may be relaxed later* — an explicit transfer, a copy on send, or an ownership
 transfer that proves the sender gave the value up — and any such relaxation only makes
