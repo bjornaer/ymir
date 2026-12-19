@@ -19,3 +19,19 @@ it starts `ymir lsp` by itself: errors show as you type, and `CTRL-]` goes to a 
 
 **With vim-plug,** either one: `Plug 'bjornaer/ymir', { 'rtp': 'editor-support/vim' }`. Your
 configuration needs `filetype plugin indent on` and `syntax on`, which vim-plug adds.
+
+**With lazy.nvim,** including LazyVim, save this as `~/.config/nvim/lua/plugins/ymir.lua`:
+
+```lua
+return {
+  "bjornaer/ymir",
+  lazy = false,
+  init = function(p)
+    require("lazy.core.loader").ftdetect(p.dir .. "/editor-support/vim")
+  end,
+  config = function(p)
+    vim.opt.rtp:append(p.dir .. "/editor-support/vim")
+    require("lazy.core.loader").packadd(p.dir .. "/editor-support/vim")
+  end,
+}
+```
