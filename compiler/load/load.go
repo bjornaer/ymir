@@ -25,11 +25,17 @@ import (
 // Loading stops at the first file with a problem, and the diagnostics are that
 // file's. err is for an entry file that cannot be read.
 func Load(path string) (mods []*check.Source, errs *diag.List, err error) {
-	src, err := os.ReadFile(path)
+	return LoadWith(path, os.ReadFile)
+}
+
+// LoadWith is Load with something other than the disk to read from: `ymir lsp`
+// checks files that have not been saved. read is given absolute paths.
+func LoadWith(path string, read func(path string) ([]byte, error)) (mods []*check.Source, errs *diag.List, err error) {
+	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, nil, err
 	}
-	abs, err := filepath.Abs(path)
+	src, err := read(abs)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -37,7 +43,7 @@ func Load(path string) (mods []*check.Source, errs *diag.List, err error) {
 	if !errs.Empty() {
 		return nil, errs, nil
 	}
-	l := &loader{done: map[string]bool{}}
+	l := &loader{readFile: read, done: map[string]bool{}}
 	if l.root, errs = moduleRoot(m, abs); !errs.Empty() {
 		return nil, errs, nil
 	}
@@ -48,10 +54,11 @@ func Load(path string) (mods []*check.Source, errs *diag.List, err error) {
 }
 
 type loader struct {
-	root  string // the directory module names are relative to
-	mods  []*check.Source
-	done  map[string]bool
-	stack []string // the chain of imports being followed, for a cycle's message
+	root     string // the directory module names are relative to
+	readFile func(path string) ([]byte, error)
+	mods     []*check.Source
+	done     map[string]bool
+	stack    []string // the chain of imports being followed, for a cycle's message
 }
 
 func parse(name, src string) (*check.Source, *diag.List) {
@@ -113,7 +120,7 @@ func (l *loader) read(name string) (m *check.Source, problem string) {
 		return &check.Source{Path: strings.ReplaceAll(name, ".", "/") + ".ymr", Src: string(src), Stdlib: true}, ""
 	}
 	path := filepath.Join(l.root, filepath.FromSlash(strings.ReplaceAll(name, ".", "/"))+".ymr")
-	src, err := os.ReadFile(path)
+	src, err := l.readFile(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, "no module " + name + ": there is no file " + Display(path)

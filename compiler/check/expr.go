@@ -340,6 +340,7 @@ func (c *checker) selector(scope *Scope, s *ast.SelectorExpr) types.Type {
 			c.errorf(s.Sel.Pos(), "enum %s has no variant %s", named.Name, s.Sel.Name)
 			return types.Invalid
 		}
+		c.info.Links[s.Sel] = c.declAt[v]
 		if len(v.Payload) > 0 {
 			c.hint(s.Sel.Pos(),
 				named.Name+"."+v.Name+" carries "+plural(len(v.Payload), "value")+
@@ -370,6 +371,7 @@ func (c *checker) selector(scope *Scope, s *ast.SelectorExpr) types.Type {
 	}
 
 	if f := named.LookupField(s.Sel.Name); f != nil {
+		c.info.Links[s.Sel] = c.declAt[f]
 		return f.Type
 	}
 	if m := c.visibleMethod(named, s.Sel); m != nil {

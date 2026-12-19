@@ -108,6 +108,9 @@ func (o *Object) Origin() *Object {
 	return o
 }
 
+// ModulePath is the full name of the module a Module object names.
+func (o *Object) ModulePath() string { return o.path }
+
 // Info is the checker's output: everything it learned, keyed by the node it
 // learned it about.
 type Info struct {
@@ -127,6 +130,11 @@ type Info struct {
 	// complex128, bool or string. A constant needs no storage at runtime;
 	// the compiler emits its value wherever it is named.
 	Constants map[*Object]any
+
+	// Links is where the declaration is of each name that Uses does not resolve:
+	// types in type position, fields, methods and variants. Only `ymir lsp`
+	// reads it.
+	Links map[*ast.Ident]token.Position
 }
 
 func newInfo() *Info {
@@ -135,6 +143,7 @@ func newInfo() *Info {
 		Defs:      map[*ast.Ident]*Object{},
 		Uses:      map[*ast.Ident]*Object{},
 		Constants: map[*Object]any{},
+		Links:     map[*ast.Ident]token.Position{},
 	}
 }
 
@@ -192,6 +201,9 @@ type program struct {
 	// methods holds each named type's method set. Methods are not virtual, so
 	// a flat table per type is the whole mechanism (chapter 02 §Structs).
 	methods map[*types.Named]map[string]*method
+
+	// declAt is where each *types.Field and *types.Variant is declared.
+	declAt map[any]token.Position
 }
 
 // checker holds the state of checking one module.
@@ -295,6 +307,7 @@ func Program(mods []*Source) (*Info, *diag.List) {
 		sigs:      map[*ast.FuncDecl]*types.Func{},
 		constVals: map[*Object]constVal{},
 		methods:   map[*types.Named]map[string]*method{},
+		declAt:    map[any]token.Position{},
 	}
 	var errs *diag.List
 	for i, m := range mods {

@@ -76,6 +76,9 @@ func (c *checker) typeNamed(scope *Scope, e ast.Expr) (o *Object, reported bool)
 // method is private to its module unless exported, like any declaration.
 func (c *checker) visibleMethod(recv types.Type, id *ast.Ident) *method {
 	m := c.lookupMethod(recv, id.Name)
+	if m != nil {
+		c.info.Links[id] = m.decl.Name.Pos()
+	}
 	if m != nil && !m.decl.Export && recv.(*types.Named).Module != c.module {
 		c.hint(id.Pos(),
 			"method "+id.Name+" of "+recv.String()+" is not exported by module "+recv.(*types.Named).Module,

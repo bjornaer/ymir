@@ -102,6 +102,7 @@ Use `a` again after that, or leave out `measure(b)`, and it does not compile.
 | `ymir test [path]` | run the `test_*` functions of `*_test.ymr` files |
 | `ymir fmt path` | rewrite files in the standard layout; `-check` only lists them |
 | `ymir build -S file.ymr` | print the bytecode |
+| `ymir lsp` | serve an editor: errors as you type, and go-to-definition |
 
 The [standard library](docs/spec/10-stdlib.md) covers math, strings, files and stdin,
 arguments and environment, time, testing, and quantum gates. There are no user-defined generics, HTTP, or package

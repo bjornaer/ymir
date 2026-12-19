@@ -132,10 +132,9 @@ func (c *checker) resolveTypeBodies(scope *Scope, file *ast.File) {
 					continue
 				}
 				seen[f.Name.Name] = f.Name.Pos()
-				named.Fields = append(named.Fields, &types.Field{
-					Name: f.Name.Name,
-					Type: c.resolveType(scope, f.Type),
-				})
+				ft := &types.Field{Name: f.Name.Name, Type: c.resolveType(scope, f.Type)}
+				c.declAt[ft] = f.Name.Pos()
+				named.Fields = append(named.Fields, ft)
 			}
 
 		case *ast.EnumDecl:
@@ -153,6 +152,7 @@ func (c *checker) resolveTypeBodies(scope *Scope, file *ast.File) {
 				}
 				seen[v.Name.Name] = v.Name.Pos()
 				vt := &types.Variant{Name: v.Name.Name}
+				c.declAt[vt] = v.Name.Pos()
 				for _, p := range v.Payload {
 					vt.Payload = append(vt.Payload, c.resolveType(scope, p))
 				}

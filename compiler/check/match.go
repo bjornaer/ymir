@@ -163,6 +163,7 @@ func (c *checker) resolvePattern(scope *Scope, p *ast.Pattern, members []*types.
 			c.errorf(p.Variant.Pos(), "enum %s has no variant %s", e.Name, p.Variant.Name)
 			return variantKey{}, nil, false
 		}
+		c.info.Links[p.Variant] = c.declAt[v]
 		return variantKey{enum: e, name: v.Name}, v, true
 	}
 
@@ -215,6 +216,7 @@ func (c *checker) resolvePattern(scope *Scope, p *ast.Pattern, members []*types.
 		c.errorf(p.Variant.Pos(), "enum %s has no variant %s", e.Name, p.Variant.Name)
 		return variantKey{}, nil, false
 	}
+	c.info.Links[p.Variant] = c.declAt[v]
 	return variantKey{enum: e, name: v.Name}, v, true
 }
 

@@ -36,6 +36,7 @@ usage:
                                          rewrite files in the standard layout
   ymir build -S <file.ymr>               print the bytecode listing
   ymir parse [-tokens] [-q] <file.ymr>   print the syntax tree
+  ymir lsp                               serve an editor over stdin and stdout
   ymir version
 
 The language is defined in docs/spec/.
@@ -62,6 +63,8 @@ func run() int {
 		return cmdTest(os.Args[2:])
 	case "fmt":
 		return cmdFmt(os.Args[2:])
+	case "lsp":
+		return cmdLSP(os.Args[2:])
 	case "version":
 		fmt.Println("ymir " + version)
 		return 0

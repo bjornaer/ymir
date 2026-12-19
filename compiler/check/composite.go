@@ -239,6 +239,7 @@ func (c *checker) structLit(scope *Scope, x *ast.StructLit) types.Type {
 			c.exprWant(scope, f.Value, nil)
 			continue
 		}
+		c.info.Links[f.Name] = c.declAt[field]
 		if seen[f.Name.Name] {
 			c.errorf(f.Name.Pos(), "field %s is initialized twice", f.Name.Name)
 		}

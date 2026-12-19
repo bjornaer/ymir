@@ -142,6 +142,7 @@ func (c *checker) qualifiedCall(scope *Scope, x *ast.CallExpr, sel *ast.Selector
 				c.argTypes(scope, x)
 				return []types.Type{types.Invalid}, true
 			}
+			c.info.Links[sel.Sel] = c.declAt[v]
 			c.callWithParams(scope, x, named.Name+"."+v.Name, v.Payload)
 			return []types.Type{named}, true
 		}

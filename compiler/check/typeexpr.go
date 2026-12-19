@@ -26,12 +26,12 @@ func (c *checker) resolveType(scope *Scope, t ast.Type) types.Type {
 		return types.Invalid
 
 	case *ast.Ident:
-		return c.resolveTypeName(scope, x.Name, x.NamePos)
+		return c.resolveTypeName(scope, x)
 
 	case *ast.NamedType:
 		parts := x.Name.Parts
 		if len(parts) == 1 {
-			return c.resolveTypeName(scope, parts[0].Name, parts[0].NamePos)
+			return c.resolveTypeName(scope, parts[0])
 		}
 		// A qualified type name, `geo.Point`.
 		o := c.lookup(scope, parts[0].Name, parts[0].NamePos)
@@ -95,7 +95,8 @@ func (c *checker) resolveType(scope *Scope, t ast.Type) types.Type {
 }
 
 // resolveTypeName resolves a bare type name through the scope chain.
-func (c *checker) resolveTypeName(scope *Scope, name string, pos token.Position) types.Type {
+func (c *checker) resolveTypeName(scope *Scope, id *ast.Ident) types.Type {
+	name, pos := id.Name, id.Pos()
 	// The parameterized built-ins are not types until applied. Naming one
 	// bare is a mistake worth its own message.
 	if _, isGeneric := types.GenericNames[name]; isGeneric {
@@ -114,6 +115,7 @@ func (c *checker) resolveTypeName(scope *Scope, name string, pos token.Position)
 		c.errorf(pos, "%s is a %s, not a type", name, o.Kind)
 		return types.Invalid
 	}
+	c.info.Links[id] = o.Pos
 	return o.Type
 }
 

@@ -5,8 +5,8 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-12-19
-- **Current phase:** Phase 9 (editor support and distribution), not started. Every other
-  phase is closed. **v0.1.0** is the last release, and does not have the quantum part.
+- **Current phase:** Phase 9 (editor support and distribution), in progress: `ymir lsp` is
+  done; the session log lists what is left. Every other phase is closed. **v0.1.0** is the last release, and does not have the quantum part.
 - **Road to the finish:** 9 distribution → **v1.0**.
 - **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **406 passed, 0 failed,
   0 skipped over 406 cases**.
@@ -1758,3 +1758,21 @@ should decide Q7 at the same time.
   struct with two linear fields can be built and lent, but never consumed (R50).
 - Suite: **406 passed, 0 failed, 0 skipped** over 406 cases (31 added, 3 unskipped).
 - **Next:** Phase 9, then v1.0.
+
+### 2026-12-19 — Phase 9, first part: `ymir lsp`
+
+- **Runs:** diagnostics and go-to-definition over stdin and stdout, for unsaved text too. It
+  calls the same loader and checker as `ymir check`. `TestLSP` holds a whole session.
+- **Not covered:** go-to-definition into the standard library, which is in the binary and has no
+  file to open. Every open file is checked again on each change.
+- **Left for v1.0, in this order:**
+  1. VS Code client in `editor-support/vscode/`: replace the providers, which are for the Python
+     implementation's language, with a client that starts `ymir lsp`. Rewrite the TextMate
+     grammar from `compiler/token` (it still has `class`, `except`, `async`), and the guides.
+  2. A release script and a workflow on tag: darwin and linux on amd64 and arm64, windows on
+     amd64, with checksums. Name the archives without the version, so that
+     `releases/latest/download/` works. Refuse a tag that differs from `version` in `cmd/ymir`.
+  3. `install.sh` (verifies the checksum) and a Homebrew formula made by the release script.
+     `bjornaer/homebrew-ymir` holds only a README today. Run both in CI.
+  4. Set the version to 1.0.0, and ask before creating the public tag or publishing to
+     Homebrew or the VS Code marketplace.
