@@ -17,3 +17,6 @@ venv/
 
 # Personal notes
 roadmap.md
+
+# Release output
+/dist/

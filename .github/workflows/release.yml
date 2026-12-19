@@ -1,0 +1,98 @@
+name: Release
+
+# Every push builds a whole release and installs it on each system. Pushing a tag
+# vX.Y.Z also publishes it.
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: ./release.sh
+      - name: package the VS Code extension
+        working-directory: editor-support/vscode
+        run: |
+          npm ci
+          npx --yes @vscode/vsce@4.1.1 package --out ../../dist/ymir-vscode.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+  install:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest, windows-latest ]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: install.sh
+        if: runner.os != 'Windows'
+        run: YMIR_DOWNLOAD_URL="file://$PWD/dist" YMIR_INSTALL_DIR="$PWD/bin" ./install.sh
+
+      - name: install.sh refuses a damaged archive
+        if: runner.os != 'Windows'
+        run: |
+          cp -R dist damaged
+          for f in damaged/*.tar.gz; do echo x >>"$f"; done
+          if YMIR_DOWNLOAD_URL="file://$PWD/damaged" YMIR_INSTALL_DIR="$PWD/no" ./install.sh; then exit 1; fi
+          test ! -e no
+
+      - name: unpack
+        if: runner.os == 'Windows'
+        run: mkdir bin && tar -xzf dist/ymir_windows_amd64.tar.gz -C bin
+
+      - name: run programs
+        run: |
+          ./bin/ymir version
+          ./bin/ymir run examples/tour.ymr
+          ./bin/ymir test -v examples
+          ./bin/ymir run conformance/cases/quantum/teleportation_statistics.ymr
+
+      - name: Homebrew formula
+        if: runner.os != 'Windows'
+        run: |
+          [ "$RUNNER_OS" = Linux ] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew tap-new --no-git local/test
+          formula="$(brew --repository local/test)/Formula/ymir.rb"
+          sed "s,https://.*/releases/download/v[^/]*,file://$PWD/dist," dist/ymir.rb >"$formula"
+          brew install local/test/ymir
+          brew test local/test/ymir
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: install
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Ymir $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

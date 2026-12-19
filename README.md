@@ -12,13 +12,19 @@ measurement a compile error, and runs on a built-in simulator.
 
 ## Install
 
-With [Go](https://go.dev/dl/):
+On macOS or Linux:
 
 ```bash
-go install github.com/bjornaer/ymir/cmd/ymir@latest
+curl -fsSL https://raw.githubusercontent.com/bjornaer/ymir/main/install.sh | sh
 ```
 
-Or from a clone: `go build -o bin/ymir ./cmd/ymir`.
+It checks the download and puts `ymir` in `~/.local/bin`. On Windows, unpack
+`ymir_windows_amd64.tar.gz` from the [latest release](https://github.com/bjornaer/ymir/releases/latest).
+With Go: `go install github.com/bjornaer/ymir/cmd/ymir@latest`.
+
+For VS Code, download `ymir-vscode.vsix` from the same release and run
+`code --install-extension ymir-vscode.vsix`. Any other editor can use the language server,
+`ymir lsp`.
 
 ## A look at it
 

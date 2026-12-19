@@ -24,7 +24,7 @@ import (
 )
 
 // version is the release this source is, or is working towards.
-const version = "0.1.0"
+const version = "1.0.0"
 
 const usage = `ymir - the Ymir toolchain
 

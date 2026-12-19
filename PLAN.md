@@ -5,8 +5,8 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-12-19
-- **Current phase:** Phase 9 (editor support and distribution), in progress: `ymir lsp` is
-  done; the session log lists what is left. Every other phase is closed. **v0.1.0** is the last release, and does not have the quantum part.
+- **Current phase:** Phase 9 (editor support and distribution), built and tested. What is left is to
+  publish: the `v1.0.0` tag, the Homebrew tap and the VS Code marketplace. Every other phase is closed. **v0.1.0** is the last release, and does not have the quantum part.
 - **Road to the finish:** 9 distribution → **v1.0**.
 - **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **406 passed, 0 failed,
   0 skipped over 406 cases**.
@@ -78,7 +78,8 @@ stdlib/               EXISTS. Standard library modules in Ymir, embedded in the 
 compiler/bytecode/    EXISTS. Instruction set, chunk, line table, disassembler.
 vm/                   EXISTS. Tagged Value, stack machine, panics.
 
-editor-support/       VSCode extension, outdated. Retargeted at Phase 9.
+editor-support/       VS Code extension: a client for `ymir lsp`, and a grammar.
+release.sh            Builds a release into dist/. install.sh installs one.
 ```
 
 ## 4. The conformance suite is the contract
@@ -433,7 +434,7 @@ With those two, editor support is thin glue:
 |---|---|
 | Neovim | `nvim-lspconfig` entry + `nvim-treesitter` parser registration. Both upstream PRs, no plugin of our own. |
 | Vim (8/legacy) | `ftdetect` + `syntax/ymir.vim`, hand-written regex highlighting. The only place a separate grammar is unavoidable. |
-| VS Code | Thin extension that launches `ymir lsp`. The existing TextMate grammar in `editor-support/vscode/` is retargeted; it predates this spec and is wrong today. |
+| VS Code | Thin extension that launches `ymir lsp`. |
 | Helix, Zed, Emacs (eglot) | Configuration only, given the LSP server and tree-sitter grammar. |
 
 **Deferred past v1.0 (2026-12-19):** tree-sitter, Scoop and WinGet. v1.0 ships release
@@ -442,11 +443,11 @@ go-to-definition) and a thin VS Code client.
 
 **Distribution.** Go cross-compiles from one machine, which is most of why D4 chose it.
 
-- **GitHub Releases** — `ymir_<version>_<os>_<arch>.tar.gz` for
+- **GitHub Releases** — `ymir_<os>_<arch>.tar.gz` for
   darwin/{amd64,arm64}, linux/{amd64,arm64}, windows/amd64, built in CI on tag, with
   checksums. Everything below is a thin wrapper over these artifacts.
-- **curl installer** — `curl -fsSL https://ymir-lang.org/install.sh | sh`: detect
-  os/arch, download, verify the checksum, install to `~/.local/bin` or `/usr/local/bin`.
+- **curl installer** — `install.sh`, served from this repository: detect
+  os/arch, download, verify the checksum, install to `~/.local/bin`.
   Must be readable in one screen and must fail loudly rather than half-installing.
 - **Homebrew** — replace the existing `bjornaer/homebrew-ymir` formula. The current one
   is a Python virtualenv formula and does not survive the rewrite; the new one is a
@@ -1765,14 +1766,18 @@ should decide Q7 at the same time.
   calls the same loader and checker as `ymir check`. `TestLSP` holds a whole session.
 - **Not covered:** go-to-definition into the standard library, which is in the binary and has no
   file to open. Every open file is checked again on each change.
-- **Left for v1.0, in this order:**
-  1. VS Code client in `editor-support/vscode/`: replace the providers, which are for the Python
-     implementation's language, with a client that starts `ymir lsp`. Rewrite the TextMate
-     grammar from `compiler/token` (it still has `class`, `except`, `async`), and the guides.
-  2. A release script and a workflow on tag: darwin and linux on amd64 and arm64, windows on
-     amd64, with checksums. Name the archives without the version, so that
-     `releases/latest/download/` works. Refuse a tag that differs from `version` in `cmd/ymir`.
-  3. `install.sh` (verifies the checksum) and a Homebrew formula made by the release script.
-     `bjornaer/homebrew-ymir` holds only a README today. Run both in CI.
-  4. Set the version to 1.0.0, and ask before creating the public tag or publishing to
-     Homebrew or the VS Code marketplace.
+
+### 2026-12-19 — Phase 9, second part: the editor client, and distribution
+
+- **VS Code:** a client that starts `ymir lsp`, and a new grammar. Checked in VS Code itself:
+  an error shows inline, and go-to-definition lands.
+- **`release.sh`** builds the archives, checksums and Homebrew formula. `release.yml` runs it on
+  every push, then installs the result on Linux, macOS and Windows, and publishes it only
+  for a tag, which must match `version` in `cmd/ymir`.
+- **The version is 1.0.0**, and not tagged yet.
+- **To publish v1.0.0:**
+  1. Push the tag `v1.0.0`. The workflow makes the GitHub release.
+  2. Copy `ymir.rb` from that release to `Formula/ymir.rb` in `bjornaer/homebrew-ymir`, and add
+     `brew install bjornaer/ymir/ymir` to the README.
+  3. Marketplace, which needs a publisher account: see `editor-support/vscode/README.md`.
+- **Deferred past v1.0:** tree-sitter, Scoop and WinGet, hover and completion.
