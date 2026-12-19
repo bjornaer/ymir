@@ -1,0 +1,18 @@
+#@ case quantum/wildcard_arm_not_linear
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | a _ arm would drop a Slot
+
+module wildcard_arm_not_linear
+
+enum Slot { Full(qubit), Empty, }
+
+func main() {
+    match Slot.Full(qubit()) {
+        _ => print(1),
+    }
+    match Slot.Full(qubit()) {
+        Full(_) => print(1),
+        Empty => print(2),
+    }
+}

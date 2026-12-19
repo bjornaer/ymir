@@ -22,7 +22,17 @@ func measureResult(name string) []types.Type {
 }
 
 func (c *checker) builtinCall(scope *Scope, x *ast.CallExpr, name string) []types.Type {
-	args := c.argTypes(scope, x)
+	if name == "adjoint" || name == "controlled" {
+		return c.gateCombinator(scope, x, name)
+	}
+	var args []types.Type
+	if name == "len" {
+		for _, a := range x.Args {
+			args = append(args, c.base(scope, a)) // a length is read, not taken
+		}
+	} else {
+		args = c.argTypes(scope, x)
+	}
 
 	switch name {
 	case "print":
@@ -188,12 +198,16 @@ func (c *checker) builtinCall(scope *Scope, x *ast.CallExpr, name string) []type
 
 	case "measure", "reset", "discard":
 		// The consuming operations of chapter 08 §Allocation and disposal.
-		// Each takes a qubit by value, so the ordinary argument path already
-		// consumed it — there is no borrow here.
+		// Each takes its argument by value, so the ordinary argument path already
+		// consumed it. A register is released whole, and measured by measure_all.
 		if !c.wantArity(x, name, 1, args) {
 			return measureResult(name)
 		}
-		if _, isQubit := args[0].(*types.Qubit); !isQubit && !types.IsInvalid(args[0]) {
+		_, ok := args[0].(*types.Qubit)
+		if _, isReg := args[0].(*types.QReg); isReg && name != "measure" {
+			ok = true
+		}
+		if !ok && !types.IsInvalid(args[0]) {
 			c.errorf(x.Args[0].Pos(), "%s needs a qubit, got %s", name, args[0])
 		}
 		return measureResult(name)

@@ -38,6 +38,7 @@ const (
 	KindCell // a captured binding's box; never a user-visible value
 	KindMatrix
 	KindChan
+	KindQubit // N is a handle into the task's qstate
 )
 
 // A Value is any Ymir value at runtime.

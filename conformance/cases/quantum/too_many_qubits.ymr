@@ -1,0 +1,12 @@
+#@ case quantum/too_many_qubits
+#@ spec 08-quantum.md#execution
+#@ exit 2
+#@ stderr-contains
+#@ | panic: a task can hold at most
+
+module too_many_qubits
+
+func main() {
+    r := qreg[1000]()
+    discard(r)
+}

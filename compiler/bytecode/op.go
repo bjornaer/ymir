@@ -290,6 +290,25 @@ const (
 	OpSpawn
 	OpSpawnValue
 
+	// --- quantum (chapter 08). A qubit is a handle into the running task's
+	// state vector, and a qreg is an array of them. No Ymir code may assign
+	// either, so a `mut` one is passed as the handle, not as a reference.
+
+	// OpQubit pushes a new qubit, or a register of A when A is not 0.
+	OpQubit
+	// OpMeasure pops a qubit and pushes its bit, or a register and an array.
+	OpMeasure
+	// OpRelease pops a qubit or a register and frees it.
+	OpRelease
+	// OpDistinct panics if two of the values it looks at share a qubit. Bit i of
+	// A selects the value i below the top of the stack. Nothing is popped.
+	OpDistinct
+	// OpGateBegin starts holding back the gates that run, and OpGateEnd applies
+	// what was held: inverted and in reverse when A is 0, and when A is 1 under
+	// the control of the qubit in slot 0.
+	OpGateBegin
+	OpGateEnd
+
 	// OpHalt ends execution. Emitted at the end of the entry sequence.
 	OpHalt
 )
@@ -411,6 +430,12 @@ var opNames = [...]string{
 	OpSelect:      "Select",
 	OpSpawn:       "Spawn",
 	OpSpawnValue:  "SpawnValue",
+	OpQubit:       "Qubit",
+	OpMeasure:     "Measure",
+	OpRelease:     "Release",
+	OpDistinct:    "Distinct",
+	OpGateBegin:   "GateBegin",
+	OpGateEnd:     "GateEnd",
 	OpHalt:        "Halt",
 }
 
@@ -431,6 +456,7 @@ func (o Op) HasOperand() bool {
 		OpMakeStruct, OpGetField, OpSetField, OpMakeArray, OpRange, OpMakeMap,
 		OpSetBoxed, OpGetUpval, OpSetUpval, OpGetUpvalBox, OpClosure, OpFuncRef,
 		OpCallValue, OpMakeTuple, OpTupleGet, OpDup, OpMakeMatrix,
+		OpQubit, OpDistinct, OpGateEnd,
 		OpMakeChan, OpRecv, OpSelect, OpSpawn, OpSpawnValue:
 		return true
 	}

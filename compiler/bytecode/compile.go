@@ -40,6 +40,7 @@ func CompileProgram(mods []*check.Source, info *check.Info) (*Program, *diag.Lis
 		methodIdx: map[methodKey]int{},
 		muts:      map[int][]bool{},
 		fnOf:      map[*ast.FuncDecl]int{},
+		gates:     map[gateKey]int{},
 	}
 	// Every function of every module needs an index before any body is compiled.
 	for _, m := range mods {
@@ -99,6 +100,7 @@ type compiler struct {
 	methodIdx map[methodKey]int        // method -> index into Program.Funcs
 	muts      map[int][]bool           // function index -> which params are `mut`, receiver first
 	fnOf      map[*ast.FuncDecl]int    // every declared function or method -> its index
+	gates     map[gateKey]int          // adjoint and controlled gates (quantum.go)
 
 	fn     *Function // the function being compiled
 	locals []local   // its locals, innermost last

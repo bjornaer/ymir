@@ -1,0 +1,16 @@
+#@ case quantum/borrowed_not_consumed
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | cannot consume q, which is borrowed
+
+module borrowed_not_consumed
+
+func release(q: mut qubit) {
+    discard(q)
+}
+
+func main() {
+    q := qubit()
+    release(q)
+    discard(q)
+}

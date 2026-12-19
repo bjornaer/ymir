@@ -46,10 +46,6 @@ jobs:
             if grep -q '^#@ compile-error' "$f"; then
               continue
             fi
-            case "$f" in
-              */quantum/no_cloning.ymr|*/quantum/qreg_register.ymr)
-                continue ;;   # gate names are unresolved; resolved by R34, implemented in Phase 7
-            esac
             if ! ./bin/ymir check -q "$f"; then
               echo "::error file=$f::case must type-check but does not"
               fail=1

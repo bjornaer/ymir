@@ -38,11 +38,11 @@ comments means that one; `git show 39bb651:ymir-legacy-py/README.md` lists its d
 
 ## Things that look wrong but are intentional
 
-- `docs/spec/08-quantum.md` specifies a fragment nothing implements. That is decision
-  D3: linear typing constrains the type checker's core design and cannot be retrofitted.
-- The linearity machinery (chapter 02, rules L1–L6) is built in Phase 2, months before
-  any linear type exists. Same reason.
-- The `quantum/` conformance cases are skipped until Phase 7. Every other case passes.
+- `_ = qubit()`, `q = qubit()` and a `_` arm over a linear value are compile errors
+  (R49): each would lose a qubit. Same for moving one qubit out of a register (R50).
+- A `gate` body may not call an ordinary function, even a pure one (R51). Editing that
+  function must not be able to break a gate in another module.
+- `reset` and `discard` run the same instruction. Nothing can observe the difference.
 
 ## Commands
 

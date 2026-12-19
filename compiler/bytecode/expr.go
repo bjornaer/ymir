@@ -330,6 +330,16 @@ func (c *compiler) call(x *ast.CallExpr) int {
 			c.makeChan(x)
 			return 1
 		}
+		if reg, ok := c.typeOf(x).(*types.QReg); ok && isIdent(idx.X, "qreg") {
+			c.emit(OpQubit, int32(reg.N), x.Pos())
+			return 1
+		}
+	}
+
+	if idx, ok := c.combined(x.Fun); ok {
+		c.args(idx, x.Args)
+		c.emit(OpCall, int32(idx), x.Fun.Pos())
+		return 0
 	}
 
 	if idx, ok := c.funcIdx[c.denoted(x.Fun)]; ok {
@@ -348,6 +358,9 @@ func (c *compiler) call(x *ast.CallExpr) int {
 			case "int", "float", "complex":
 				c.conversion(id.Name, x)
 				return 1
+			case "qubit":
+				c.emit(OpQubit, 0, id.Pos())
+				return 1
 			}
 		}
 
@@ -358,6 +371,9 @@ func (c *compiler) call(x *ast.CallExpr) int {
 			builtin = id.Name
 		}
 		if n, ok := c.arrayBuiltin(builtin, x); ok {
+			return n
+		}
+		if n, ok := c.quantumBuiltin(builtin, x); ok {
 			return n
 		}
 		switch builtin {

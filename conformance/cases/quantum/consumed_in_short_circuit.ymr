@@ -1,0 +1,12 @@
+#@ case quantum/consumed_in_short_circuit
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | q is consumed only if the right side of && runs
+
+module consumed_in_short_circuit
+
+func main() {
+    q := qubit()
+    both := false && measure(q) == bit.One
+    print(both)
+}

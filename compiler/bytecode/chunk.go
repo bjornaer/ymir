@@ -147,6 +147,10 @@ type Program struct {
 	// OpNative.
 	Natives []string
 
+	// Bit is the Zero and One variants of `bit`, which OpMeasure yields. Both are
+	// nil in a program that measures nothing.
+	Bit [2]*Variant
+
 	// Main indexes Funcs, or is -1 when the module declares no main.
 	Main int
 

@@ -1,0 +1,14 @@
+#@ case quantum/struct_field_moves
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | use of moved value p
+
+module struct_field_moves
+
+struct Pair { q: qubit, n: int, }
+
+func main() {
+    p := Pair{q: qubit(), n: 1}
+    discard(p.q)
+    print(p.n)
+}

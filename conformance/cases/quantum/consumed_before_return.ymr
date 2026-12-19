@@ -1,0 +1,30 @@
+#@ case quantum/consumed_before_return
+#@ spec 02-types.md#linearity-rules
+#@ exit 0
+#@ stdout
+#@ | 1 2
+
+module consumed_before_return
+
+# The branch that returns does not reach discard(q), so it need not agree.
+func f(early: bool) -> int {
+    q := qubit()
+    if early {
+        discard(q)
+        return 1
+    }
+    for i in range(3) {
+        r := qubit()
+        if i == 1 {
+            discard(r)
+            break
+        }
+        discard(r)
+    }
+    discard(q)
+    return 2
+}
+
+func main() {
+    print(f(true), f(false))
+}

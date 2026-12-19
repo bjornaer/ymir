@@ -1,0 +1,18 @@
+#@ case quantum/live_at_return
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | q is not consumed on this path
+
+module live_at_return
+
+func f(early: bool) {
+    q := qubit()
+    if early {
+        return
+    }
+    discard(q)
+}
+
+func main() {
+    f(true)
+}

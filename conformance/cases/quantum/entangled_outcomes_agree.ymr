@@ -1,0 +1,30 @@
+#@ case quantum/entangled_outcomes_agree
+#@ spec 08-quantum.md#measurement
+#@ exit 0
+#@ stdout
+#@ | 0 true
+
+module entangled_outcomes_agree
+
+import stdlib.quantum
+
+
+func main() {
+    quantum.seed(1)
+    differ := 0
+    ones := 0
+    for i in range(1000) {
+        a := qubit()
+        b := qubit()
+        quantum.h(a)
+        quantum.cnot(a, b)
+        first := measure(a)
+        if first != measure(b) {
+            differ += 1
+        }
+        if first == bit.One {
+            ones += 1
+        }
+    }
+    print(differ, ones > 440 && ones < 560)
+}

@@ -50,9 +50,9 @@ Do not relitigate these. If a task seems to require it, stop and say so.
 - **D2 — Structs and enums, destructured by `match`.** No classes, no inheritance.
   `match` is exhaustive. *Why:* exhaustiveness makes a forgotten measurement outcome or
   error case a compile error.
-- **D3 — The quantum chapter is normative now, implemented at Phase 7.** *Why:* linear
+- **D3 — The quantum chapter was normative before it was implemented.** *Why:* linear
   typing constrains how bindings, assignment, calls, and scope exit are defined. It
-  cannot be bolted onto a finished type checker. Build the L1–L6 machinery in Phase 2.
+  cannot be bolted onto a finished type checker.
 - **D4 — Bytecode VM in Go.** *Why over LLVM:* users would need a toolchain and linker,
   optimization dominates compile time, native codegen is per-architecture work — all
   three contradict the "trivial install, fast compile" goal. *Why Go over Rust:*

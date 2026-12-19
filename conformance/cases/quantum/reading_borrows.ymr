@@ -1,0 +1,25 @@
+#@ case quantum/reading_borrows
+#@ spec 02-types.md#linearity-rules
+#@ exit 0
+#@ stdout
+#@ | 2
+#@ | 3
+
+module reading_borrows
+
+struct Pair { q: qubit, n: int, }
+
+func (p: mut Pair) bump() {
+    p.n += 1
+}
+
+func main() {
+    p := Pair{q: qubit(), n: 1}
+    p.bump()
+    print(p.n)
+    discard(p.q)
+
+    r := qreg[3]()
+    print(len(r))
+    discard(r)
+}

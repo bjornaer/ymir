@@ -1,0 +1,102 @@
+#@ case quantum/gate_effects
+#@ spec 08-quantum.md#user-defined-gates
+#@ exit 0
+#@ stdout
+#@ | x y z 110
+#@ | z s t 111
+#@ | rx ry rz 111
+#@ | half turns 010
+#@ | cnot 110
+#@ | cz 110
+#@ | swap 001
+#@ | toffoli 10 100
+#@ | toffoli 11 111
+
+module gate_effects
+
+# Deterministic checks of each built-in gate: what it does to |0> and |1>, or,
+# for a phase, what it does between two Hadamards.
+import stdlib.math
+import stdlib.quantum
+
+func show(name: string, r: qreg[3]) {
+    out := ""
+    for b in measure_all(r) {
+        match b {
+            Zero => { out += "0" },
+            One => { out += "1" },
+        }
+    }
+    print(name, out)
+}
+
+func main() {
+    a := qreg[3]()
+    quantum.x(a[0])
+    quantum.y(a[1])
+    quantum.z(a[2])
+    show("x y z", a)
+
+    b := qreg[3]()                  # hzh = x, h s s h = x, h tttt h = x
+    for i in range(3) {
+        quantum.h(b[i])
+    }
+    quantum.z(b[0])
+    quantum.s(b[1])
+    quantum.s(b[1])
+    for i in range(4) {
+        quantum.t(b[2])
+    }
+    for i in range(3) {
+        quantum.h(b[i])
+    }
+    show("z s t", b)
+
+    c := qreg[3]()
+    quantum.rx(c[0], math.PI)
+    quantum.ry(c[1], math.PI)
+    quantum.h(c[2])
+    quantum.rz(c[2], math.PI)
+    quantum.h(c[2])
+    show("rx ry rz", c)
+
+    d := qreg[3]()                  # ry takes |0> towards +|1>, which h undoes
+    quantum.ry(d[0], math.PI / 2.0)
+    quantum.h(d[0])
+    quantum.ry(d[1], 0.0 - math.PI / 2.0)
+    quantum.h(d[1])
+    quantum.rx(d[2], math.PI / 2.0)
+    quantum.s(d[2])
+    quantum.h(d[2])
+    show("half turns", d)
+
+    e := qreg[3]()
+    quantum.x(e[0])
+    quantum.cnot(e[0], e[1])
+    quantum.cnot(e[2], e[0])
+    show("cnot", e)
+
+    f := qreg[3]()
+    quantum.x(f[0])
+    quantum.h(f[1])
+    quantum.cz(f[0], f[1])
+    quantum.h(f[1])
+    quantum.cz(f[2], f[0])
+    show("cz", f)
+
+    g := qreg[3]()
+    quantum.x(g[0])
+    quantum.swap(g[0], g[2])
+    show("swap", g)
+
+    h := qreg[3]()
+    quantum.x(h[0])
+    quantum.toffoli(h[0], h[1], h[2])
+    show("toffoli 10", h)
+
+    k := qreg[3]()
+    quantum.x(k[0])
+    quantum.x(k[1])
+    quantum.toffoli(k[0], k[1], k[2])
+    show("toffoli 11", k)
+}

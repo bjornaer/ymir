@@ -277,8 +277,7 @@ func (c *checker) indexResults(scope *Scope, x *ast.IndexExpr) []types.Type {
 	// "Indexing a qreg yields a mutable borrow of one qubit, not a move — the
 	// register retains the obligation" (chapter 08 §Registers). For every other
 	// indexable type the base is unrestricted, so the borrow is a no-op.
-	var base types.Type
-	c.borrow(func() { base = c.expr(scope, x.X) })
+	base := c.base(scope, x.X)
 
 	switch b := base.(type) {
 	case *types.Array:

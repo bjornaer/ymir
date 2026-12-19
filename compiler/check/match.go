@@ -73,6 +73,10 @@ func (c *checker) matchStmt(scope *Scope, m *ast.MatchStmt) {
 				c.errorf(p.Pos(), "duplicate _ arm")
 			}
 			wildcard = true
+			if types.IsLinear(scrut) {
+				c.hint(p.Pos(), "a _ arm would drop a "+scrut.String()+", which is linear",
+					"write an arm for each variant, and consume what it carries")
+			}
 
 		case p.IsNil:
 			if !nullable {
@@ -103,6 +107,7 @@ func (c *checker) matchStmt(scope *Scope, m *ast.MatchStmt) {
 		}
 
 		c.stmt(armScope, arm.Body)
+		c.checkScopeExit(armScope)
 		armStates = append(armStates, c.snapshotLinear())
 		armLabels = append(armLabels, armLabel(p))
 	}
@@ -225,6 +230,9 @@ func (c *checker) bindPattern(scope *Scope, p *ast.Pattern, v *types.Variant) {
 	}
 	for i, b := range p.Binds {
 		if b == nil {
+			if v != nil {
+				c.checkDiscarded(p.Pos(), v.Payload[i])
+			}
 			continue // `_`, which discards
 		}
 		var t types.Type = types.Invalid

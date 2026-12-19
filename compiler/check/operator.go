@@ -50,8 +50,18 @@ func (c *checker) unaryExpr(scope *Scope, x *ast.UnaryExpr) types.Type {
 }
 
 func (c *checker) binaryExpr(scope *Scope, x *ast.BinaryExpr) types.Type {
-	lhs := c.expr(scope, x.X)
-	rhs := c.expr(scope, x.Y)
+	// Borrowed: no operator takes a linear operand, and the error for one is not
+	// that it was consumed.
+	lhs := c.borrow(scope, x.X, nil)
+	before := c.snapshotLinear()
+	rhs := c.borrow(scope, x.Y, nil)
+	if x.Op == token.LAND || x.Op == token.LOR {
+		// The right side is a branch (rule L4).
+		for _, o := range trackedIn(before, []linearState{c.consumed}) {
+			c.hint(c.consumed[o], o.Name+" is consumed only if the right side of "+x.Op.String()+" runs",
+				"the left side may decide the result alone; consume "+o.Name+" in a statement before this one")
+		}
+	}
 
 	// Comparing against nil is its own rule, because nil has no type of its
 	// own to match against (N3).

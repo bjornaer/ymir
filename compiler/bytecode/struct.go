@@ -220,21 +220,23 @@ func (c *compiler) methodCall(x *ast.CallExpr, sel *ast.SelectorExpr) (int, bool
 // for any other.
 func (c *compiler) args(fn int, args []ast.Expr) {
 	muts := c.muts[fn]
+	mut := func(i int) bool { return i < len(muts) && muts[i] }
 	for i, a := range args {
-		if i < len(muts) && muts[i] {
+		if mut(i) {
 			c.borrow(a)
 		} else {
 			c.expr(a)
 		}
 	}
+	c.distinct(args, mut)
 }
 
 // borrow pushes what a `mut` parameter receives. A struct is its own object,
-// uncopied; anything else needs a reference to the place that holds it. The
+// uncopied, and a linear value is a handle no code can replace; anything else needs a reference to the place that holds it. The
 // checker has required the argument to be a place of exactly the parameter's
 // type, so both sides agree on which it is.
 func (c *compiler) borrow(e ast.Expr) {
-	if structOf(c.typeOf(e)) != nil {
+	if t := c.typeOf(e); structOf(t) != nil || types.IsLinear(t) {
 		c.place(e)
 		return
 	}
@@ -278,7 +280,7 @@ func (c *compiler) borrow(e ast.Expr) {
 // isRef reports whether a parameter's slot holds a reference (see borrow).
 func (c *compiler) isRef(p *ast.Param) bool {
 	o := c.info.ObjectOf(p.Name)
-	return p.Mut && o != nil && structOf(o.Type) == nil
+	return p.Mut && o != nil && structOf(o.Type) == nil && !types.IsLinear(o.Type)
 }
 
 // markRefs makes every use of a reference parameter go through it, exactly as

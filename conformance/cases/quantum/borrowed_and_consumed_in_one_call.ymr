@@ -1,0 +1,15 @@
+#@ case quantum/borrowed_and_consumed_in_one_call
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | f borrows q, and another argument consumes it
+
+module borrowed_and_consumed_in_one_call
+
+func f(a: mut qubit, b: bit) {
+    print(b == bit.Zero)
+}
+
+func main() {
+    q := qubit()
+    f(q, measure(q))
+}

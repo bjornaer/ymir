@@ -291,6 +291,7 @@ func (c *compiler) callValue(x *ast.CallExpr) int {
 			c.expr(a)
 		}
 	}
+	c.distinct(x.Args, sig.MutAt)
 	c.emit(OpCallValue, int32(len(x.Args)), x.Fun.Pos())
 	return len(sig.Results)
 }

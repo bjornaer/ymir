@@ -1,0 +1,37 @@
+#@ case quantum/adjoint_undoes
+#@ spec 08-quantum.md#user-defined-gates
+#@ exit 0
+#@ stdout
+#@ | 0
+
+module adjoint_undoes
+
+import stdlib.quantum
+
+
+gate mix(a: mut qubit, b: mut qubit, theta: float) {
+    quantum.h(a)
+    quantum.t(a)
+    quantum.cnot(a, b)
+    quantum.ry(b, theta)
+    quantum.s(b)
+    quantum.swap(a, b)
+    quantum.rx(a, theta)
+}
+
+func main() {
+    bad := 0
+    for i in range(50) {
+        r := qreg[2]()
+        mix(r[0], r[1], float(i))
+        adjoint(mix)(r[0], r[1], float(i))
+        adjoint(mix)(r[0], r[1], 0.3)
+        adjoint(adjoint(mix))(r[0], r[1], 0.3)
+        for b in measure_all(r) {
+            if b == bit.One {
+                bad += 1
+            }
+        }
+    }
+    print(bad)
+}

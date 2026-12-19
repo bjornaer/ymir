@@ -35,7 +35,7 @@ func (c *compiler) arrayLit(x *ast.ArrayLit) {
 // a string (chapter 04 §Indexing and selection). Anything else is nil.
 func (c *compiler) container(x *ast.IndexExpr) types.Type {
 	switch t := types.Underlying(c.typeOf(x.X)).(type) {
-	case *types.Array, *types.Map:
+	case *types.Array, *types.Map, *types.QReg:
 		return t
 	case *types.Basic:
 		if t.Kind == types.KindString {
@@ -49,7 +49,7 @@ func (c *compiler) container(x *ast.IndexExpr) types.Type {
 // or a `mut` argument. A string's byte is never a place.
 func (c *compiler) indexPlace(x *ast.IndexExpr) bool {
 	switch c.container(x).(type) {
-	case *types.Array:
+	case *types.Array, *types.QReg:
 		c.place(x.X)
 		c.expr(x.Index)
 		c.emit(OpIndex, 0, x.Rbrack)
@@ -116,7 +116,7 @@ func (c *compiler) arrayBuiltin(name string, x *ast.CallExpr) (results int, ok b
 	case "len":
 		t := types.Underlying(c.typeOf(x.Args[0]))
 		switch t.(type) {
-		case *types.Array, *types.Map:
+		case *types.Array, *types.Map, *types.QReg:
 		default:
 			if !types.Identical(t, types.String) {
 				c.unsupported(x.Pos(), "len of a "+t.String())

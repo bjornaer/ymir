@@ -5,12 +5,12 @@ where the project stands and what happens next. Update the *Status* and *Session
 sections whenever you do meaningful work.
 
 - **Last updated:** 2026-12-19
-- **Current phase:** Phase 7 (quantum), not started. Phases 0–6 and 8 are closed, and
-  **v0.1.0** is the release they make up: a usable general-purpose language.
-- **Road to the finish:** 7 quantum, then 9 distribution → **v1.0**.
-- **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **372 passed, 0 failed,
-  3 skipped over 375 cases**. The skips are `quantum/*`.
-- **Blocking:** nothing. R1–R48 are resolved and no question is open.
+- **Current phase:** Phase 9 (editor support and distribution), not started. Every other
+  phase is closed. **v0.1.0** is the last release, and does not have the quantum part.
+- **Road to the finish:** 9 distribution → **v1.0**.
+- **Suite, measured 2026-12-19:** `--ymir "./bin/ymir run"` gives **406 passed, 0 failed,
+  0 skipped over 406 cases**.
+- **Blocking:** nothing. R1–R52 are resolved and no question is open.
 
 ---
 
@@ -58,7 +58,7 @@ The Python implementation was deleted before v0.1.0. `git show
 
 ```
 docs/spec/            NORMATIVE language definition. Chapters 00-10.
-conformance/          Executable form of the spec. run.py + 375 cases (2026-12-19).
+conformance/          Executable form of the spec. run.py + 406 cases (2026-12-19).
                       expected_failures.txt is the CI ratchet.
 examples/tour.ymr     Most of the language in one file. CI runs it.
 examples/tally/       A command-line program in several files, with tests. CI runs both.
@@ -398,7 +398,7 @@ is implemented and `expected_failures.txt` is empty.
 exists. `ymir fmt` is idempotent over every file in the repository that parses
 (`TestIdempotent`), and CI runs the tour and `examples/tally`.
 
-### Phase 7 — Quantum fragment  ← NEXT
+### Phase 7 — Quantum fragment  ✅ closed 2026-12-19
 
 `qubit`, `qreg[N]`, `bit`, gates, `gate` declarations with `adjoint`/`controlled`,
 `measure`/`reset`/`discard`, and the state-vector simulator.
@@ -412,7 +412,7 @@ exists. `ymir fmt` is idempotent over every file in the repository that parses
 
 A native AOT backend stays optional, gated on passing the identical conformance suite.
 
-### Phase 9 — Editor support and distribution  ← the last phase
+### Phase 9 — Editor support and distribution  ← NEXT, and the last phase
 
 Deliberately last. Every item here is a wrapper around a language that must already be
 finished; doing any of it earlier means redoing it when the syntax moves.
@@ -1739,3 +1739,22 @@ should decide Q7 at the same time.
   word used as a function name.
 - Suite: **372 passed, 0 failed, 3 skipped** over 375 cases (2 added).
 - **Next:** Phase 7. Start from `docs/spec/08-quantum.md` and the three skipped cases.
+
+### 2026-12-19 — Phase 7: the quantum fragment
+
+- **Runs:** `qubit`, `qreg[N]`, `measure`, `measure_all`, `reset`, `discard`, the thirteen gates
+  of `stdlib.quantum`, `gate` declarations, `adjoint` and `controlled`, and the state-vector
+  simulator. `quantum/` has no skips, and `quantum/teleportation_statistics` is chapter 08's
+  worked example over 4000 seeded shots for each of five angles.
+- **The Phase 2 linearity checker was extended, not redesigned**, as the phase asked. It had
+  holes that only showed once a qubit could exist: losing one by `return`, `_` or assignment,
+  consuming a borrowed one, and consuming one in the right operand of `&&`. It also refused
+  a branch that consumes and returns. All closed by R49 and R50.
+- **R51:** a gate's body may call only gates, `stdlib.math` and built-ins without effects.
+- **R52:** measurements are random unless the task calls `quantum.seed`.
+- **How `adjoint` works:** the gate runs with its primitive gates held back, and the list is
+  then applied inverted and in reverse. `controlled` adds a control to each.
+- **Known limits:** 28 qubits per task, in one state vector whether or not they are entangled; a
+  struct with two linear fields can be built and lent, but never consumed (R50).
+- Suite: **406 passed, 0 failed, 0 skipped** over 406 cases (31 added, 3 unskipped).
+- **Next:** Phase 9, then v1.0.

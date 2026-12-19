@@ -1,0 +1,25 @@
+#@ case quantum/borrows_must_be_distinct
+#@ spec 08-quantum.md#gates
+#@ compile-error
+#@ | two mut borrows must be distinct
+
+module borrows_must_be_distinct
+
+import stdlib.quantum
+
+
+func both(r: mut qreg[2], q: mut qubit) {
+    quantum.cnot(r[0], q)
+}
+
+func main() {
+    q := qubit()
+    quantum.cnot(q, q)
+    discard(q)
+
+    r := qreg[2]()
+    quantum.cnot(r[0], r[1])
+    quantum.cnot(r[1], r[1])
+    both(r, r[1])
+    discard(r)
+}

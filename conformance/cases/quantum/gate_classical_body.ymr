@@ -1,0 +1,30 @@
+#@ case quantum/gate_classical_body
+#@ spec 08-quantum.md#user-defined-gates
+#@ exit 0
+#@ stdout
+#@ | true
+
+module gate_classical_body
+
+# Loops, conditions, arithmetic and stdlib.math are all allowed.
+import stdlib.math
+import stdlib.quantum
+
+const FULL: float = 2.0
+
+gate turn(q: mut qubit, n: int) {
+    for i in range(n) {
+        if i % 2 == 0 {
+            quantum.rx(q, FULL * math.PI / float(n))
+        } else {
+            quantum.rx(q, math.PI * 2.0 / float(n))
+        }
+    }
+}
+
+func main() {
+    q := qubit()
+    turn(q, 6)
+    quantum.rx(q, math.PI)
+    print(measure(q) == bit.One)
+}

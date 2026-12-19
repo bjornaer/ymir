@@ -1,0 +1,68 @@
+#@ case quantum/controlled_gates
+#@ spec 08-quantum.md#user-defined-gates
+#@ exit 0
+#@ stdout
+#@ | 0
+#@ | 3
+#@ | 3
+#@ | 1
+#@ | 0
+
+module controlled_gates
+
+import stdlib.quantum
+
+
+gate flip_both(a: mut qubit, b: mut qubit) {
+    quantum.x(a)
+    quantum.x(b)
+}
+
+func ones(r: qreg[4]) -> int {
+    n := 0
+    for b in measure_all(r) {
+        if b == bit.One {
+            n += 1
+        }
+    }
+    return n
+}
+
+func main() {
+    off := qreg[4]()
+    controlled(flip_both)(off[0], off[1], off[2])
+    print(ones(off))
+
+    on := qreg[4]()
+    quantum.x(on[0])
+    controlled(flip_both)(on[0], on[1], on[2])
+    print(ones(on))
+
+    # A combinator applies to another, and is a value.
+    ccx := controlled(controlled(quantum.x))
+    r := qreg[4]()
+    quantum.x(r[0])
+    ccx(r[0], r[1], r[2])
+    quantum.x(r[1])
+    ccx(r[0], r[1], r[3])
+    print(ones(r))
+
+    # rz(PI) is z up to a phase, which a control makes visible.
+    k := qreg[4]()
+    quantum.h(k[0])
+    quantum.x(k[1])
+    controlled(quantum.rz)(k[0], k[1], 3.141592653589793)
+    quantum.s(k[0])
+    quantum.s(k[0])
+    quantum.s(k[0])
+    quantum.h(k[0])
+    print(ones(k))
+
+    # The inverse of a controlled gate.
+    j := qreg[4]()
+    quantum.h(j[0])
+    controlled(quantum.ry)(j[0], j[1], 0.7)
+    adjoint(controlled(quantum.ry))(j[0], j[1], 0.7)
+    quantum.h(j[0])
+    print(ones(j))
+}

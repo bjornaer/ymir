@@ -1,0 +1,32 @@
+#@ case quantum/seed_repeats
+#@ spec 08-quantum.md#execution
+#@ exit 0
+#@ stdout
+#@ | true
+#@ | false
+
+module seed_repeats
+
+import stdlib.quantum
+
+
+func flips() -> string {
+    out := ""
+    for i in range(64) {
+        q := qubit()
+        quantum.h(q)
+        match measure(q) {
+            Zero => { out += "0" },
+            One => { out += "1" },
+        }
+    }
+    return out
+}
+
+func main() {
+    quantum.seed(7)
+    first := flips()
+    quantum.seed(7)
+    print(first == flips())
+    print(first == flips())
+}

@@ -1,14 +1,15 @@
 #@ case quantum/no_cloning
 #@ spec 08-quantum.md#no-cloning
-#@ skip gate names are unresolved (resolved question R34); the linearity rule it asserts is covered by quantum/no_cloning_by_move
 #@ compile-error
 #@ | moved
 
 module no_cloning
 
+import stdlib.quantum
+
 func main() {
     q1 := qubit()
     q2 := q1
-    h(q1)
+    quantum.h(q1)
     discard(q2)
 }

@@ -1,0 +1,12 @@
+#@ case quantum/linear_module_var
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | a module-level var cannot hold a qubit
+
+module linear_module_var
+
+var q := qubit()
+
+func main() {
+    print(1)
+}

@@ -1,0 +1,34 @@
+#@ case quantum/each_task_has_its_own_state
+#@ spec 08-quantum.md#execution
+#@ exit 0
+#@ stdout
+#@ | 32
+
+module each_task_has_its_own_state
+
+import stdlib.quantum
+
+
+func flip(out: chan[bit]) {
+    r := qreg[8]()
+    for i in range(8) {
+        quantum.x(r[i])
+    }
+    for b in measure_all(r) {
+        out <- b
+    }
+}
+
+func main() {
+    out := make_chan[bit]()
+    for i in range(4) {
+        spawn flip(out)
+    }
+    ones := 0
+    for i in range(32) {
+        if <-out == bit.One {
+            ones += 1
+        }
+    }
+    print(ones)
+}

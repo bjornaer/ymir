@@ -1,0 +1,36 @@
+#@ case quantum/gate_body_unitary
+#@ spec 08-quantum.md#user-defined-gates
+#@ compile-error
+#@ | a gate cannot call print
+
+module gate_body_unitary
+
+import stdlib.quantum
+
+
+var angle := 1.0
+
+func half() -> float {
+    return 0.5
+}
+
+gate g(q: mut qubit, b: bit, m: map[int, float]) {
+    print("io")
+    quantum.rx(q, half())
+    quantum.rx(q, angle)
+    quantum.seed(1)
+    p := qubit()
+    discard(p)
+    f := func() { }
+    for k, v in m {
+        quantum.rx(q, v)
+    }
+    match b {
+        Zero => quantum.x(q),
+        One => quantum.y(q),
+    }
+}
+
+func main() {
+    print(1)
+}

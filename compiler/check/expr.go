@@ -30,9 +30,20 @@ func (c *checker) expr(scope *Scope, e ast.Expr) types.Type {
 // type, that type wins." Everything else ignores it, because everything else has
 // a type of its own and assignability is checked at the site, not here.
 func (c *checker) exprWant(scope *Scope, e ast.Expr, want types.Type) types.Type {
+	borrowing := c.borrowing
+	c.borrowing = false
+	if p, ok := e.(*ast.ParenExpr); ok {
+		c.borrowing = borrowing
+		t := c.exprWant(scope, p.X, want)
+		c.info.Types[e] = t
+		return t
+	}
 	t := c.exprInternal(scope, e, want)
 	if e != nil {
 		c.info.Types[e] = t
+	}
+	if !borrowing {
+		c.move(e, t)
 	}
 	return t
 }
@@ -102,9 +113,6 @@ func (c *checker) exprInternal(scope *Scope, e ast.Expr, want types.Type) types.
 		// nil has its own type, which belongs to every ?T and to nothing else
 		// (rule N3). Assignability, not identity, is what accepts it.
 		return types.Nil
-
-	case *ast.ParenExpr:
-		return c.exprWant(scope, x.X, want)
 
 	case *ast.UnaryExpr:
 		return c.unaryExpr(scope, x)
@@ -244,7 +252,7 @@ func (c *checker) ident(scope *Scope, id *ast.Ident) types.Type {
 	}
 	c.info.Uses[id] = o
 	c.markRead(o)
-	c.consume(o, id.Pos(), id)
+	c.use(o, id)
 
 	switch o.Kind {
 	case EnumVariant:
@@ -342,7 +350,7 @@ func (c *checker) selector(scope *Scope, s *ast.SelectorExpr) types.Type {
 		return named
 	}
 
-	recv := c.expr(scope, s.X)
+	recv := c.base(scope, s.X)
 	if types.IsInvalid(recv) {
 		return types.Invalid
 	}
@@ -371,6 +379,12 @@ func (c *checker) selector(scope *Scope, s *ast.SelectorExpr) types.Type {
 			c.hint(s.Sel.Pos(),
 				"method "+s.Sel.Name+" cannot be used as a value, because it borrows its receiver as mut",
 				"wrap the call in a function literal")
+			return types.Invalid
+		}
+		if types.IsLinear(named) {
+			c.hint(s.Sel.Pos(),
+				"method "+s.Sel.Name+" cannot be used as a value, because its receiver is linear",
+				"the function would hold a "+named.Name+" and could be called twice; call it instead")
 			return types.Invalid
 		}
 		return m.sig

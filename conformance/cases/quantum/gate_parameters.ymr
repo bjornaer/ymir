@@ -1,0 +1,21 @@
+#@ case quantum/gate_parameters
+#@ spec 08-quantum.md#user-defined-gates
+#@ compile-error
+#@ | a gate borrows its qubits, so q must be `mut`
+
+module gate_parameters
+
+import stdlib.quantum
+
+
+gate by_value(q: qubit) {
+    quantum.h(q)
+}
+
+gate writes(q: mut qubit, n: mut int) {
+    n = 1
+}
+
+func main() {
+    print(1)
+}

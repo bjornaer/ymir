@@ -1,6 +1,7 @@
 package bytecode_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -126,12 +127,13 @@ func TestUnimplementedConstructsReportRatherThanVanish(t *testing.T) {
 	// to nothing and the program silently did nothing. A construct the checker
 	// accepts but the compiler cannot yet handle must say so, with a position.
 	//
-	// Allocating a qubit is the probe, until Phase 7.
-	_, errs := compileSrc(t, "module t\n\nfunc main() {\n    q := qubit()\n    discard(q)\n}\n")
+	// A call too long for OpDistinct's mask is the probe.
+	_, errs := compileSrc(t, "module t\n\nfunc f(a: mut qubit, b: mut qubit"+numbered(", n%d: int", 31)+
+		") { }\n\nfunc main() {\n    r := qreg[2]()\n    f(r[0], r[1]"+numbered(", %d", 31)+")\n    discard(r)\n}\n")
 	if errs == "" {
-		t.Fatal("qubit() compiled silently; it is not implemented yet")
+		t.Fatal("the call compiled silently, without its check")
 	}
-	for _, want := range []string{"not implemented yet", "t.ymr:4"} {
+	for _, want := range []string{"not implemented yet", "t.ymr:7"} {
 		if !strings.Contains(errs, want) {
 			t.Errorf("diagnostics do not contain %q:\n%s", want, errs)
 		}
@@ -155,4 +157,13 @@ func TestLineTableTracksTheSource(t *testing.T) {
 	if got := chunk.LineAt(0); got != 4 {
 		t.Errorf("first instruction is on line %d, want 4; a stack trace would point at the wrong place", got)
 	}
+}
+
+// numbered repeats a format holding one %d, for 0 to n-1.
+func numbered(format string, n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, format, i)
+	}
+	return b.String()
 }

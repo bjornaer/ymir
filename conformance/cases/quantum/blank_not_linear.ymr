@@ -1,0 +1,16 @@
+#@ case quantum/blank_not_linear
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | _ cannot discard a qubit
+
+module blank_not_linear
+
+func two() -> (qubit, int) {
+    return qubit(), 1
+}
+
+func main() {
+    _ = qubit()
+    _, n := two()
+    print(n)
+}

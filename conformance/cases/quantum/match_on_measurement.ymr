@@ -1,0 +1,26 @@
+#@ case quantum/match_on_measurement
+#@ spec 08-quantum.md#control-flow-on-measurement
+#@ exit 0
+#@ stdout
+#@ | zero
+#@ | one
+
+module match_on_measurement
+
+import stdlib.quantum
+
+
+func name(b: bit) -> string {
+    match b {
+        Zero => return "zero",
+        One => return "one",
+    }
+}
+
+func main() {
+    q := qubit()
+    print(name(measure(q)))
+    p := qubit()
+    quantum.x(p)
+    print(name(measure(p)))
+}

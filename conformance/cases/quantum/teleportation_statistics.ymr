@@ -1,0 +1,79 @@
+#@ case quantum/teleportation_statistics
+#@ spec 08-quantum.md#worked-example-teleportation
+#@ exit 0
+#@ stdout
+#@ | true
+#@ | true
+#@ | true
+#@ | true
+#@ | true
+#@ | 0
+
+module teleportation_statistics
+
+import stdlib.math
+import stdlib.quantum
+
+gate bell(a: mut qubit, b: mut qubit) {
+    quantum.h(a)
+    quantum.cnot(a, b)
+}
+
+func teleport(payload: qubit) -> qubit {
+    alice := qubit()
+    bob := qubit()
+    bell(alice, bob)
+
+    quantum.cnot(payload, alice)
+    quantum.h(payload)
+
+    m1 := measure(payload)
+    m2 := measure(alice)
+
+    match m2 {
+        One => quantum.x(bob),
+        Zero => { },
+    }
+    match m1 {
+        One => quantum.z(bob),
+        Zero => { },
+    }
+    return bob
+}
+
+gate prepare(q: mut qubit, theta: float) {
+    quantum.ry(q, theta)
+    quantum.t(q)
+}
+
+func main() {
+    quantum.seed(2026)
+    shots := 4000
+
+    # The payload reads 1 with probability sin(theta / 2) squared, before and after.
+    for theta in [0.0, 0.5, 1.2, 2.5, math.PI] {
+        ones := 0
+        for i in range(shots) {
+            q := qubit()
+            prepare(q, theta)
+            if measure(teleport(q)) == bit.One {
+                ones += 1
+            }
+        }
+        half := math.sin(theta / 2.0)
+        print(math.abs(float(ones) / float(shots) - half * half) < 0.03)
+    }
+
+    # Its phase arrives too: undoing the preparation always gives |0>.
+    wrong := 0
+    for i in range(shots) {
+        q := qubit()
+        prepare(q, 1.2)
+        out := teleport(q)
+        adjoint(prepare)(out, 1.2)
+        if measure(out) == bit.One {
+            wrong += 1
+        }
+    }
+    print(wrong)
+}

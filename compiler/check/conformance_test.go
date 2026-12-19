@@ -26,17 +26,6 @@ import (
 // that is absent from the table is reported as pending rather than failing, so
 // the test output doubles as the Phase 2 progress report.
 
-// checkerSkips lists cases the *checker* cannot handle yet, with the reason.
-//
-// This is deliberately separate from the `#@ skip` directive, which means "do
-// not execute this" and is run.py's business. A case can need the VM to run and
-// still be required to typecheck — most of the quantum ones are exactly that —
-// so honouring run.py's skip here would silently drop them from the gate.
-var checkerSkips = map[string]string{
-	"quantum/no_cloning":    "applies the gate `h`, and where the built-in gates live is resolved question R34",
-	"quantum/qreg_register": "applies the gates `h` and `cnot`; see resolved question R34",
-}
-
 // want is one expected diagnostic.
 type want struct {
 	line, col int      // 1-based, as token.Position reports them
@@ -206,8 +195,88 @@ var expected = map[string][]want{
 	"quantum/linear_match_arms_must_agree":             {{19, 5, []string{"q"}}},
 	"quantum/linear_not_consumed_in_while":             {{11, 17, []string{"inside a loop"}}},
 	"quantum/linear_not_passed_to_spawn":               {{14, 18, []string{"spawn"}}},
-	"quantum/try_in_gate":                              {{16, 13, []string{"try"}}},
 	"quantum/linear_not_compared":                      {{10, 14, []string{"must not be compared"}}},
+
+	// Phase 7 — quantum.
+	"quantum/adjoint_needs_a_gate": {
+		{17, 13, []string{"adjoint needs the name of a gate"}},
+		{19, 16, []string{"controlled needs the name of a gate"}},
+	},
+	"quantum/blank_not_linear": {
+		{13, 5, []string{"_ cannot discard a qubit, which is linear"}},
+		{14, 5, []string{"_ cannot discard a qubit, which is linear"}},
+	},
+	"quantum/borrowed_and_consumed_in_one_call": {
+		{14, 18, []string{"f borrows q, and another argument consumes it"}},
+	},
+	"quantum/borrowed_not_consumed": {
+		{9, 13, []string{"cannot consume q, which is borrowed"}},
+	},
+	"quantum/borrows_must_be_distinct": {
+		{17, 21, []string{"quantum.cnot borrows q twice, and two mut borrows must be distinct"}},
+		{22, 24, []string{"quantum.cnot borrows the same qubits twice, and two mut borrows must be distinct"}},
+		{23, 13, []string{"both borrows the same qubits twice, and two mut borrows must be distinct"}},
+	},
+	"quantum/consumed_in_short_circuit": {
+		{10, 30, []string{"q is consumed only if the right side of && runs"}},
+	},
+	"quantum/gate_body_unitary": {
+		{18, 5, []string{"a gate cannot call print"}},
+		{19, 19, []string{"a gate cannot call half, which is not a gate"}},
+		{20, 19, []string{"a gate cannot use the module-level var angle"}},
+		{21, 5, []string{"a gate cannot call quantum.seed, which is not a gate"}},
+		{22, 10, []string{"a gate cannot allocate a qubit"}},
+		{23, 5, []string{"a gate cannot call discard"}},
+		{24, 10, []string{"a gate cannot contain a function literal"}},
+		{25, 17, []string{"a gate cannot range over a map, whose order differs from one run to the next"}},
+		{28, 11, []string{"a gate cannot depend on a measurement outcome"}},
+	},
+	"quantum/gate_parameters": {
+		{11, 15, []string{"q is not consumed"}},
+		{11, 15, []string{"a gate borrows its qubits, so q must be `mut`"}},
+		{15, 27, []string{"a gate cannot write to a classical argument, so n must not be `mut`"}},
+	},
+	"quantum/linear_method_value": {
+		{16, 12, []string{"method release cannot be used as a value, because its receiver is linear"}},
+	},
+	"quantum/linear_module_var": {
+		{8, 5, []string{"a module-level var cannot hold a qubit, which is linear"}},
+	},
+	"quantum/linear_not_assigned": {
+		{13, 5, []string{"cannot assign to a qubit, which is linear: what it holds would be lost"}},
+		{17, 5, []string{"cannot assign to a qubit, which is linear: what it holds would be lost"}},
+		{21, 5, []string{"cannot assign to a qubit, which is linear: what it holds would be lost"}},
+	},
+	"quantum/live_at_break": {
+		{12, 13, []string{"q is not consumed on this path"}},
+	},
+	"quantum/live_at_return": {
+		{11, 9, []string{"q is not consumed on this path"}},
+	},
+	"quantum/no_cloning": {
+		{13, 15, []string{"use of moved value q1"}},
+	},
+	"quantum/register_element_not_consumed": {
+		{10, 13, []string{"cannot consume one qubit of a register"}},
+		{11, 10, []string{"cannot consume one qubit of a register"}},
+	},
+	"quantum/struct_field_moves": {
+		{13, 11, []string{"use of moved value p"}},
+	},
+	"quantum/struct_two_linear_fields": {
+		{11, 5, []string{"p is not consumed"}},
+		{12, 13, []string{"cannot move a out of Both, which has other linear fields"}},
+		{13, 13, []string{"cannot move b out of Both, which has other linear fields"}},
+	},
+	"quantum/try_in_gate": {
+		{16, 13, []string{"try returns early with an error, and this function has no error position to return it in"}},
+		{16, 17, []string{"a gate cannot call readFile, which is not a gate"}},
+		{17, 5, []string{"a gate cannot call print"}},
+	},
+	"quantum/wildcard_arm_not_linear": {
+		{12, 9, []string{"a _ arm would drop a Slot, which is linear"}},
+		{15, 9, []string{"_ cannot discard a qubit, which is linear"}},
+	},
 
 	// Phase 5 — concurrency.
 	"concurrency/array_not_sendable_to_spawn":             {{16, 18, []string{"sendable"}}},
@@ -260,10 +329,6 @@ func TestConformanceCasesCheck(t *testing.T) {
 				t.Fatalf("malformed case header: %v", err)
 			}
 			name := filepath.ToSlash(rel)
-			caseID0 := strings.TrimSuffix(name, ".ymr")
-			if reason, skipped := checkerSkips[caseID0]; skipped {
-				t.Skipf("not checkable yet: %s", reason)
-			}
 			// The expectation table is keyed by case id, which is the path
 			// without the extension — the same key run.py uses.
 			caseID := strings.TrimSuffix(name, ".ymr")

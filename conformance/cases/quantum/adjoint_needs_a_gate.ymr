@@ -1,0 +1,21 @@
+#@ case quantum/adjoint_needs_a_gate
+#@ spec 08-quantum.md#user-defined-gates
+#@ compile-error
+#@ | adjoint needs the name of a gate
+
+module adjoint_needs_a_gate
+
+import stdlib.quantum
+
+
+func f(q: mut qubit) {
+    quantum.h(q)
+}
+
+func main() {
+    q := qubit()
+    adjoint(f)(q)
+    held := quantum.h
+    controlled(held)
+    discard(q)
+}

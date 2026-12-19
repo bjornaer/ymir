@@ -1,0 +1,16 @@
+#@ case quantum/live_at_break
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | q is not consumed on this path
+
+module live_at_break
+
+func main() {
+    for i in range(3) {
+        q := qubit()
+        if i == 1 {
+            break
+        }
+        discard(q)
+    }
+}

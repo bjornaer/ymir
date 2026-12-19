@@ -114,7 +114,7 @@ func (c *checker) inferred(pos token.Position, t types.Type, name string) types.
 
 // define handles the `:=` form, which infers exactly as `var x := e` does.
 func (c *checker) define(scope *Scope, id *ast.Ident, value types.Type) {
-	var t types.Type = types.Invalid
+	t := value
 	if id.Name != "_" {
 		t = c.inferred(id.Pos(), value, id.Name)
 	}

@@ -7,9 +7,8 @@ Ymir is a statically typed language with algebraic data types, errors as values,
 Go-style tasks and channels that cannot share mutable state. It is one binary with
 no dependencies.
 
-It is being built towards a **linearly typed quantum fragment**, in which copying a qubit
-or using it after measurement is a compile error. That part is
-[specified](docs/spec/08-quantum.md) and not implemented yet; everything below runs today.
+Its **linearly typed quantum fragment** makes copying a qubit, losing one, or using it after
+measurement a compile error, and runs on a built-in simulator.
 
 ## Install
 
@@ -70,9 +69,29 @@ $ ymir run hello.ymr
 15.14159
 ```
 
+And the quantum part:
+
+```ymr
+module bell
+
+import stdlib.quantum
+
+func main() {
+    a := qubit()
+    b := qubit()
+    quantum.h(a)
+    quantum.cnot(a, b)                    # now entangled: both will read the same
+    print(measure(a) == measure(b))       # true
+}
+```
+
+Use `a` again after that, or leave out `measure(b)`, and it does not compile.
+
 - [`examples/tour.ymr`](examples/tour.ymr) shows most of the language in one file.
 - [`examples/tally/`](examples/tally/) is a small command-line program in several files,
   with tests.
+- [Teleportation](conformance/cases/quantum/teleportation_statistics.ymr), with its statistics
+  checked over 4000 shots.
 
 ## Commands
 
@@ -85,7 +104,7 @@ $ ymir run hello.ymr
 | `ymir build -S file.ymr` | print the bytecode |
 
 The [standard library](docs/spec/10-stdlib.md) covers math, strings, files and stdin,
-arguments and environment, time, and testing. There are no user-defined generics, HTTP, or package
+arguments and environment, time, testing, and quantum gates. There are no user-defined generics, HTTP, or package
 manager in this version.
 
 ## More

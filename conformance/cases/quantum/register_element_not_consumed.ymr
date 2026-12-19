@@ -1,0 +1,14 @@
+#@ case quantum/register_element_not_consumed
+#@ spec 08-quantum.md#registers
+#@ compile-error
+#@ | cannot consume one qubit of a register
+
+module register_element_not_consumed
+
+func main() {
+    r := qreg[2]()
+    discard(r[0])
+    q := r[1]
+    discard(q)
+    discard(r)
+}

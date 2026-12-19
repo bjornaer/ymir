@@ -318,7 +318,12 @@ func (c *checker) checkBodies(fileScope *Scope, file *ast.File) {
 		case *ast.VarDecl:
 			c.curVarOrder = order
 			order++
-			c.varDeclBody(fileScope, x, c.info.Defs[x.Name])
+			o := c.info.Defs[x.Name]
+			c.varDeclBody(fileScope, x, o)
+			if o != nil && types.IsLinear(o.Type) {
+				c.hint(x.Name.Pos(), "a module-level var cannot hold a "+o.Type.String()+", which is linear",
+					"any function could use it, so single use cannot be verified; pass it as an argument")
+			}
 		}
 	}
 	c.curVarOrder = -1
@@ -336,6 +341,7 @@ func (c *checker) checkBodies(fileScope *Scope, file *ast.File) {
 		c.checkMain(x)
 		c.funcBody(fileScope, x.Recv, c.recvs[x], x.Params, params, results, x.Body)
 		c.checkReturns(x.Name, x.Results, x.Body)
+		c.checkGate(x)
 	}
 }
 
@@ -347,9 +353,17 @@ func (c *checker) checkBodies(fileScope *Scope, file *ast.File) {
 func (c *checker) funcBody(outer *Scope, recv *ast.Param, recvType types.Type, params []*ast.Param, paramTypes []types.Type, results []types.Type, body *ast.BlockStmt) {
 	// A function literal nests inside its enclosing function, so the result
 	// list is saved and restored rather than assigned.
-	savedResults, savedLoop := c.curResults, c.loopDepth
-	c.curResults, c.loopDepth = results, 0
-	defer func() { c.curResults, c.loopDepth = savedResults, savedLoop }()
+	// So is everything about the paths through it: the body of a literal runs at
+	// some other time, and can consume nothing from out here (rule L5).
+	saved := *c
+	c.curResults, c.loopDepth, c.loopScope = results, 0, nil
+	c.declaredInCurrentLoop = map[*Object]bool{}
+	c.consumed = c.snapshotLinear()
+	delete(c.consumed, nil)
+	defer func() {
+		c.curResults, c.loopDepth, c.loopScope = saved.curResults, saved.loopDepth, saved.loopScope
+		c.declaredInCurrentLoop, c.loopEntry, c.consumed = saved.declaredInCurrentLoop, saved.loopEntry, saved.consumed
+	}()
 
 	scope := NewScope(outer, FuncScope)
 	if recv != nil {
@@ -375,12 +389,16 @@ func (c *checker) declareParam(scope *Scope, p *ast.Param, t types.Type) {
 		Type: t,
 		Pos:  p.Name.Pos(),
 		// A receiver or parameter marked `mut` is a mutable reference;
-		// otherwise it is a copy the callee may not write through (R6).
-		Mutable:  p.Mut,
+		// otherwise it is a copy the callee may not write through (R6). A
+		// linear one was moved here, so it is the callee's own (R49).
+		Mutable:  p.Mut || types.IsLinear(t),
 		Borrowed: p.Mut,
 	}
 	c.declare(scope, o)
 	c.info.Defs[p.Name] = o
+	if o.Name == "_" && !p.Mut {
+		c.checkDiscarded(p.Pos(), t)
+	}
 }
 
 // block checks a statement list in a fresh block scope.
@@ -445,8 +463,10 @@ func (c *checker) stmt(scope *Scope, s ast.Stmt) {
 			[]linearState{thenState, elseState}, []string{"the then branch", "the else branch"})
 
 	case *ast.WhileStmt:
-		c.condition(scope, x.Cond, "while")
-		c.loopBody(scope, x.Body)
+		c.loopBody(scope, x.Body, func() { c.condition(scope, x.Cond, "while") })
+		if terminates(x) {
+			c.leave(x.Pos())
+		}
 
 	case *ast.RangeStmt:
 		over := c.expr(scope, x.X)
@@ -459,7 +479,7 @@ func (c *checker) stmt(scope *Scope, s ast.Stmt) {
 		for i, n := range x.Names {
 			c.declareLocal(inner, n, elems[i])
 		}
-		c.loopBody(inner, x.Body)
+		c.loopBody(inner, x.Body, func() {})
 
 	case *ast.ForStmt:
 		// "The init clause's bindings are scoped to the loop" (chapter 05).
@@ -467,26 +487,32 @@ func (c *checker) stmt(scope *Scope, s ast.Stmt) {
 		if x.Init != nil {
 			c.stmt(inner, x.Init)
 		}
-		if x.Cond != nil {
-			c.condition(inner, x.Cond, "for")
-		}
-		if x.Post != nil {
-			c.stmt(inner, x.Post)
-		}
-		c.loopBody(inner, x.Body)
+		c.loopBody(inner, x.Body, func() {
+			if x.Cond != nil {
+				c.condition(inner, x.Cond, "for")
+			}
+			if x.Post != nil {
+				c.stmt(inner, x.Post)
+			}
+		})
+		c.checkScopeExit(inner)
 
 	case *ast.MatchStmt:
 		c.matchStmt(scope, x)
 
 	case *ast.ReturnStmt:
 		c.returnStmt(scope, x)
+		c.leaveScopes(x.Keyword, scope, nil)
 
 	case *ast.BranchStmt:
 		// "Legal only inside a loop body, applying to the innermost enclosing
 		// loop" (chapter 05 §break and continue). There are no labels in v1.
 		if c.loopDepth == 0 {
 			c.errorf(x.Keyword, "%s outside a loop", token.Kind(x.Tok))
+			return
 		}
+		c.checkLoopBody(x.Keyword, c.loopEntry)
+		c.leaveScopes(x.Keyword, scope, c.loopScope)
 
 	case *ast.SpawnStmt:
 		c.exprStatement(scope, x.Call)
@@ -586,6 +612,9 @@ func (c *checker) exprStatement(scope *Scope, e ast.Expr) {
 		c.info.Types[e] = firstOrInvalid(rs)
 		c.checkUnhandled(call, rs)
 		c.checkDroppedLinear(call, rs)
+		if isPanicCall(e) {
+			c.leave(e.Pos())
+		}
 		return
 	}
 	if t, ok := e.(*ast.TryExpr); ok {
@@ -611,20 +640,26 @@ func (c *checker) condition(scope *Scope, e ast.Expr, keyword string) {
 		"there is no truthiness; compare explicitly, as in x != 0")
 }
 
-func (c *checker) loopBody(scope *Scope, b *ast.BlockStmt) {
-	c.loopDepth++
+// loopBody checks a loop: head, which is the part of its header that runs on
+// every iteration, and then its body.
+func (c *checker) loopBody(scope *Scope, b *ast.BlockStmt, head func()) {
+	saved := *c
 	before := c.snapshotLinear()
-	savedDeclared := c.declaredInCurrentLoop
+	c.loopDepth++
+	c.loopScope, c.loopEntry = scope, before
 	c.declaredInCurrentLoop = map[*Object]bool{}
 
-	c.block(scope, b)
-
-	// Rule L6: the body runs an unknown number of times, so it may not consume
-	// anything declared outside it.
+	// Rule L6: both run an unknown number of times, so neither may consume
+	// anything declared outside the loop.
+	head()
 	c.checkLoopBody(b.Pos(), before)
-	c.declaredInCurrentLoop = savedDeclared
 	c.restoreLinear(before)
-	c.loopDepth--
+	c.block(scope, b)
+	c.checkLoopBody(b.Pos(), before)
+
+	c.restoreLinear(before)
+	c.loopDepth, c.loopScope, c.loopEntry = saved.loopDepth, saved.loopScope, saved.loopEntry
+	c.declaredInCurrentLoop = saved.declaredInCurrentLoop
 }
 
 // assign handles `=`, the compound forms, and `:=`.
@@ -636,6 +671,7 @@ func (c *checker) assign(scope *Scope, s *ast.AssignStmt) {
 		for i, l := range s.Lhs {
 			if id, ok := l.(*ast.Ident); ok && id.Name == "_" {
 				// `_ = f()` is the deliberate discard of chapter 06.
+				c.checkDiscarded(id.Pos(), values[i])
 				continue
 			}
 			c.assignTarget(scope, l, values[i], s)
@@ -736,7 +772,12 @@ func (c *checker) assignTarget(scope *Scope, l ast.Expr, value types.Type, s *as
 			bound, wasRead = o, c.read[o]
 		}
 	}
-	target := c.expr(scope, l)
+	target := c.borrow(scope, l, nil)
+	if types.IsLinear(target) {
+		c.hint(l.Pos(), "cannot assign to a "+target.String()+", which is linear: what it holds would be lost",
+			"bind the new value to a new name with :=")
+		return
+	}
 	if bound != nil && !wasRead {
 		if orig := c.narrowedFrom[bound]; orig != nil {
 			delete(c.read, orig)
@@ -806,6 +847,7 @@ func (c *checker) requireAssignableTarget(scope *Scope, l ast.Expr, what string)
 
 func (c *checker) declareLocal(scope *Scope, id *ast.Ident, t types.Type) {
 	if id.Name == "_" {
+		c.checkDiscarded(id.Pos(), t)
 		return // the blank identifier is never bound
 	}
 	o := &Object{

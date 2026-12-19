@@ -1,0 +1,20 @@
+#@ case quantum/linear_method_value
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | method release cannot be used as a value
+
+module linear_method_value
+
+struct Pair { q: qubit, n: int, }
+
+func (p: Pair) release() {
+    discard(p.q)
+}
+
+func main() {
+    p := Pair{q: qubit(), n: 1}
+    f := p.release
+    f()
+    f()
+    p.release()
+}

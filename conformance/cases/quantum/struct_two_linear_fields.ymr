@@ -1,0 +1,14 @@
+#@ case quantum/struct_two_linear_fields
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | cannot move a out of Both, which has other linear fields
+
+module struct_two_linear_fields
+
+struct Both { a: qubit, b: qubit, }
+
+func main() {
+    p := Both{a: qubit(), b: qubit()}
+    discard(p.a)
+    discard(p.b)
+}

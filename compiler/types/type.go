@@ -340,10 +340,9 @@ func Underlying(t Type) Type {
 // ---------------------------------------------------------------------------
 // Quantum types
 //
-// Present from Phase 2 per decision D3, with no way to construct a value until
-// Phase 7. Linearity is a property of the type system (chapter 02
+// Linearity is a property of the type system (chapter 02
 // §Type classification), not of the quantum fragment, so the checker is built
-// around them long before they can appear in a program.
+// around them (decision D3).
 
 // Qubit is the qubit type. Linear.
 type Qubit struct{}

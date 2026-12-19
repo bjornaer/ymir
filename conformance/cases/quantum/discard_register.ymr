@@ -1,0 +1,16 @@
+#@ case quantum/discard_register
+#@ spec 08-quantum.md#allocation-and-disposal
+#@ exit 0
+#@ stdout
+#@ | done
+
+module discard_register
+
+func main() {
+    # More qubits than could be held at once, so each register is really freed.
+    for i in range(10) {
+        discard(qreg[8]())
+        reset(qreg[8]())
+    }
+    print("done")
+}

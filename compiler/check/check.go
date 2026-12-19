@@ -232,17 +232,18 @@ type checker struct {
 	// snapshot and restore it; scope exit reads it (rules L1-L6, chapter 02).
 	consumed linearState
 
-	// callSig is the signature whose arguments are being typed, so a `mut`
-	// parameter can borrow rather than consume.
-	callSig *types.Func
-
-	// borrowDepth is non-zero while checking an argument passed to a `mut`
-	// parameter, which borrows rather than consumes (rule L3).
-	borrowDepth int
+	// borrowing makes the next expression typed a borrow, not a move (linear.go).
+	borrowing bool
 
 	// declaredInCurrentLoop marks bindings introduced inside the loop body
 	// being checked, which L6 permits that body to consume.
 	declaredInCurrentLoop map[*Object]bool
+
+	// loopScope encloses the body of the innermost loop, and loopEntry is the
+	// linear state it is entered with. A break or a continue is checked against
+	// both.
+	loopScope *Scope
+	loopEntry linearState
 
 	// read records which bindings had their value read, and errBindings the
 	// ones holding an error position. Together they implement chapter 06's

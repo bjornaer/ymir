@@ -1,0 +1,21 @@
+#@ case quantum/borrows_distinct_at_runtime
+#@ spec 08-quantum.md#gates
+#@ exit 2
+#@ stdout
+#@ | distinct
+#@ stderr-contains
+#@ | panic: two mut borrows in one call must be distinct
+
+module borrows_distinct_at_runtime
+
+import stdlib.quantum
+
+
+func main() {
+    r := qreg[2]()
+    i := 0
+    quantum.cnot(r[i], r[i + 1])
+    print("distinct")
+    quantum.cnot(r[i], r[i * 2])
+    discard(r)
+}

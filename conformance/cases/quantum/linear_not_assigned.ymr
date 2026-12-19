@@ -1,0 +1,23 @@
+#@ case quantum/linear_not_assigned
+#@ spec 02-types.md#linearity-rules
+#@ compile-error
+#@ | cannot assign to a qubit, which is linear
+
+module linear_not_assigned
+
+struct Pair { q: qubit, n: int, }
+
+func main() {
+    p := Pair{q: qubit(), n: 1}
+    p.n = 2
+    p.q = qubit()
+    discard(p.q)
+
+    r := qreg[2]()
+    r[0] = qubit()
+    discard(r)
+
+    q := qubit()
+    q = qubit()
+    discard(q)
+}

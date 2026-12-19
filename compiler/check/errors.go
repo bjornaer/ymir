@@ -1,8 +1,6 @@
 package check
 
 import (
-	"sort"
-
 	"github.com/bjornaer/ymir/compiler/ast"
 	"github.com/bjornaer/ymir/compiler/types"
 )
@@ -60,6 +58,12 @@ func (c *checker) tryResults(scope *Scope, x *ast.TryExpr) []types.Type {
 
 	c.checkTryEnclosing(x, callee)
 	c.checkTryAbandonsNoLinear(scope, x)
+	for _, r := range rs[:len(rs)-1] {
+		if types.IsLinear(r) {
+			c.hint(x.Keyword, "try would abandon the "+r.String()+" returned with the error",
+				"bind both, and consume it on the error path too")
+		}
+	}
 	return rs[:len(rs)-1]
 }
 
@@ -68,18 +72,10 @@ func (c *checker) tryResults(scope *Scope, x *ast.TryExpr) []types.Type {
 // early return would abandon it." It runs after the call is typed, so a linear
 // argument the call itself consumes is not reported.
 func (c *checker) checkTryAbandonsNoLinear(scope *Scope, x *ast.TryExpr) {
-	var live []*Object
-	for s := scope; s != nil && s.kind != ModuleScope && s.kind != UniverseScope; s = s.parent {
-		for _, o := range s.names {
-			if _, used := c.consumed[o]; isLinearBinding(o) && !used {
-				live = append(live, o)
-			}
-		}
-	}
+	live := c.liveIn(scope, nil)
 	if len(live) == 0 {
 		return
 	}
-	sort.Slice(live, func(i, j int) bool { return live[i].Pos.Offset < live[j].Pos.Offset })
 	c.hint(x.Keyword,
 		"try could return early while "+live[0].Name+" is live, abandoning a linear value",
 		"consume "+live[0].Name+" before the try, or check the error explicitly and consume it on that path")

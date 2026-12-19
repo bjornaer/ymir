@@ -1,0 +1,35 @@
+module stdlib.quantum
+
+# Every gate borrows its qubits, so none of them consumes one.
+
+# Hadamard: an equal superposition from |0> or |1>.
+export gate h(q: mut qubit) { panic("native") }
+
+# The Pauli gates. x is NOT.
+export gate x(q: mut qubit) { panic("native") }
+export gate y(q: mut qubit) { panic("native") }
+export gate z(q: mut qubit) { panic("native") }
+
+# A quarter and an eighth of a turn about the Z axis: s is t twice, z is s twice.
+export gate s(q: mut qubit) { panic("native") }
+export gate t(q: mut qubit) { panic("native") }
+
+# Rotations by theta radians about each axis.
+export gate rx(q: mut qubit, theta: float) { panic("native") }
+export gate ry(q: mut qubit, theta: float) { panic("native") }
+export gate rz(q: mut qubit, theta: float) { panic("native") }
+
+# x and z on the last qubit where every qubit before it is |1>.
+export gate cnot(c: mut qubit, t: mut qubit) { panic("native") }
+export gate cz(c: mut qubit, t: mut qubit) { panic("native") }
+export gate toffoli(a: mut qubit, b: mut qubit, t: mut qubit) { panic("native") }
+
+export gate swap(a: mut qubit, b: mut qubit) {
+    cnot(a, b)
+    cnot(b, a)
+    cnot(a, b)
+}
+
+# Makes the measurements of this task repeatable from here on. Without it every
+# run differs.
+export func seed(n: int) { panic("native") }

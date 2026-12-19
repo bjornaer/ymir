@@ -10,15 +10,13 @@ import (
 
 // Linearity, rules L1 through L6 of chapter 02.
 //
-// Built in Phase 2 per decision D3, months before the quantum fragment that
-// supplies the only linear types. "Linear typing is not a feature that can be
-// bolted onto a finished type checker — it constrains how bindings, assignment,
-// calls, and scope exit are all defined."
+// Built in Phase 2 per decision D3, before the quantum fragment that supplies the
+// only linear types: "it constrains how bindings, assignment, calls, and scope
+// exit are all defined."
 //
-// A linear value is reachable from source today even though `qubit()` is
-// refused until Phase 7: a parameter may be declared `qubit`, and a struct may
-// hold one. That is enough to exercise every rule here from a conformance case
-// rather than only from a Go test.
+// An expression of linear type is either moved, which consumes the binding it
+// comes from, or borrowed, which only looks at it. exprWant moves unless c.borrow
+// asked otherwise, and everything that takes a value goes through it.
 //
 // The state is one bit per binding — consumed, or not — carried in a map that
 // branches snapshot and restore. That is the whole mechanism; there is no
@@ -26,8 +24,15 @@ import (
 // is the statement tree.
 
 // linearState is the position at which a binding was consumed. Absent means
-// still live.
+// still live. The nil key marks a path that control has left, by a return, a
+// break, a continue or a panic: nothing after it runs, so it agrees with any
+// other branch.
 type linearState map[*Object]token.Position
+
+func (s linearState) left() bool { _, ok := s[nil]; return ok }
+
+// leave marks the current path as left.
+func (c *checker) leave(pos token.Position) { c.consumed[nil] = pos }
 
 func (c *checker) snapshotLinear() linearState {
 	out := make(linearState, len(c.consumed))
@@ -59,62 +64,147 @@ func isLinearBinding(o *Object) bool {
 	return o != nil && o.Kind == Var && !o.Borrowed && types.IsLinear(o.Type)
 }
 
-// consume records a use of a linear binding, reporting a second one.
+// use reports a read of a binding that was moved.
 //
 // L1: "two uses is an error (linear value used twice)".
 // L2: "Binding a linear value to a new name invalidates the old name. Reading a
 // moved-from binding is a compile error. This is the no-cloning theorem,
 // enforced by the type checker."
-func (c *checker) consume(o *Object, pos token.Position, id *ast.Ident) {
-	if !isLinearBinding(o) {
-		return
-	}
-	if at, already := c.consumed[o]; already {
-		c.hint(pos,
+func (c *checker) use(o *Object, id *ast.Ident) {
+	if at, already := c.consumed[o]; already && isLinearBinding(o) {
+		c.hint(id.Pos(),
 			"use of moved value "+id.Name,
 			o.Type.String()+" is linear, so it is consumed exactly once; it was already used at "+at.String())
-		return
 	}
-	if c.borrowDepth > 0 {
-		// A `mut` parameter borrows for the duration of the call (L3), and a
-		// gate borrows its qubits without consuming them (chapter 08 §Gates).
-		return
-	}
-	c.consumed[o] = pos
 }
 
-// borrow runs f with consumption suppressed, for a `mut` argument.
-func (c *checker) borrow(f func()) {
-	c.borrowDepth++
-	f()
-	c.borrowDepth--
+// move consumes the binding a linear value is taken out of, once e is typed. A
+// value that comes from no binding, such as a call's result, needs nothing: the
+// taker now owns it.
+func (c *checker) move(e ast.Expr, t types.Type) {
+	if !types.IsLinear(t) {
+		return
+	}
+	switch x := e.(type) {
+	case *ast.Ident:
+		o := c.info.Uses[x]
+		if o == nil || o.Kind != Var {
+			return
+		}
+		if o.Borrowed {
+			c.hint(x.Pos(), "cannot consume "+x.Name+", which is borrowed",
+				"`mut` lends it for the duration of the call (rule L3); take it by value to own it")
+			return
+		}
+		if _, already := c.consumed[o]; !already {
+			c.consumed[o] = x.Pos()
+		}
+
+	case *ast.SelectorExpr:
+		// Taking out the only linear field takes the struct apart. With several,
+		// the others would be left in a struct nothing may name again (R50).
+		base := c.info.Types[x.X]
+		if n, ok := base.(*types.Named); ok && linearFields(n) > 1 {
+			c.hint(x.Pos(), "cannot move "+x.Sel.Name+" out of "+n.Name+", which has other linear fields",
+				"they would never be consumed; return several values, or use a qreg")
+			return
+		}
+		c.move(unparen(x.X), base)
+
+	case *ast.IndexExpr:
+		c.hint(x.Pos(), "cannot consume one qubit of a register",
+			"indexing a register borrows the qubit; measure_all, reset and discard take the whole register")
+	}
 }
+
+func linearFields(n *types.Named) int {
+	count := 0
+	for _, f := range n.Fields {
+		if types.IsLinear(f.Type) {
+			count++
+		}
+	}
+	return count
+}
+
+// borrow types one expression without moving it.
+func (c *checker) borrow(scope *Scope, e ast.Expr, want types.Type) types.Type {
+	c.borrowing = true
+	return c.exprWant(scope, e, want)
+}
+
+// base types what a field, an element or a length is read from, which does not
+// consume it. A linear value with no name would be lost after the read.
+func (c *checker) base(scope *Scope, e ast.Expr) types.Type {
+	t := c.borrow(scope, e, nil)
+	if types.IsLinear(t) && !isPlace(e) {
+		c.hint(e.Pos(), "this "+t.String()+" is not consumed", "bind it to a name first, and consume it afterwards")
+	}
+	return t
+}
+
+func isPlace(e ast.Expr) bool {
+	switch unparen(e).(type) {
+	case *ast.Ident, *ast.SelectorExpr, *ast.IndexExpr:
+		return true
+	}
+	return false
+}
+
+// checkDiscarded reports `_` standing where a linear value would be bound.
+func (c *checker) checkDiscarded(pos token.Position, t types.Type) {
+	if types.IsLinear(t) {
+		c.hint(pos, "_ cannot discard a "+t.String()+", which is linear",
+			"name it, then measure, reset or discard it")
+	}
+}
+
+// liveIn returns the linear bindings still unconsumed in scope and those around
+// it, up to but not including stop, and never past the enclosing function.
+func (c *checker) liveIn(scope, stop *Scope) []*Object {
+	var live []*Object
+	for s := scope; s != nil && s != stop; s = s.parent {
+		for _, o := range s.names {
+			if _, used := c.consumed[o]; isLinearBinding(o) && !used {
+				live = append(live, o)
+			}
+		}
+		if s.kind == FuncScope {
+			break
+		}
+	}
+	// Map iteration is unordered; sort so the diagnostics are deterministic.
+	sort.Slice(live, func(i, j int) bool { return live[i].Pos.Offset < live[j].Pos.Offset })
+	return live
+}
+
+const consumeHint = " must be consumed exactly once: measure, reset or discard it, return it, or pass it on"
 
 // checkScopeExit reports linear bindings that leave a scope unconsumed.
 //
 // L1: "Every linear binding MUST be consumed exactly once on every path from
 // its introduction to the end of its scope. Zero uses is an error."
 func (c *checker) checkScopeExit(s *Scope) {
-	var pending []*Object
+	if !c.consumed.left() {
+		for _, o := range c.liveIn(s, s.parent) {
+			c.hint(o.Pos, o.Name+" is not consumed", "a "+o.Type.String()+consumeHint)
+		}
+	}
+	// Their scope is over, so the branches around it must not compare them.
 	for _, o := range s.names {
-		if !isLinearBinding(o) {
-			continue
-		}
-		if _, used := c.consumed[o]; !used {
-			pending = append(pending, o)
-		}
+		delete(c.consumed, o)
 	}
-	// Map iteration is unordered; sort so the diagnostics are deterministic
-	// even before diag sorts them by offset.
-	sort.Slice(pending, func(i, j int) bool { return pending[i].Pos.Offset < pending[j].Pos.Offset })
+}
 
-	for _, o := range pending {
-		c.hint(o.Pos,
-			o.Name+" is not consumed",
-			"a "+o.Type.String()+" must be consumed exactly once: measure, reset or discard it, return it, or pass it on")
-		// Mark it, so an enclosing scope does not report the same binding again.
-		c.consumed[o] = o.Pos
+// leaveScopes is checkScopeExit for a statement that jumps out of every scope
+// inside stop: a return, a break or a continue.
+func (c *checker) leaveScopes(pos token.Position, scope, stop *Scope) {
+	if !c.consumed.left() {
+		for _, o := range c.liveIn(scope, stop) {
+			c.hint(pos, o.Name+" is not consumed on this path", "a "+o.Type.String()+consumeHint)
+		}
 	}
+	c.leave(pos)
 }
 
 // joinBranches enforces L4 across the arms of an if or a match.
@@ -125,13 +215,24 @@ func (c *checker) checkScopeExit(s *Scope) {
 // before is the state on entry; after holds one state per branch, and labels
 // names them for the diagnostic.
 func (c *checker) joinBranches(pos token.Position, before linearState, after []linearState, labels []string) {
-	if len(after) < 2 {
-		if len(after) == 1 {
+	// Only the branches that reach the statement after this one have to agree.
+	var reached []linearState
+	var names []string
+	for i, st := range after {
+		if !st.left() {
+			reached, names = append(reached, st), append(names, labels[i])
+		}
+	}
+	if len(reached) == 0 {
+		if len(after) > 0 {
 			c.restoreLinear(after[0])
 		}
 		return
 	}
+	c.joinReached(pos, before, reached, names)
+}
 
+func (c *checker) joinReached(pos token.Position, before linearState, after []linearState, labels []string) {
 	// Collect every binding some branch consumed but another did not.
 	disagreed := map[*Object]bool{}
 	for _, o := range trackedIn(before, after) {
@@ -169,7 +270,7 @@ func (c *checker) joinBranches(pos token.Position, before linearState, after []l
 
 	// Merge conservatively: anything consumed on any path is treated as
 	// consumed, so a disagreement produces one diagnostic rather than two.
-	merged := c.snapshotLinear()
+	merged := linearState{}
 	for _, st := range after {
 		for o, at := range st {
 			if _, ok := merged[o]; !ok {
@@ -203,14 +304,16 @@ func trackedIn(before linearState, after []linearState) []*Object {
 // "A `while` or `for` body MUST NOT consume a linear binding declared outside
 // it, since the body runs an unknown number of times."
 func (c *checker) checkLoopBody(pos token.Position, before linearState) {
+	if c.consumed.left() {
+		return // it does not run again, and what it left was checked there
+	}
 	var offenders []*Object
-	for o, at := range c.consumed {
+	for o := range c.consumed {
 		if _, wasConsumed := before[o]; wasConsumed {
 			continue
 		}
 		if !c.declaredInCurrentLoop[o] {
 			offenders = append(offenders, o)
-			_ = at
 		}
 	}
 	sort.Slice(offenders, func(i, j int) bool { return offenders[i].Pos.Offset < offenders[j].Pos.Offset })
@@ -254,7 +357,7 @@ func (c *checker) checkNoLinearCapture(scope *Scope, lit *ast.FuncLit) {
 			return true
 		}
 		o := c.info.Uses[id]
-		if !isLinearBinding(o) {
+		if o == nil || o.Kind != Var || !types.IsLinear(o.Type) {
 			return true
 		}
 		// A binding declared inside the literal is not a capture.
@@ -267,6 +370,9 @@ func (c *checker) checkNoLinearCapture(scope *Scope, lit *ast.FuncLit) {
 		c.hint(id.Pos(),
 			"a closure cannot capture "+id.Name+", which is linear",
 			"single use cannot be verified across a closure's lifetime (rule L5)")
+		if _, already := c.consumed[o]; !already {
+			c.consumed[o] = id.Pos() // say it once, not again at the end of the scope
+		}
 		return true
 	})
 }
@@ -283,15 +389,21 @@ func (c *checker) checkNoLinearSpawn(scope *Scope, call ast.Expr) {
 	if !ok {
 		return
 	}
-	for _, a := range x.Args {
-		id, isIdent := a.(*ast.Ident)
-		if !isIdent {
+	args := x.Args
+	if sel, ok := unparen(x.Fun).(*ast.SelectorExpr); ok && c.methodOf(sel) != nil {
+		args = append([]ast.Expr{sel.X}, args...)
+	}
+	for _, a := range args {
+		t := c.info.TypeOf(a)
+		if !types.IsLinear(t) {
 			continue
 		}
-		if o := c.info.Uses[id]; isLinearBinding(o) {
-			c.hint(id.Pos(),
-				"a spawned call cannot be passed "+id.Name+", which is linear",
-				"the task outlives this scope, so single use cannot be verified (rule L5)")
+		what := "a " + t.String()
+		if id, ok := unparen(a).(*ast.Ident); ok {
+			what = id.Name
 		}
+		c.hint(a.Pos(),
+			"a spawned call cannot be passed "+what+", which is linear",
+			"the task outlives this scope, so single use cannot be verified (rule L5)")
 	}
 }

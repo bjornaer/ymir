@@ -70,6 +70,8 @@ type VM struct {
 	// funcRefs holds one Closure per declared function, so a function used
 	// as a value twice is the same value (func == is identity, chapter 04).
 	funcRefs map[int32]*Closure
+
+	q qstate // the qubits of this task (quantum.go)
 }
 
 // New returns a VM that writes program output to out.
@@ -490,6 +492,36 @@ func (v *VM) run() error {
 		case bytecode.OpNative:
 			if err := v.native(v.prog.Natives[in.A], v.stack[f.base:f.base+f.fn.Arity]); err != nil {
 				return err
+			}
+
+		case bytecode.OpQubit:
+			x, err := v.newQubits(int(in.A))
+			if err != nil {
+				return err
+			}
+			v.push(x)
+
+		case bytecode.OpMeasure:
+			v.push(v.measure(v.pop()))
+
+		case bytecode.OpRelease:
+			v.release(v.pop())
+
+		case bytecode.OpDistinct:
+			if err := v.distinct(in.A); err != nil {
+				return err
+			}
+
+		case bytecode.OpGateBegin:
+			v.q.tapes = append(v.q.tapes, nil)
+
+		case bytecode.OpGateEnd:
+			var control *int64
+			if in.A == 1 {
+				control = &v.stack[f.base].N
+			}
+			if err := v.q.endTape(control); err != nil {
+				return v.newPanic(err.Error())
 			}
 
 		case bytecode.OpMakeTuple:

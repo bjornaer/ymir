@@ -2,6 +2,7 @@ package check
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/bjornaer/ymir/compiler/ast"
 	"github.com/bjornaer/ymir/compiler/token"
@@ -91,29 +92,33 @@ func (c *checker) call(scope *Scope, x *ast.CallExpr) []types.Type {
 		c.errorf(x.Fun.Pos(), "cannot call %s, which is not a function", fnType)
 		return []types.Type{types.Invalid}
 	}
-	saved := c.callSig
-	c.callSig = sig
-	args := c.argTypesWant(scope, x, sig.Params)
-	c.callSig = saved
-	c.checkArgs(x, calleeName(x.Fun), sig, args)
-	c.checkNoAliasedBorrows(x, calleeName(x.Fun), sig)
+	c.callWithSig(scope, x, calleeName(x.Fun), sig, nil)
 	return sig.Results
 }
 
 // callWithParams types arguments against known parameter types and checks them.
 func (c *checker) callWithParams(scope *Scope, x *ast.CallExpr, name string, params []types.Type) {
-	args := c.argTypesWant(scope, x, params)
-	c.checkArgs(x, name, &types.Func{Params: params}, args)
+	c.callWithSig(scope, x, name, &types.Func{Params: params}, nil)
 }
 
 // callWithSig is callWithParams for a signature that carries `mut` markers, so
-// a borrowed argument is not consumed (rule L3).
-func (c *checker) callWithSig(scope *Scope, x *ast.CallExpr, name string, sig *types.Func) {
-	saved := c.callSig
-	c.callSig = sig
-	args := c.argTypesWant(scope, x, sig.Params)
-	c.callSig = saved
+// a borrowed argument is not consumed (rule L3). recv is the receiver when it is
+// borrowed too, and nil otherwise.
+func (c *checker) callWithSig(scope *Scope, x *ast.CallExpr, name string, sig *types.Func, recv ast.Expr) {
+	before := c.snapshotLinear()
+	args := c.argTypesWant(scope, x, sig)
 	c.checkArgs(x, name, sig, args)
+
+	var borrowed []ast.Expr
+	if recv != nil {
+		borrowed = append(borrowed, recv)
+	}
+	for i, a := range x.Args {
+		if sig.MutAt(i) {
+			borrowed = append(borrowed, a)
+		}
+	}
+	c.checkNoAliasedBorrows(name, borrowed, before)
 }
 
 // qualifiedCall handles `a.b(...)`: a module member, a qualified enum variant,
@@ -143,7 +148,7 @@ func (c *checker) qualifiedCall(scope *Scope, x *ast.CallExpr, sel *ast.Selector
 	}
 
 	// A method. The receiver is an ordinary expression.
-	recv := c.expr(scope, sel.X)
+	recv := c.borrow(scope, sel.X, nil)
 	if types.IsInvalid(recv) {
 		c.argTypes(scope, x)
 		return []types.Type{types.Invalid}, true
@@ -154,9 +159,13 @@ func (c *checker) qualifiedCall(scope *Scope, x *ast.CallExpr, sel *ast.Selector
 		// path below handles.
 		return nil, false
 	}
-	c.callWithSig(scope, x, recv.String()+"."+sel.Sel.Name, m.sig)
+	name := recv.String() + "." + sel.Sel.Name
 	if m.mutRecv {
+		c.callWithSig(scope, x, name, m.sig, sel.X)
 		c.requireBorrowable(sel.X, recv, recv, sel.Sel.Name)
+	} else {
+		c.move(unparen(sel.X), recv)
+		c.callWithSig(scope, x, name, m.sig, nil)
 	}
 	return m.sig.Results, true
 }
@@ -239,28 +248,61 @@ func (c *checker) qregCall(scope *Scope, x *ast.CallExpr, idx *ast.IndexExpr) []
 // checkNoAliasedBorrows enforces chapter 08 §Gates: "Two `mut` borrows in one
 // call MUST refer to distinct qubits. cnot(q, q) is a compile error where
 // aliasing is statically visible, and a panic otherwise."
-func (c *checker) checkNoAliasedBorrows(x *ast.CallExpr, name string, sig *types.Func) {
-	seen := map[*Object]*ast.Ident{}
-	for i, a := range x.Args {
-		if !sig.MutAt(i) {
+//
+// before is the linear state the arguments were typed from: one that is borrowed
+// here and consumed by another argument would be gone before the call runs.
+func (c *checker) checkNoAliasedBorrows(name string, borrowed []ast.Expr, before linearState) {
+	var places []string
+	for _, a := range borrowed {
+		id, isIdent := unparen(a).(*ast.Ident)
+		if root, ok := rootOf(a).(*ast.Ident); ok {
+			o := c.info.Uses[root]
+			at, consumed := c.consumed[o]
+			if _, already := before[o]; o != nil && consumed && !already {
+				c.hint(at, name+" borrows "+root.Name+", and another argument consumes it",
+					"the arguments are evaluated before the call, so it would borrow nothing")
+			}
+		}
+		if !isIdent && !types.IsLinear(c.info.TypeOf(a)) {
 			continue
 		}
-		id, ok := a.(*ast.Ident)
-		if !ok {
+		place, known := placeOf(a)
+		if !known {
 			continue // not statically visible; a runtime check per chapter 08
 		}
-		o := c.info.Uses[id]
-		if o == nil {
-			continue
+		for i, p := range places {
+			if p == place || strings.HasPrefix(p, place+".") || strings.HasPrefix(place, p+".") {
+				what := "the same qubits"
+				if isIdent && p == place {
+					what = id.Name
+				}
+				c.hint(a.Pos(),
+					name+" borrows "+what+" twice, and two mut borrows must be distinct",
+					"the first is at "+borrowed[i].Pos().String())
+				break
+			}
 		}
-		if prev, dup := seen[o]; dup {
-			c.hint(id.Pos(),
-				name+" borrows "+id.Name+" twice, and two mut borrows must be distinct",
-				"the first is at "+prev.Pos().String())
-			continue
-		}
-		seen[o] = id
+		places = append(places, place)
 	}
+}
+
+// placeOf names the place an expression denotes, so that one place holds another
+// when its name is a prefix. known is false past an index that is not a literal.
+func placeOf(e ast.Expr) (name string, known bool) {
+	switch x := unparen(e).(type) {
+	case *ast.Ident:
+		return x.Name, true
+	case *ast.SelectorExpr:
+		name, known = placeOf(x.X)
+		return name + "." + x.Sel.Name, known
+	case *ast.IndexExpr:
+		lit, ok := x.Index.(*ast.BasicLit)
+		if name, known = placeOf(x.X); !ok || !known {
+			return "", false
+		}
+		return name + "." + lit.Value, true
+	}
+	return "", false
 }
 
 // makeChanCall types `make_chan[T]()` and `make_chan[T](capacity)`.
@@ -291,34 +333,26 @@ func (c *checker) makeChanCall(scope *Scope, x *ast.CallExpr, idx *ast.IndexExpr
 // argTypes types every argument, left to right, which is the normative
 // evaluation order (chapter 04 §Evaluation order).
 func (c *checker) argTypes(scope *Scope, x *ast.CallExpr) []types.Type {
-	return c.argTypesWant(scope, x, nil)
+	return c.argTypesWant(scope, x, &types.Func{})
 }
 
-// argTypesWant types arguments against the parameter types, so a composite
-// literal argument can be typed from the parameter it fills.
-func (c *checker) argTypesWant(scope *Scope, x *ast.CallExpr, params []types.Type) []types.Type {
+// argTypesWant types arguments against the parameters they fill. The type lets a
+// composite literal be typed from it, and `mut` borrows: "Passing a linear value
+// as an argument consumes it, unless the parameter is declared `mut`" (rule L3).
+func (c *checker) argTypesWant(scope *Scope, x *ast.CallExpr, sig *types.Func) []types.Type {
 	args := make([]types.Type, len(x.Args))
 	for i, a := range x.Args {
 		var want types.Type
-		if i < len(params) {
-			want = params[i]
+		if i < len(sig.Params) {
+			want = sig.Params[i]
 		}
-		if c.paramBorrows(i) {
-			// Rule L3: "Passing a linear value as an argument consumes it,
-			// unless the parameter is declared `mut`, which borrows it for the
-			// call's duration."
-			c.borrow(func() { args[i] = c.exprWant(scope, a, want) })
+		if sig.MutAt(i) {
+			args[i] = c.borrow(scope, a, want)
 			continue
 		}
 		args[i] = c.exprWant(scope, a, want)
 	}
 	return args
-}
-
-// paramBorrows reports whether the parameter at index i of the signature
-// currently being applied is declared `mut`.
-func (c *checker) paramBorrows(i int) bool {
-	return c.callSig != nil && c.callSig.MutAt(i)
 }
 
 // checkArgs enforces exact arity and assignability.
