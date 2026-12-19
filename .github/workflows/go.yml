@@ -18,7 +18,7 @@ jobs:
 
       - name: gofmt
         run: |
-          unformatted=$(gofmt -l ./cmd ./compiler)
+          unformatted=$(gofmt -l ./cmd ./compiler ./vm)
           if [ -n "$unformatted" ]; then
             echo "::error::these files are not gofmt'd:"
             echo "$unformatted"
@@ -34,18 +34,6 @@ jobs:
       - name: build
         run: go build -o bin/ymir ./cmd/ymir
 
-      # Phase 1 exit criterion: every conformance case is syntactically valid.
-      - name: parse every conformance case
-        run: |
-          fail=0
-          for f in $(find conformance/cases -name '*.ymr' | sort); do
-            if ! ./bin/ymir parse -q "$f"; then
-              echo "::error file=$f::case does not parse"
-              fail=1
-            fi
-          done
-          exit $fail
-
       # Phase 2 exit criterion. The authoritative gate is
       # TestConformanceCasesCheck, which asserts the line and column of every
       # expected diagnostic -- run.py checks neither. This loop covers the other
@@ -60,7 +48,7 @@ jobs:
             fi
             case "$f" in
               */quantum/no_cloning.ymr|*/quantum/qreg_register.ymr)
-                continue ;;   # gate names are unresolved; see open question Q14
+                continue ;;   # gate names are unresolved; resolved by R34, implemented in Phase 7
             esac
             if ! ./bin/ymir check -q "$f"; then
               echo "::error file=$f::case must type-check but does not"

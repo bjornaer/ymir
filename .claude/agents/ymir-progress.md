@@ -28,7 +28,7 @@ git log --oneline -15
 git status --short                       # uncommitted work is unrecorded work
 go build -o bin/ymir ./cmd/ymir
 go test ./... -count=1
-go vet ./... && gofmt -l ./cmd ./compiler
+go vet ./... && gofmt -l ./cmd ./compiler ./vm
 go test ./compiler/parser -run TestConformanceCasesParse
 python3 conformance/run.py --ymir "true" --timeout 5          # case format
 python3 conformance/run.py --ymir "./bin/ymir run"            # meaningful from Phase 3

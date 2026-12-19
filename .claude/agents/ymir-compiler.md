@@ -22,7 +22,7 @@ Every task begins by reading, in order:
 3. The spec chapter covering the area you are touching
 
 Build and test commands are in `CLAUDE.md`. `go test ./...`, `go vet ./...`, and
-`gofmt -l ./cmd ./compiler` must all be clean before any commit.
+`gofmt -l ./cmd ./compiler ./vm` must all be clean before any commit.
 
 Do not skip this because a task looks small. The most expensive mistakes available
 here are ones that contradict a locked decision, and they are not visible from the code.
